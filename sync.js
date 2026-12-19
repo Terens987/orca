@@ -245,7 +245,7 @@
           const r = await api('/rest/v1/docs?on_conflict=site,key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows.slice(i, i + 5)) });
           if (!r.ok) return toast('Import refusé (' + r.status + ')');
         }
-        toast(rows.length + ' documents importés — rechargement…'); localStorage.removeItem(LS.last); setTimeout(() => location.reload(), 1200);
+        toast(rows.length + ' documents importés — rechargement…'); [LS.last, LS.shadow, LS.state].forEach(k => localStorage.removeItem(k)); setTimeout(() => location.reload(), 1200);
       } else if (j && j.days && j.roster) {
         if (!confirm('Remplacer toutes les données partagées par cet export ? Les collègues recevront cette version.')) return;
         const S = getS(); for (const k of Object.keys(S)) if (!LOCAL_ONLY.has(k)) delete S[k];
