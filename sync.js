@@ -295,6 +295,9 @@
     if (kind === 'pending') {
       o.innerHTML = `<div class="orca-card">${head}<h2>Compte en attente</h2><p>Ton compte <b>${esc(auth && auth.user && auth.user.email)}</b> est créé. Le chef CA doit maintenant le valider et lui associer ton trigramme.</p><div class="orca-acts"><button class="pri" data-re>Vérifier à nouveau</button><button data-out>Se déconnecter</button></div></div>`;
       o.addEventListener('click', e => { if (e.target.closest('[data-re]')) location.reload(); if (e.target.closest('[data-out]')) { logout(); location.reload(); } });
+    } else if (kind === 'seed') {
+      o.innerHTML = `<div class="orca-card">${head}<h2>Initialiser la base</h2><p>Bienvenue ! La base de ce terrain est vide. Importe le fichier d'amorçage <b>ORCA-amorcage-NTTB.json</b> (historique, TdS de référence, licences). C'est à faire une seule fois.</p><div class="orca-acts"><button class="pri" data-imp>Importer le fichier</button><button data-out>Se déconnecter</button></div></div>`;
+      o.addEventListener('click', e => { if (e.target.closest('[data-imp]')) importFile(); if (e.target.closest('[data-out]')) { logout(); location.reload(); } });
     } else if (kind === 'msg') {
       o.innerHTML = `<div class="orca-card">${head}<p>${msg}</p><div class="orca-acts"><button class="pri" data-re>Réessayer</button></div></div>`;
       o.addEventListener('click', e => { if (e.target.closest('[data-re]')) location.reload(); });
@@ -351,6 +354,12 @@
     if (navigator.onLine) {
       try { await pull(S, firstTime); } catch (e) { if (firstTime) return gate('msg', 'Impossible de récupérer les données (réseau ?). Réessaie dans un instant.'); }
     } else if (firstTime) return gate('msg', 'Pas de réseau : la première ouverture sur cet appareil doit se faire en ligne.');
+    // base vide : l'administrateur doit d'abord importer le fichier d'amorçage (données de référence)
+    const refs0 = await refAll();
+    if (!refs0['ref:pvhist']) {
+      if (profile.role === 'admin') { gate('seed'); return; }
+      return gate('msg', 'La base ORCA de ce terrain n\'est pas encore initialisée. Réessaie plus tard.');
+    }
     S.user = profile.tri || S.user || '';
     jset(LS.state, S);
     const refs = await refAll();
