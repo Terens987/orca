@@ -212,7 +212,7 @@
     o.innerHTML = `<div class="orca-box"><h2>Compte et synchronisation <button type="button" data-ox>✕</button></h2>
       <p><b>${esc(profile && profile.tri || '')}</b> · ${esc(auth && auth.user && auth.user.email || '')}<br><span class="note">${esc({ ctrl: 'Contrôleur', chef: 'Chef CA', interim: 'Chef CA intérimaire', admin: 'Administrateur' }[profile && profile.role] || '')} · ${esc(profile && profile.site || '')}</span></p>
       <p class="note">${navigator.onLine ? 'En ligne.' : 'Hors ligne : tout est gardé sur cet appareil.'} ${pending() ? pending() + ' modification(s) en attente d\'envoi.' : 'Tout est envoyé.'}${lastErr && status === 'err' ? '<br>Dernière erreur : ' + esc(lastErr) : ''}</p>
-      <div class="orca-acts"><button type="button" data-osync class="pri">Synchroniser maintenant</button>${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-oaccts>Gérer les comptes</button>' : ''}${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-oimp>Importer (export ou fichier)</button>' : ''}<button type="button" data-opw>Changer de mot de passe</button><button type="button" data-oout>Se déconnecter</button></div>
+      <div class="orca-acts"><button type="button" data-osync class="pri">Synchroniser maintenant</button>${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-oaccts>Gérer les comptes</button>' : ''}${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-oimp>Importer (export ou fichier)</button>' : ''}${profile && profile.site === 'DEMO' ? '' : '<button type="button" data-opw>Changer de mot de passe</button>'}<button type="button" data-oout>Se déconnecter</button></div>
       <h3>Dernières synchronisations</h3>${l.length ? `<ul class="orca-log">${l.map(x => `<li><span>${new Date(x.t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>${esc(x.txt)}</li>`).join('')}</ul>` : '<p class="note">Rien pour l\'instant.</p>'}</div>`;
     document.body.append(o);
     o.addEventListener('click', async e => {
@@ -375,10 +375,16 @@
       return gate('msg', 'La base ORCA de ce terrain n\'est pas encore initialisée. Réessaie plus tard.');
     }
     S.user = profile.tri || S.user || '';
+    if (profile.site === 'DEMO') {   // démo : le compte a les droits de chef dans l'appli
+      for (const r of S.roster || []) if (r.tri === profile.tri) r.fn = 'chef';
+      document.body.insertAdjacentHTML('afterbegin', '<div class="orca-demo">Version de démonstration · données fictives · les modifications sont visibles par les autres visiteurs de la démo</div>');
+    }
     jset(LS.state, S);
     const refs = await refAll();
     for (const k in REFS) if (refs[k] != null) window[REFS[k]] = refs[k];
     await loadScripts(CFG.scripts);
+    { const sm = document.querySelector('.brand small'); if (sm) sm.textContent = profile.site === 'DEMO' ? 'Démonstration' : profile.site === 'NTTB' ? 'NTTB · Bora Bora' : profile.site; }
+    if (profile.site === 'DEMO' && window.CABB && window.CABB.S) { const r = (window.CABB.S.roster || []).find(x => x.tri === profile.tri); if (r && r.fn !== 'chef') { r.fn = 'chef'; window.CABB.replace(window.CABB.S); schedule(); } }
     paint(); setTimeout(sync, 800);
     setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
     window.addEventListener('online', () => { paint(); sync(); });
