@@ -98,7 +98,7 @@
   const label = k => k.startsWith('day:') ? 'PV du ' + dmy(k.slice(4)) : k.startsWith('hours:') ? 'Heures du ' + dmy(k.slice(6)) : k.startsWith('lic:') ? 'Licences ' + k.slice(4) : LABEL[k] || k.replace(/^k:/, '');
 
   // ---------- synchronisation
-  let shadow = jget(LS.shadow, {}), lastPull = localStorage.getItem(LS.last) || '', busy = false, again = false, status = 'idle', lastErr = '', timer = null;
+  let forceReload = false, shadow = jget(LS.shadow, {}), lastPull = localStorage.getItem(LS.last) || '', busy = false, again = false, status = 'idle', lastErr = '', timer = null;
   const site = () => profile && profile.site;
   const getS = () => (window.CABB && window.CABB.S) || jget(LS.state, {});
   const pending = () => { const enc = encode(getS()); let n = 0; for (const k in enc) { const h = hash(JSON.stringify(enc[k])); if (h !== shadow[k] && shadow[k] !== 'refused:' + h) n++; } for (const k in shadow) if (!(k in enc) && !k.startsWith('ref:') && shadow[k] !== 'x') n++; return n; };
@@ -166,8 +166,11 @@
         if (r.ok) for (const row of await r.json()) { decodeInto(S, row.key, row.data, row.deleted); shadow[row.key] = row.deleted ? 'x' : hash(JSON.stringify(row.data)); }
         jset(LS.shadow, shadow);
       }
-      if (JSON.stringify(S) !== before && window.CABB && window.CABB.replace) window.CABB.replace(S);
-      status = 'ok'; lastErr = '';
+      // l'appli calcule certaines choses au démarrage (TdS, équipe…) : si ces données changent, on recharge
+      const structural = forceReload || recv.some(x => !x.conflict && !/^(day|hours|lic):/.test(x.k)) || refs.length;
+      if (structural) { jset(LS.state, S); const busyUI = document.getElementById('dlg') || document.querySelector('.orca-ov'); if (!busyUI) { forceReload = false; addLog({ t: new Date().toISOString(), s: sent.length, r: recv.length, txt: 'Mise à jour reçue, appli rechargée' }); return location.reload(); } status = 'reload'; }
+      else if (JSON.stringify(S) !== before && window.CABB && window.CABB.replace) window.CABB.replace(S);
+      if (status !== 'reload') status = 'ok'; lastErr = '';
       const t = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       const inc = recv.filter(x => !x.conflict), conf = recv.filter(x => x.conflict);
       if (sent.length || inc.length || refused.length || conf.length || refs.length) {
@@ -206,19 +209,19 @@
     if (status === 'reload') return location.reload();
     const l = jget(LS.log, []);
     const o = document.createElement('div'); o.className = 'orca-ov';
-    o.innerHTML = `<div class="orca-box"><h2>Compte et synchronisation <button type="button" data-x>✕</button></h2>
+    o.innerHTML = `<div class="orca-box"><h2>Compte et synchronisation <button type="button" data-ox>✕</button></h2>
       <p><b>${esc(profile && profile.tri || '')}</b> · ${esc(auth && auth.user && auth.user.email || '')}<br><span class="note">${esc({ ctrl: 'Contrôleur', chef: 'Chef CA', interim: 'Chef CA intérimaire', admin: 'Administrateur' }[profile && profile.role] || '')} · ${esc(profile && profile.site || '')}</span></p>
       <p class="note">${navigator.onLine ? 'En ligne.' : 'Hors ligne : tout est gardé sur cet appareil.'} ${pending() ? pending() + ' modification(s) en attente d\'envoi.' : 'Tout est envoyé.'}${lastErr && status === 'err' ? '<br>Dernière erreur : ' + esc(lastErr) : ''}</p>
-      <div class="orca-acts"><button type="button" data-sync class="pri">Synchroniser maintenant</button>${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-accts>Gérer les comptes</button>' : ''}${profile && profile.role === 'admin' ? '<button type="button" data-imp>Importer un fichier ORCA</button>' : ''}<button type="button" data-pw>Changer de mot de passe</button><button type="button" data-out>Se déconnecter</button></div>
+      <div class="orca-acts"><button type="button" data-osync class="pri">Synchroniser maintenant</button>${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-oaccts>Gérer les comptes</button>' : ''}${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-oimp>Importer (export ou fichier)</button>' : ''}<button type="button" data-opw>Changer de mot de passe</button><button type="button" data-oout>Se déconnecter</button></div>
       <h3>Dernières synchronisations</h3>${l.length ? `<ul class="orca-log">${l.map(x => `<li><span>${new Date(x.t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>${esc(x.txt)}</li>`).join('')}</ul>` : '<p class="note">Rien pour l\'instant.</p>'}</div>`;
     document.body.append(o);
     o.addEventListener('click', async e => {
-      if (e.target === o || e.target.closest('[data-x]')) return o.remove();
-      if (e.target.closest('[data-sync]')) { o.remove(); return sync(true); }
-      if (e.target.closest('[data-accts]')) { o.remove(); return accounts(); }
-      if (e.target.closest('[data-pw]')) { o.remove(); return pwForm(); }
-      if (e.target.closest('[data-imp]')) { o.remove(); return importFile(); }
-      if (e.target.closest('[data-out]')) {
+      if (e.target === o || e.target.closest('[data-ox]')) return o.remove();
+      if (e.target.closest('[data-osync]')) { o.remove(); return sync(true); }
+      if (e.target.closest('[data-oaccts]')) { o.remove(); return accounts(); }
+      if (e.target.closest('[data-opw]')) { o.remove(); return pwForm(); }
+      if (e.target.closest('[data-oimp]')) { o.remove(); return importFile(); }
+      if (e.target.closest('[data-oout]')) {
         const n = pending();
         if (n && !confirm(`${n} modification(s) ne sont pas encore envoyées et seront perdues sur cet appareil. Se déconnecter quand même ?`)) return;
         logout(); [LS.shadow, LS.last, LS.state, LS.log].forEach(k => localStorage.removeItem(k)); location.reload();
@@ -227,38 +230,49 @@
   }
   function pwForm(recovery) {
     const o = document.createElement('div'); o.className = 'orca-ov';
-    o.innerHTML = `<form class="orca-box"><h2>${recovery ? 'Choisir un nouveau mot de passe' : 'Changer de mot de passe'} ${recovery ? '' : '<button type="button" data-x>✕</button>'}</h2><label>Nouveau mot de passe (8 caractères min.)<input type="password" name="p" minlength="8" required autocomplete="new-password"></label><p class="orca-err"></p><div class="orca-acts"><button class="pri">Enregistrer</button></div></form>`;
+    o.innerHTML = `<form class="orca-box"><h2>${recovery ? 'Choisir un nouveau mot de passe' : 'Changer de mot de passe'} ${recovery ? '' : '<button type="button" data-ox>✕</button>'}</h2><label>Nouveau mot de passe (8 caractères min.)<input type="password" name="p" minlength="8" required autocomplete="new-password"></label><p class="orca-err"></p><div class="orca-acts"><button class="pri">Enregistrer</button></div></form>`;
     document.body.append(o);
-    o.addEventListener('click', e => { if (e.target.closest('[data-x]')) o.remove(); });
+    o.addEventListener('click', e => { if (e.target.closest('[data-ox]')) o.remove(); });
     o.querySelector('form').onsubmit = async e => { e.preventDefault(); try { await setPassword(e.target.p.value); o.remove(); toast('Mot de passe enregistré'); if (recovery) location.replace(location.pathname); } catch (err) { o.querySelector('.orca-err').textContent = err.message; } };
   }
   // import administrateur : fichier d'amorçage (données de référence) ou export complet de l'ancien site
   function importFile() {
-    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
-    inp.onchange = async () => {
-      const f = inp.files[0]; if (!f) return;
-      let j; try { j = JSON.parse(await f.text()); } catch (e) { return toast('Fichier illisible'); }
-      if (!navigator.onLine) return toast('Import possible uniquement en ligne');
-      if (j && j.orca === 'seed' && j.docs) {
-        const rows = Object.entries(j.docs).map(([key, data]) => ({ site: site(), key, data, deleted: false }));
-        for (let i = 0; i < rows.length; i += 5) {
-          const r = await api('/rest/v1/docs?on_conflict=site,key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows.slice(i, i + 5)) });
-          if (!r.ok) return toast('Import refusé (' + r.status + ')');
-        }
-        toast(rows.length + ' documents importés — rechargement…'); [LS.last, LS.shadow, LS.state].forEach(k => localStorage.removeItem(k)); setTimeout(() => location.reload(), 1200);
-      } else if (j && j.days && j.roster) {
-        if (!confirm('Remplacer toutes les données partagées par cet export ? Les collègues recevront cette version.')) return;
-        const S = getS(); for (const k of Object.keys(S)) if (!LOCAL_ONLY.has(k)) delete S[k];
-        for (const k of Object.keys(j)) if (!LOCAL_ONLY.has(k)) S[k] = j[k];
-        if (window.CABB && window.CABB.replace) window.CABB.replace(S); else jset(LS.state, S);
-        toast('Export importé — envoi en cours…'); sync(true);
-      } else toast('Ce fichier n\'est pas un fichier ORCA');
-    };
-    inp.click();
+    const o = document.createElement('div'); o.className = 'orca-ov';
+    o.innerHTML = `<div class="orca-box"><h2>Importer dans ORCA <button type="button" data-ox>✕</button></h2>
+      <p class="note">Colle ici l'export de l'ancien site (Réglages → « Copier l'export »), ou choisis un fichier .json (fichier d'amorçage ou export).</p>
+      <textarea rows="7" placeholder="Coller l'export ici…" style="font:12px monospace;padding:8px;border:1px solid #c8cfd8;border-radius:10px"></textarea>
+      <div class="orca-acts"><button type="button" class="pri" data-ogo>Importer le texte collé</button><button type="button" data-ofile>Choisir un fichier…</button></div></div>`;
+    document.body.append(o);
+    o.addEventListener('click', e => {
+      if (e.target === o || e.target.closest('[data-ox]')) return o.remove();
+      if (e.target.closest('[data-ogo]')) { const t = o.querySelector('textarea').value.trim(); if (!t) return toast('Rien à importer'); o.remove(); importText(t); }
+      if (e.target.closest('[data-ofile]')) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,.txt,application/json,text/plain'; inp.onchange = async () => { const f = inp.files[0]; if (!f) return; o.remove(); importText(await f.text()); }; inp.click(); }
+    });
+  }
+  async function importText(txt) {
+    let j; try { j = JSON.parse(txt); } catch (e) { return toast('Texte ou fichier illisible : ce n\'est pas un export ORCA'); }
+    if (!navigator.onLine) return toast('Import possible uniquement en ligne');
+    if (j && j.orca === 'seed' && j.docs) {
+      const rows = Object.entries(j.docs).map(([key, data]) => ({ site: site(), key, data, deleted: false }));
+      for (let i = 0; i < rows.length; i += 5) {
+        const r = await api('/rest/v1/docs?on_conflict=site,key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows.slice(i, i + 5)) });
+        if (!r.ok) return toast('Import refusé (' + r.status + ')');
+      }
+      toast(rows.length + ' documents importés — rechargement…'); [LS.last, LS.shadow, LS.state].forEach(k => localStorage.removeItem(k)); setTimeout(() => location.reload(), 1200);
+    } else if (j && j.days && j.roster) {
+      if (!confirm('Remplacer toutes les données partagées par cet export ? Les collègues recevront cette version.')) return;
+      // nouvel état = export (+ réglages propres à cet appareil) ; envoyé à la base au redémarrage
+      const cur = getS(), S2 = {};
+      for (const k of Object.keys(cur)) if (LOCAL_ONLY.has(k)) S2[k] = cur[k];
+      for (const k of Object.keys(j)) if (!LOCAL_ONLY.has(k)) S2[k] = j[k];
+      S2.user = profile.tri || S2.user;
+      window.CABB = null; jset(LS.state, S2);
+      toast('Export importé — redémarrage et envoi…'); setTimeout(() => location.reload(), 600);
+    } else toast('Ce n\'est pas un export ORCA');
   }
   async function accounts() {
     const o = document.createElement('div'); o.className = 'orca-ov';
-    o.innerHTML = `<div class="orca-box wide"><h2>Comptes ORCA · ${esc(site())} <button type="button" data-x>✕</button></h2><div class="orca-acc">Chargement…</div></div>`;
+    o.innerHTML = `<div class="orca-box wide"><h2>Comptes ORCA · ${esc(site())} <button type="button" data-ox>✕</button></h2><div class="orca-acc">Chargement…</div></div>`;
     document.body.append(o);
     const box = o.querySelector('.orca-acc');
     const S = getS(), tris = (S.roster || []).map(r => r.tri);
@@ -268,20 +282,20 @@
       const list = await r.json(), pend = list.filter(p => p.status === 'pending'), act = list.filter(p => p.status !== 'pending');
       const row = p => `<tr data-u="${p.user_id}"><td>${esc(p.email)}</td><td><select name="tri"><option value="">—</option>${tris.map(t => `<option ${t === p.tri ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></td>
         <td><select name="role">${[['ctrl', 'Contrôleur'], ['interim', 'Chef intérimaire'], ['chef', 'Chef CA']].concat(profile.role === 'admin' || p.role === 'admin' ? [['admin', 'Administrateur']] : []).map(([v, t]) => `<option value="${v}" ${v === p.role ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
-        <td>${p.status === 'pending' ? '<button type="button" class="pri" data-ok>Valider</button>' : p.status === 'active' ? '<button type="button" data-save>Enregistrer</button> <button type="button" data-off>Désactiver</button>' : '<button type="button" data-ok>Réactiver</button>'}</td></tr>`;
+        <td>${p.status === 'pending' ? '<button type="button" class="pri" data-ook>Valider</button>' : p.status === 'active' ? '<button type="button" data-osave>Enregistrer</button> <button type="button" data-ooff>Désactiver</button>' : '<button type="button" data-ook>Réactiver</button>'}</td></tr>`;
       box.innerHTML = `${pend.length ? `<h3>En attente de validation (${pend.length})</h3><table class="orca-t"><tbody>${pend.map(row).join('')}</tbody></table>` : '<p class="note">Aucun compte en attente.</p>'}
         <h3>Comptes du site</h3><table class="orca-t"><thead><tr><th>E-mail</th><th>Trigramme</th><th>Rôle</th><th></th></tr></thead><tbody>${act.map(row).join('')}</tbody></table>
         <p class="note">Un contrôleur crée son compte depuis l'écran de connexion (« Créer mon compte ») avec son adresse pro. Il apparaît ici : choisis son trigramme et son rôle, puis « Valider ».</p>`;
     };
     await load();
     o.addEventListener('click', async e => {
-      if (e.target === o || e.target.closest('[data-x]')) return o.remove();
+      if (e.target === o || e.target.closest('[data-ox]')) return o.remove();
       const tr = e.target.closest('tr[data-u]'); if (!tr) return;
       const tri = tr.querySelector('[name=tri]').value, role = tr.querySelector('[name=role]').value;
       let body = null;
-      if (e.target.closest('[data-ok]')) { if (!tri) return toast('Choisis le trigramme'); body = { tri, role, site: site(), status: 'active' }; }
-      if (e.target.closest('[data-save]')) body = { tri: tri || null, role };
-      if (e.target.closest('[data-off]')) { if (!confirm('Désactiver ce compte ? La personne ne pourra plus se connecter aux données.')) return; body = { status: 'disabled' }; }
+      if (e.target.closest('[data-ook]')) { if (!tri) return toast('Choisis le trigramme'); body = { tri, role, site: site(), status: 'active' }; }
+      if (e.target.closest('[data-osave]')) body = { tri: tri || null, role };
+      if (e.target.closest('[data-ooff]')) { if (!confirm('Désactiver ce compte ? La personne ne pourra plus se connecter aux données.')) return; body = { status: 'disabled' }; }
       if (!body) return;
       const r = await api(`/rest/v1/profiles?user_id=eq.${tr.dataset.u}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(body) });
       if (!r.ok) { const j = await r.json().catch(() => ({})); return toast(r.status === 409 ? 'Ce trigramme a déjà un compte' : (j.message || 'Refusé')); }
@@ -293,14 +307,14 @@
     const o = document.createElement('div'); o.className = 'orca-login';
     const head = `<div class="orca-brand"><img src="icon.svg" alt=""><div><b>ORCA</b><span>Gestion des tours de contrôle</span></div></div>`;
     if (kind === 'pending') {
-      o.innerHTML = `<div class="orca-card">${head}<h2>Compte en attente</h2><p>Ton compte <b>${esc(auth && auth.user && auth.user.email)}</b> est créé. Le chef CA doit maintenant le valider et lui associer ton trigramme.</p><div class="orca-acts"><button class="pri" data-re>Vérifier à nouveau</button><button data-out>Se déconnecter</button></div></div>`;
-      o.addEventListener('click', e => { if (e.target.closest('[data-re]')) location.reload(); if (e.target.closest('[data-out]')) { logout(); location.reload(); } });
+      o.innerHTML = `<div class="orca-card">${head}<h2>Compte en attente</h2><p>Ton compte <b>${esc(auth && auth.user && auth.user.email)}</b> est créé. Le chef CA doit maintenant le valider et lui associer ton trigramme.</p><div class="orca-acts"><button class="pri" data-ore>Vérifier à nouveau</button><button data-oout>Se déconnecter</button></div></div>`;
+      o.addEventListener('click', e => { if (e.target.closest('[data-ore]')) location.reload(); if (e.target.closest('[data-oout]')) { logout(); location.reload(); } });
     } else if (kind === 'seed') {
-      o.innerHTML = `<div class="orca-card">${head}<h2>Initialiser la base</h2><p>Bienvenue ! La base de ce terrain est vide. Importe le fichier d'amorçage <b>ORCA-amorcage-NTTB.json</b> (historique, TdS de référence, licences). C'est à faire une seule fois.</p><div class="orca-acts"><button class="pri" data-imp>Importer le fichier</button><button data-out>Se déconnecter</button></div></div>`;
-      o.addEventListener('click', e => { if (e.target.closest('[data-imp]')) importFile(); if (e.target.closest('[data-out]')) { logout(); location.reload(); } });
+      o.innerHTML = `<div class="orca-card">${head}<h2>Initialiser la base</h2><p>Bienvenue ! La base de ce terrain est vide. Importe le fichier d'amorçage <b>ORCA-amorcage-NTTB.json</b> (historique, TdS de référence, licences). C'est à faire une seule fois.</p><div class="orca-acts"><button class="pri" data-oimp>Importer le fichier</button><button data-oout>Se déconnecter</button></div></div>`;
+      o.addEventListener('click', e => { if (e.target.closest('[data-oimp]')) importFile(); if (e.target.closest('[data-oout]')) { logout(); location.reload(); } });
     } else if (kind === 'msg') {
-      o.innerHTML = `<div class="orca-card">${head}<p>${msg}</p><div class="orca-acts"><button class="pri" data-re>Réessayer</button></div></div>`;
-      o.addEventListener('click', e => { if (e.target.closest('[data-re]')) location.reload(); });
+      o.innerHTML = `<div class="orca-card">${head}<p>${msg}</p><div class="orca-acts"><button class="pri" data-ore>Réessayer</button></div></div>`;
+      o.addEventListener('click', e => { if (e.target.closest('[data-ore]')) location.reload(); });
     } else {
       let mode = 'login';
       const draw = () => {
@@ -309,7 +323,7 @@
         ${mode !== 'recover' ? `<label>Mot de passe${mode === 'signup' ? ' (8 caractères min.)' : ''}<input type="password" name="password" required minlength="${mode === 'signup' ? 8 : 1}" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"></label>` : ''}
         <p class="orca-err">${msg ? esc(msg) : ''}</p>
         <div class="orca-acts"><button class="pri">${{ login: 'Se connecter', signup: 'Créer le compte', recover: 'Recevoir un lien' }[mode]}</button></div>
-        <p class="orca-links">${mode === 'login' ? '<a href="#" data-m="signup">Créer mon compte</a> · <a href="#" data-m="recover">Mot de passe oublié ?</a>' : '<a href="#" data-m="login">← Retour à la connexion</a>'}</p>
+        <p class="orca-links">${mode === 'login' ? '<a href="#" data-om="signup">Créer mon compte</a> · <a href="#" data-om="recover">Mot de passe oublié ?</a>' : '<a href="#" data-om="login">← Retour à la connexion</a>'}</p>
         <p class="note">Une connexion internet est nécessaire la première fois. Ensuite, ORCA fonctionne aussi hors ligne.</p></form>`;
         msg = '';
         o.querySelector('form').onsubmit = async e => {
@@ -321,7 +335,7 @@
             else { await recover(f.email.value.trim()); mode = 'login'; draw(); o.querySelector('.orca-err').textContent = 'Si cette adresse a un compte, un lien vient d\'être envoyé par mail.'; }
           } catch (x) { err.textContent = /Invalid login/i.test(x.message) ? 'E-mail ou mot de passe incorrect.' : /not confirmed/i.test(x.message) ? 'Adresse pas encore confirmée : ouvre le mail de confirmation.' : x.message; b.disabled = false; }
         };
-        o.querySelectorAll('[data-m]').forEach(a => a.onclick = e => { e.preventDefault(); mode = a.dataset.m; draw(); });
+        o.querySelectorAll('[data-om]').forEach(a => a.onclick = e => { e.preventDefault(); mode = a.dataset.om; draw(); });
       };
       draw();
     }
