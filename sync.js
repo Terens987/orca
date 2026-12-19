@@ -1,0 +1,374 @@
+/* ORCA — connexion, stockage hors ligne et synchronisation avec la base Supabase.
+   Principe : l'appli travaille toujours sur ses données locales (navigateur). Dès qu'il y a du réseau,
+   les modifications locales sont envoyées et celles des collègues récupérées. Rien n'est perdu hors ligne. */
+(function () {
+  const CFG = window.ORCA_CFG;
+  const LS = { auth: 'orca.auth', prof: 'orca.profile', shadow: 'orca.shadow', last: 'orca.lastPull', log: 'orca.synclog', state: 'cabb.v1' };
+  const LOCAL_ONLY = new Set(['v', 'user', 'role', 'undo', 'seenSince', 'licSeen']);
+  const REFS = { 'ref:tds': 'TDS_DATA', 'ref:pvhist': 'PVHIST', 'ref:hhist': 'HHIST', 'ref:hdntpl': 'HDN_TPL', 'ref:fixes': 'REF_FIX' };
+  const jget = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hash = s => { let h1 = 0x811c9dc5, h2 = 0x1000193; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822507); } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + s.length.toString(36); };
+
+  // ---------- stockage des grosses données de référence (IndexedDB)
+  const idb = () => new Promise((res, rej) => { const r = indexedDB.open('orca', 1); r.onupgradeneeded = () => r.result.createObjectStore('refs'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const refPut = async (k, v) => { const db = await idb(); return new Promise(res => { const t = db.transaction('refs', 'readwrite'); v == null ? t.objectStore('refs').delete(k) : t.objectStore('refs').put(v, k); t.oncomplete = res; t.onerror = res; }); };
+  const refAll = async () => { const db = await idb(); return new Promise(res => { const out = {}, t = db.transaction('refs'), s = t.objectStore('refs'), c = s.openCursor(); c.onsuccess = () => { const x = c.result; if (x) { out[x.key] = x.value; x.continue(); } else res(out); }; c.onerror = () => res(out); }); };
+
+  // ---------- API Supabase (REST, sans bibliothèque : fonctionne hors ligne une fois l'appli en cache)
+  let auth = jget(LS.auth, null), profile = jget(LS.prof, null);
+  const H = (tok) => Object.assign({ apikey: CFG.key, 'Content-Type': 'application/json' }, tok ? { Authorization: 'Bearer ' + tok } : {});
+  async function api(path, opt = {}) {
+    if (auth && auth.expires_at && Date.now() / 1000 > auth.expires_at - 60) await refresh();
+    const r = await fetch(CFG.url + path, Object.assign({}, opt, { headers: Object.assign(H(auth && auth.access_token), opt.headers || {}) }));
+    if (r.status === 401 && auth && !opt._retry) { await refresh(); return api(path, Object.assign({}, opt, { _retry: true })); }
+    return r;
+  }
+  function setAuth(a) { auth = a ? { access_token: a.access_token, refresh_token: a.refresh_token, expires_at: a.expires_at || Math.floor(Date.now() / 1000) + (a.expires_in || 3600), user: a.user ? { id: a.user.id, email: a.user.email } : (auth && auth.user) } : null; jset(LS.auth, auth); }
+  async function refresh() {
+    if (!auth || !auth.refresh_token) throw new Error('auth');
+    const r = await fetch(CFG.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: H(), body: JSON.stringify({ refresh_token: auth.refresh_token }) });
+    if (r.status === 400 || r.status === 401) { logout(true); throw new Error('auth'); }
+    if (!r.ok) throw new Error('net');
+    setAuth(await r.json());
+  }
+  async function login(email, password) {
+    const r = await fetch(CFG.url + '/auth/v1/token?grant_type=password', { method: 'POST', headers: H(), body: JSON.stringify({ email, password }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error_description || j.msg || j.message || 'Connexion impossible');
+    setAuth(j);
+  }
+  async function signup(email, password) {
+    const r = await fetch(CFG.url + '/auth/v1/signup', { method: 'POST', headers: H(), body: JSON.stringify({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error_description || j.msg || j.message || 'Création impossible');
+    if (j.access_token) setAuth(j);
+    return j;
+  }
+  async function recover(email) {
+    const r = await fetch(CFG.url + '/auth/v1/recover', { method: 'POST', headers: H(), body: JSON.stringify({ email, redirect_to: location.origin + location.pathname }) });
+    if (!r.ok) throw new Error('Envoi impossible');
+  }
+  async function setPassword(password) {
+    const r = await api('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.msg || j.message || 'Mot de passe refusé'); }
+  }
+  function logout(silent) {
+    if (!silent && navigator.onLine && auth) fetch(CFG.url + '/auth/v1/logout', { method: 'POST', headers: H(auth.access_token) }).catch(() => { });
+    auth = null; profile = null;
+    [LS.auth, LS.prof].forEach(k => localStorage.removeItem(k));
+  }
+  async function loadProfile() {
+    const r = await api(`/rest/v1/profiles?user_id=eq.${auth.user.id}&select=*`);
+    if (!r.ok) throw new Error('net');
+    const p = (await r.json())[0] || null;
+    profile = p; jset(LS.prof, p); return p;
+  }
+
+  // ---------- découpage de l'état de l'appli en documents partagés
+  function encode(S) {
+    const out = {};
+    for (const k of Object.keys(S)) {
+      if (LOCAL_ONLY.has(k)) continue;
+      const v = S[k];
+      if (k === 'days') for (const dt in v || {}) out['day:' + dt] = v[dt];
+      else if (k === 'hours') for (const dt in v || {}) out['hours:' + dt] = v[dt];
+      else if (k === 'lic') for (const id in v || {}) out['lic:' + id] = v[id];
+      else if (k === 'roster') {
+        out.roster = (v || []).map(r => { const c = Object.assign({}, r); delete c.mat; return c; });
+        const m = {}; for (const r of v || []) if (r.mat) m[r.tri] = r.mat;
+        if (Object.keys(m).length) out['priv:mat'] = m;
+      } else out['k:' + k] = v;
+    }
+    return out;
+  }
+  function decodeInto(S, key, data, deleted) {
+    const del = deleted || data === null || data === undefined;
+    const sub = (field, id) => { S[field] ||= {}; if (del) delete S[field][id]; else S[field][id] = data; };
+    if (key.startsWith('day:')) sub('days', key.slice(4));
+    else if (key.startsWith('hours:')) sub('hours', key.slice(6));
+    else if (key.startsWith('lic:')) sub('lic', key.slice(4));
+    else if (key === 'roster') { const mats = {}; for (const r of S.roster || []) if (r.mat) mats[r.tri] = r.mat; S.roster = del ? [] : (data || []).map(r => mats[r.tri] ? Object.assign({}, r, { mat: mats[r.tri] }) : r); }
+    else if (key === 'priv:mat') { for (const r of S.roster || []) { const m = !del && data ? data[r.tri] : null; if (m) r.mat = m; else delete r.mat; } }
+    else if (key.startsWith('k:')) { if (del) delete S[key.slice(2)]; else S[key.slice(2)] = data; }
+  }
+  const LABEL = { roster: 'Équipe', 'priv:mat': 'Matricules', 'k:requests': 'Demandes de switch', 'k:props': 'Prévisions d\'absences', 'k:pubs': 'TdS publiés', 'k:docVer': 'Versions du TdS', 'k:mailTodo': 'Mails à envoyer', 'k:notifs': 'Notifications', 'k:sent': 'Envois mensuels', 'k:astOv': 'Astreintes', 'k:mig': 'Réglages internes', 'k:prevSt': 'Prévisions', 'k:prevAdds': 'Prévisions', 'k:evCat': 'Catégories d\'événements', 'k:lundi': 'Essais du lundi', 'k:comps': 'Compétences', 'k:agents': 'Agents', 'k:saisiTo': 'Saisie OLAFATCO' };
+  const dmy = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  const label = k => k.startsWith('day:') ? 'PV du ' + dmy(k.slice(4)) : k.startsWith('hours:') ? 'Heures du ' + dmy(k.slice(6)) : k.startsWith('lic:') ? 'Licences ' + k.slice(4) : LABEL[k] || k.replace(/^k:/, '');
+
+  // ---------- synchronisation
+  let shadow = jget(LS.shadow, {}), lastPull = localStorage.getItem(LS.last) || '', busy = false, again = false, status = 'idle', lastErr = '', timer = null;
+  const site = () => profile && profile.site;
+  const getS = () => (window.CABB && window.CABB.S) || jget(LS.state, {});
+  const pending = () => { const enc = encode(getS()); let n = 0; for (const k in enc) { const h = hash(JSON.stringify(enc[k])); if (h !== shadow[k] && shadow[k] !== 'refused:' + h) n++; } for (const k in shadow) if (!(k in enc) && !k.startsWith('ref:') && shadow[k] !== 'x') n++; return n; };
+
+  async function pull(S, full) {
+    const got = [];
+    let off = 0;
+    for (;;) {
+      const since = !full && lastPull ? `&updated_at=gt.${encodeURIComponent(new Date(Date.parse(lastPull) - 5000).toISOString())}` : '';
+      const r = await api(`/rest/v1/docs?site=eq.${site()}${since}&select=key,data,deleted,updated_at,updated_tri,version&order=updated_at.asc&limit=500&offset=${off}`);
+      if (!r.ok) throw new Error('pull ' + r.status);
+      const rows = await r.json(); got.push(...rows); if (rows.length < 500) break; off += 500;
+    }
+    const enc = encode(S), recv = [], refs = [];
+    for (const row of got) {
+      const h = row.deleted ? 'x' : hash(JSON.stringify(row.data));
+      if (row.key.startsWith('ref:')) { if (shadow[row.key] !== h) { await refPut(row.key, row.deleted ? null : row.data); shadow[row.key] = h; refs.push(row.key); } continue; }
+      if (shadow[row.key] === h) continue;                           // déjà à jour
+      const local = row.key in enc ? hash(JSON.stringify(enc[row.key])) : 'x';
+      if (local === h) { shadow[row.key] = h; continue; }
+      const dirty = shadow[row.key] !== undefined ? local !== shadow[row.key] : false;
+      if (dirty && !full) { recv.push({ k: row.key, by: row.updated_tri, conflict: true }); continue; } // ma version locale, plus récente, sera envoyée
+      decodeInto(S, row.key, row.data, row.deleted); shadow[row.key] = h;
+      recv.push({ k: row.key, by: row.updated_tri });
+    }
+    for (const row of got) if (!lastPull || row.updated_at > lastPull) lastPull = row.updated_at;
+    localStorage.setItem(LS.last, lastPull); jset(LS.shadow, shadow);
+    return { recv, refs };
+  }
+  async function push(S) {
+    const enc = encode(S), rows = [];
+    for (const k in enc) { const h = hash(JSON.stringify(enc[k])); if (h !== shadow[k] && shadow[k] !== 'refused:' + h) rows.push({ k, h, row: { site: site(), key: k, data: enc[k], deleted: false } }); }
+    for (const k in shadow) if (!(k in enc) && !k.startsWith('ref:') && shadow[k] !== 'x') rows.push({ k, h: 'x', row: { site: site(), key: k, data: null, deleted: true } });
+    const sent = [], refused = [];
+    for (let i = 0; i < rows.length; i += 40) {
+      const part = rows.slice(i, i + 40);
+      const r = await api('/rest/v1/docs?on_conflict=site,key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(part.map(x => x.row)) });
+      if (r.ok) { part.forEach(x => { shadow[x.k] = x.h; sent.push(x.k); }); continue; }
+      if (r.status === 401 || r.status === 403 || r.status === 400 || r.status === 409) {
+        // un document refusé (droits) ne doit pas bloquer les autres : on réessaie un par un
+        for (const x of part) {
+          const r1 = await api('/rest/v1/docs?on_conflict=site,key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([x.row]) });
+          if (r1.ok) { shadow[x.k] = x.h; sent.push(x.k); } else { refused.push(x.k); shadow[x.k] = 'refused:' + x.h; }
+        }
+      } else throw new Error('push ' + r.status);
+    }
+    jset(LS.shadow, shadow);
+    return { sent, refused };
+  }
+  function addLog(e) { const l = jget(LS.log, []); l.unshift(e); jset(LS.log, l.slice(0, 30)); }
+  function summary(list, max = 4) { const names = [...new Set(list.map(label))]; return names.slice(0, max).join(', ') + (names.length > max ? ` et ${names.length - max} autre${names.length - max > 1 ? 's' : ''}` : ''); }
+
+  async function sync(manual) {
+    if (!auth || !profile || profile.status !== 'active') return;
+    if (busy) { again = true; return; }
+    if (!navigator.onLine) { status = 'offline'; paint(); if (manual) toast('Hors ligne : tes saisies sont gardées sur cet appareil et partiront dès le retour du réseau.'); return; }
+    busy = true; status = 'sync'; paint();
+    try {
+      const S = getS();
+      const before = JSON.stringify(S);
+      const { recv, refs } = await pull(S, false);
+      const { sent, refused } = await push(S);
+      if (refused.length) {   // remet la version de la base pour ce qui a été refusé
+        const r = await api(`/rest/v1/docs?site=eq.${site()}&key=in.(${refused.map(k => '"' + k.replace(/"/g, '') + '"').join(',')})&select=key,data,deleted`);
+        if (r.ok) for (const row of await r.json()) { decodeInto(S, row.key, row.data, row.deleted); shadow[row.key] = row.deleted ? 'x' : hash(JSON.stringify(row.data)); }
+        jset(LS.shadow, shadow);
+      }
+      if (JSON.stringify(S) !== before && window.CABB && window.CABB.replace) window.CABB.replace(S);
+      status = 'ok'; lastErr = '';
+      const t = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      const inc = recv.filter(x => !x.conflict), conf = recv.filter(x => x.conflict);
+      if (sent.length || inc.length || refused.length || conf.length || refs.length) {
+        const by = [...new Set(inc.map(x => x.by).filter(Boolean))];
+        const parts = [];
+        if (sent.length) parts.push(`envoyé : ${summary(sent)}`);
+        if (inc.length) parts.push(`reçu${by.length ? ' de ' + by.join(', ') : ''} : ${summary(inc.map(x => x.k))}`);
+        if (refs.length) parts.push('données de référence mises à jour');
+        if (conf.length) parts.push(`modifié aussi par un collègue, ta version est gardée : ${summary(conf.map(x => x.k))}`);
+        if (refused.length) parts.push(`refusé (réservé au chef) : ${summary(refused)}`);
+        addLog({ t: new Date().toISOString(), s: sent.length, r: inc.length, txt: parts.join(' · ') });
+        if (sent.length || inc.length || refused.length || conf.length) toast('Synchronisé à ' + t + ' — ' + parts.join(' · '), 7000);
+        if (refs.length && window.CABB) { status = 'reload'; }
+      }
+    } catch (e) {
+      status = navigator.onLine ? 'err' : 'offline'; lastErr = String(e && e.message || e);
+      if (lastErr === 'auth') status = 'auth';
+    } finally { busy = false; paint(); if (again) { again = false; setTimeout(sync, 500); } }
+  }
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(sync, 2500); paint(); };
+
+  // ---------- interface : pastille d'état, panneau compte, écrans de connexion
+  function toast(msg, ms = 3500) {
+    let el = document.getElementById('orca-toast');
+    if (!el) { el = document.createElement('div'); el.id = 'orca-toast'; document.body.append(el); }
+    el.textContent = msg; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), ms);
+  }
+  function paint() {
+    let el = document.getElementById('orca-pill');
+    if (!el) { el = document.createElement('button'); el.id = 'orca-pill'; el.type = 'button'; el.onclick = panel; document.body.append(el); }
+    const n = pending();
+    const m = { idle: ['', 'Connecté'], ok: ['ok', n ? `${n} en attente` : 'Synchronisé'], sync: ['sync', 'Synchronisation…'], offline: ['off', n ? `Hors ligne · ${n} en attente` : 'Hors ligne'], err: ['err', 'Erreur de synchro'], auth: ['err', 'Reconnexion nécessaire'], reload: ['ok', 'Mise à jour : recharger'] }[navigator.onLine ? status : 'offline'] || ['', ''];
+    el.className = m[0]; el.innerHTML = `<i></i>${esc(m[1])}`;
+  }
+  function panel() {
+    if (status === 'reload') return location.reload();
+    const l = jget(LS.log, []);
+    const o = document.createElement('div'); o.className = 'orca-ov';
+    o.innerHTML = `<div class="orca-box"><h2>Compte et synchronisation <button type="button" data-x>✕</button></h2>
+      <p><b>${esc(profile && profile.tri || '')}</b> · ${esc(auth && auth.user && auth.user.email || '')}<br><span class="note">${esc({ ctrl: 'Contrôleur', chef: 'Chef CA', interim: 'Chef CA intérimaire', admin: 'Administrateur' }[profile && profile.role] || '')} · ${esc(profile && profile.site || '')}</span></p>
+      <p class="note">${navigator.onLine ? 'En ligne.' : 'Hors ligne : tout est gardé sur cet appareil.'} ${pending() ? pending() + ' modification(s) en attente d\'envoi.' : 'Tout est envoyé.'}${lastErr && status === 'err' ? '<br>Dernière erreur : ' + esc(lastErr) : ''}</p>
+      <div class="orca-acts"><button type="button" data-sync class="pri">Synchroniser maintenant</button>${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-accts>Gérer les comptes</button>' : ''}${profile && profile.role === 'admin' ? '<button type="button" data-imp>Importer un fichier ORCA</button>' : ''}<button type="button" data-pw>Changer de mot de passe</button><button type="button" data-out>Se déconnecter</button></div>
+      <h3>Dernières synchronisations</h3>${l.length ? `<ul class="orca-log">${l.map(x => `<li><span>${new Date(x.t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>${esc(x.txt)}</li>`).join('')}</ul>` : '<p class="note">Rien pour l\'instant.</p>'}</div>`;
+    document.body.append(o);
+    o.addEventListener('click', async e => {
+      if (e.target === o || e.target.closest('[data-x]')) return o.remove();
+      if (e.target.closest('[data-sync]')) { o.remove(); return sync(true); }
+      if (e.target.closest('[data-accts]')) { o.remove(); return accounts(); }
+      if (e.target.closest('[data-pw]')) { o.remove(); return pwForm(); }
+      if (e.target.closest('[data-imp]')) { o.remove(); return importFile(); }
+      if (e.target.closest('[data-out]')) {
+        const n = pending();
+        if (n && !confirm(`${n} modification(s) ne sont pas encore envoyées et seront perdues sur cet appareil. Se déconnecter quand même ?`)) return;
+        logout(); [LS.shadow, LS.last, LS.state, LS.log].forEach(k => localStorage.removeItem(k)); location.reload();
+      }
+    });
+  }
+  function pwForm(recovery) {
+    const o = document.createElement('div'); o.className = 'orca-ov';
+    o.innerHTML = `<form class="orca-box"><h2>${recovery ? 'Choisir un nouveau mot de passe' : 'Changer de mot de passe'} ${recovery ? '' : '<button type="button" data-x>✕</button>'}</h2><label>Nouveau mot de passe (8 caractères min.)<input type="password" name="p" minlength="8" required autocomplete="new-password"></label><p class="orca-err"></p><div class="orca-acts"><button class="pri">Enregistrer</button></div></form>`;
+    document.body.append(o);
+    o.addEventListener('click', e => { if (e.target.closest('[data-x]')) o.remove(); });
+    o.querySelector('form').onsubmit = async e => { e.preventDefault(); try { await setPassword(e.target.p.value); o.remove(); toast('Mot de passe enregistré'); if (recovery) location.replace(location.pathname); } catch (err) { o.querySelector('.orca-err').textContent = err.message; } };
+  }
+  // import administrateur : fichier d'amorçage (données de référence) ou export complet de l'ancien site
+  function importFile() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      let j; try { j = JSON.parse(await f.text()); } catch (e) { return toast('Fichier illisible'); }
+      if (!navigator.onLine) return toast('Import possible uniquement en ligne');
+      if (j && j.orca === 'seed' && j.docs) {
+        const rows = Object.entries(j.docs).map(([key, data]) => ({ site: site(), key, data, deleted: false }));
+        for (let i = 0; i < rows.length; i += 5) {
+          const r = await api('/rest/v1/docs?on_conflict=site,key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows.slice(i, i + 5)) });
+          if (!r.ok) return toast('Import refusé (' + r.status + ')');
+        }
+        toast(rows.length + ' documents importés — rechargement…'); localStorage.removeItem(LS.last); setTimeout(() => location.reload(), 1200);
+      } else if (j && j.days && j.roster) {
+        if (!confirm('Remplacer toutes les données partagées par cet export ? Les collègues recevront cette version.')) return;
+        const S = getS(); for (const k of Object.keys(S)) if (!LOCAL_ONLY.has(k)) delete S[k];
+        for (const k of Object.keys(j)) if (!LOCAL_ONLY.has(k)) S[k] = j[k];
+        if (window.CABB && window.CABB.replace) window.CABB.replace(S); else jset(LS.state, S);
+        toast('Export importé — envoi en cours…'); sync(true);
+      } else toast('Ce fichier n\'est pas un fichier ORCA');
+    };
+    inp.click();
+  }
+  async function accounts() {
+    const o = document.createElement('div'); o.className = 'orca-ov';
+    o.innerHTML = `<div class="orca-box wide"><h2>Comptes ORCA · ${esc(site())} <button type="button" data-x>✕</button></h2><div class="orca-acc">Chargement…</div></div>`;
+    document.body.append(o);
+    const box = o.querySelector('.orca-acc');
+    const S = getS(), tris = (S.roster || []).map(r => r.tri);
+    const load = async () => {
+      const r = await api('/rest/v1/profiles?select=user_id,email,site,tri,role,status,created_at&order=created_at.asc');
+      if (!r.ok) { box.textContent = 'Impossible de charger les comptes (réseau ?)'; return; }
+      const list = await r.json(), pend = list.filter(p => p.status === 'pending'), act = list.filter(p => p.status !== 'pending');
+      const row = p => `<tr data-u="${p.user_id}"><td>${esc(p.email)}</td><td><select name="tri"><option value="">—</option>${tris.map(t => `<option ${t === p.tri ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></td>
+        <td><select name="role">${[['ctrl', 'Contrôleur'], ['interim', 'Chef intérimaire'], ['chef', 'Chef CA']].concat(profile.role === 'admin' || p.role === 'admin' ? [['admin', 'Administrateur']] : []).map(([v, t]) => `<option value="${v}" ${v === p.role ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+        <td>${p.status === 'pending' ? '<button type="button" class="pri" data-ok>Valider</button>' : p.status === 'active' ? '<button type="button" data-save>Enregistrer</button> <button type="button" data-off>Désactiver</button>' : '<button type="button" data-ok>Réactiver</button>'}</td></tr>`;
+      box.innerHTML = `${pend.length ? `<h3>En attente de validation (${pend.length})</h3><table class="orca-t"><tbody>${pend.map(row).join('')}</tbody></table>` : '<p class="note">Aucun compte en attente.</p>'}
+        <h3>Comptes du site</h3><table class="orca-t"><thead><tr><th>E-mail</th><th>Trigramme</th><th>Rôle</th><th></th></tr></thead><tbody>${act.map(row).join('')}</tbody></table>
+        <p class="note">Un contrôleur crée son compte depuis l'écran de connexion (« Créer mon compte ») avec son adresse pro. Il apparaît ici : choisis son trigramme et son rôle, puis « Valider ».</p>`;
+    };
+    await load();
+    o.addEventListener('click', async e => {
+      if (e.target === o || e.target.closest('[data-x]')) return o.remove();
+      const tr = e.target.closest('tr[data-u]'); if (!tr) return;
+      const tri = tr.querySelector('[name=tri]').value, role = tr.querySelector('[name=role]').value;
+      let body = null;
+      if (e.target.closest('[data-ok]')) { if (!tri) return toast('Choisis le trigramme'); body = { tri, role, site: site(), status: 'active' }; }
+      if (e.target.closest('[data-save]')) body = { tri: tri || null, role };
+      if (e.target.closest('[data-off]')) { if (!confirm('Désactiver ce compte ? La personne ne pourra plus se connecter aux données.')) return; body = { status: 'disabled' }; }
+      if (!body) return;
+      const r = await api(`/rest/v1/profiles?user_id=eq.${tr.dataset.u}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(body) });
+      if (!r.ok) { const j = await r.json().catch(() => ({})); return toast(r.status === 409 ? 'Ce trigramme a déjà un compte' : (j.message || 'Refusé')); }
+      toast('Compte mis à jour'); load();
+    });
+  }
+  function gate(kind, msg) {
+    document.body.classList.add('orca-gate');
+    const o = document.createElement('div'); o.className = 'orca-login';
+    const head = `<div class="orca-brand"><img src="icon.svg" alt=""><div><b>ORCA</b><span>Gestion des tours de contrôle</span></div></div>`;
+    if (kind === 'pending') {
+      o.innerHTML = `<div class="orca-card">${head}<h2>Compte en attente</h2><p>Ton compte <b>${esc(auth && auth.user && auth.user.email)}</b> est créé. Le chef CA doit maintenant le valider et lui associer ton trigramme.</p><div class="orca-acts"><button class="pri" data-re>Vérifier à nouveau</button><button data-out>Se déconnecter</button></div></div>`;
+      o.addEventListener('click', e => { if (e.target.closest('[data-re]')) location.reload(); if (e.target.closest('[data-out]')) { logout(); location.reload(); } });
+    } else if (kind === 'msg') {
+      o.innerHTML = `<div class="orca-card">${head}<p>${msg}</p><div class="orca-acts"><button class="pri" data-re>Réessayer</button></div></div>`;
+      o.addEventListener('click', e => { if (e.target.closest('[data-re]')) location.reload(); });
+    } else {
+      let mode = 'login';
+      const draw = () => {
+        o.innerHTML = `<form class="orca-card">${head}<h2>${{ login: 'Connexion', signup: 'Créer mon compte', recover: 'Mot de passe oublié' }[mode]}</h2>
+        <label>Adresse e-mail professionnelle<input type="email" name="email" required autocomplete="username"></label>
+        ${mode !== 'recover' ? `<label>Mot de passe${mode === 'signup' ? ' (8 caractères min.)' : ''}<input type="password" name="password" required minlength="${mode === 'signup' ? 8 : 1}" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"></label>` : ''}
+        <p class="orca-err">${msg ? esc(msg) : ''}</p>
+        <div class="orca-acts"><button class="pri">${{ login: 'Se connecter', signup: 'Créer le compte', recover: 'Recevoir un lien' }[mode]}</button></div>
+        <p class="orca-links">${mode === 'login' ? '<a href="#" data-m="signup">Créer mon compte</a> · <a href="#" data-m="recover">Mot de passe oublié ?</a>' : '<a href="#" data-m="login">← Retour à la connexion</a>'}</p>
+        <p class="note">Une connexion internet est nécessaire la première fois. Ensuite, ORCA fonctionne aussi hors ligne.</p></form>`;
+        msg = '';
+        o.querySelector('form').onsubmit = async e => {
+          e.preventDefault(); const f = e.target, err = o.querySelector('.orca-err'), b = f.querySelector('button.pri'); b.disabled = true; err.textContent = '';
+          try {
+            if (!navigator.onLine) throw new Error('Pas de réseau : la première connexion doit se faire en ligne.');
+            if (mode === 'login') { await login(f.email.value.trim(), f.password.value); location.reload(); }
+            else if (mode === 'signup') { const j = await signup(f.email.value.trim(), f.password.value); if (j.access_token) location.reload(); else { mode = 'login'; draw(); o.querySelector('.orca-err').textContent = 'Compte créé. Ouvre le mail de confirmation reçu, puis connecte-toi ici.'; } }
+            else { await recover(f.email.value.trim()); mode = 'login'; draw(); o.querySelector('.orca-err').textContent = 'Si cette adresse a un compte, un lien vient d\'être envoyé par mail.'; }
+          } catch (x) { err.textContent = /Invalid login/i.test(x.message) ? 'E-mail ou mot de passe incorrect.' : /not confirmed/i.test(x.message) ? 'Adresse pas encore confirmée : ouvre le mail de confirmation.' : x.message; b.disabled = false; }
+        };
+        o.querySelectorAll('[data-m]').forEach(a => a.onclick = e => { e.preventDefault(); mode = a.dataset.m; draw(); });
+      };
+      draw();
+    }
+    document.body.append(o);
+  }
+
+  // ---------- démarrage
+  function loadScripts(list) { return list.reduce((p, src) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.body.append(s); })), Promise.resolve()); }
+  async function boot() {
+    // retour d'un lien « mot de passe oublié » ou de confirmation d'adresse
+    if (location.hash.includes('access_token=')) {
+      const p = new URLSearchParams(location.hash.slice(1));
+      setAuth({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_in: +p.get('expires_in') || 3600 });
+      try { const r = await api('/auth/v1/user'); const u = await r.json(); auth.user = { id: u.id, email: u.email }; jset(LS.auth, auth); } catch (e) { }
+      const rec = p.get('type') === 'recovery';
+      history.replaceState(null, '', location.pathname);
+      if (rec) { await bootApp(); return pwForm(true); }
+    }
+    return bootApp();
+  }
+  async function bootApp() {
+    if (!auth) return gate('login');
+    if (navigator.onLine) { try { await loadProfile(); } catch (e) { if (String(e.message) === 'auth') return gate('login', 'Session expirée : reconnecte-toi.'); } }
+    if (!profile) return gate('msg', navigator.onLine ? 'Profil introuvable.' : 'Pas de réseau : la première connexion doit se faire en ligne.');
+    if (profile.status === 'pending') return gate('pending');
+    if (profile.status !== 'active') return gate('msg', 'Ce compte est désactivé. Contacte le chef CA.');
+    // données de l'appli : récupère la dernière version avant de démarrer (si réseau)
+    const S = jget(LS.state, {});
+    const firstTime = !lastPull;
+    if (navigator.onLine) {
+      try { await pull(S, firstTime); } catch (e) { if (firstTime) return gate('msg', 'Impossible de récupérer les données (réseau ?). Réessaie dans un instant.'); }
+    } else if (firstTime) return gate('msg', 'Pas de réseau : la première ouverture sur cet appareil doit se faire en ligne.');
+    S.user = profile.tri || S.user || '';
+    jset(LS.state, S);
+    const refs = await refAll();
+    for (const k in REFS) if (refs[k] != null) window[REFS[k]] = refs[k];
+    await loadScripts(CFG.scripts);
+    paint(); setTimeout(sync, 800);
+    setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
+    window.addEventListener('online', () => { paint(); sync(); });
+    window.addEventListener('offline', paint);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+    window.addEventListener('beforeunload', e => { if (pending() && !navigator.onLine) { /* données gardées localement : pas d'alerte */ } });
+  }
+
+  window.ORCA = {
+    get profile() { return profile; }, get email() { return auth && auth.user && auth.user.email; },
+    changed: schedule, sync, panel, accounts, pending, toast,
+    _test: { encode, decodeInto, hash }
+  };
+  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
