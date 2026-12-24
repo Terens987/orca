@@ -9,6 +9,7 @@
   const jget = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const canon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x);
   const hash = s => { let h1 = 0x811c9dc5, h2 = 0x1000193; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822507); } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + s.length.toString(36); };
 
   // ---------- stockage des grosses données de référence (IndexedDB)
@@ -101,7 +102,7 @@
   let forceReload = false, shadow = jget(LS.shadow, {}), lastPull = localStorage.getItem(LS.last) || '', busy = false, again = false, status = 'idle', lastErr = '', timer = null;
   const site = () => profile && profile.site;
   const getS = () => (window.CABB && window.CABB.S) || jget(LS.state, {});
-  const pending = () => { const enc = encode(getS()); let n = 0; for (const k in enc) { const h = hash(JSON.stringify(enc[k])); if (h !== shadow[k] && shadow[k] !== 'refused:' + h) n++; } for (const k in shadow) if (!(k in enc) && !k.startsWith('ref:') && shadow[k] !== 'x') n++; return n; };
+  const pending = () => { const enc = encode(getS()); let n = 0; for (const k in enc) { const h = hash(canon(enc[k])); if (h !== shadow[k] && shadow[k] !== 'refused:' + h) n++; } for (const k in shadow) if (!(k in enc) && !k.startsWith('ref:') && shadow[k] !== 'x') n++; return n; };
 
   async function pull(S, full) {
     const got = [];
@@ -114,10 +115,10 @@
     }
     const enc = encode(S), recv = [], refs = [];
     for (const row of got) {
-      const h = row.deleted ? 'x' : hash(JSON.stringify(row.data));
+      const h = row.deleted ? 'x' : hash(canon(row.data));
       if (row.key.startsWith('ref:')) { if (shadow[row.key] !== h) { await refPut(row.key, row.deleted ? null : row.data); shadow[row.key] = h; refs.push(row.key); } continue; }
       if (shadow[row.key] === h) continue;                           // déjà à jour
-      const local = row.key in enc ? hash(JSON.stringify(enc[row.key])) : 'x';
+      const local = row.key in enc ? hash(canon(enc[row.key])) : 'x';
       if (local === h) { shadow[row.key] = h; continue; }
       const dirty = shadow[row.key] !== undefined ? local !== shadow[row.key] : false;
       if (dirty && !full) { recv.push({ k: row.key, by: row.updated_tri, conflict: true }); continue; } // ma version locale, plus récente, sera envoyée
@@ -130,7 +131,7 @@
   }
   async function push(S) {
     const enc = encode(S), rows = [];
-    for (const k in enc) { const h = hash(JSON.stringify(enc[k])); if (h !== shadow[k] && shadow[k] !== 'refused:' + h) rows.push({ k, h, row: { site: site(), key: k, data: enc[k], deleted: false } }); }
+    for (const k in enc) { const h = hash(canon(enc[k])); if (h !== shadow[k] && shadow[k] !== 'refused:' + h) rows.push({ k, h, row: { site: site(), key: k, data: enc[k], deleted: false } }); }
     for (const k in shadow) if (!(k in enc) && !k.startsWith('ref:') && shadow[k] !== 'x') rows.push({ k, h: 'x', row: { site: site(), key: k, data: null, deleted: true } });
     const sent = [], refused = [];
     for (let i = 0; i < rows.length; i += 40) {
@@ -163,12 +164,16 @@
       const { sent, refused } = await push(S);
       if (refused.length) {   // remet la version de la base pour ce qui a été refusé
         const r = await api(`/rest/v1/docs?site=eq.${site()}&key=in.(${refused.map(k => '"' + k.replace(/"/g, '') + '"').join(',')})&select=key,data,deleted`);
-        if (r.ok) for (const row of await r.json()) { decodeInto(S, row.key, row.data, row.deleted); shadow[row.key] = row.deleted ? 'x' : hash(JSON.stringify(row.data)); }
+        if (r.ok) for (const row of await r.json()) { decodeInto(S, row.key, row.data, row.deleted); shadow[row.key] = row.deleted ? 'x' : hash(canon(row.data)); }
         jset(LS.shadow, shadow);
       }
       // l'appli calcule certaines choses au démarrage (TdS, équipe…) : si ces données changent, on recharge
       const structural = forceReload || recv.some(x => !x.conflict && !/^(day|hours|lic):/.test(x.k)) || refs.length;
-      if (structural) { jset(LS.state, S); const busyUI = document.getElementById('dlg') || document.querySelector('.orca-ov'); if (!busyUI) { forceReload = false; addLog({ t: new Date().toISOString(), s: sent.length, r: recv.length, txt: 'Mise à jour reçue, appli rechargée' }); return location.reload(); } status = 'reload'; }
+      if (structural) {
+        jset(LS.state, S);
+        if (forceReload) { forceReload = false; return location.reload(); }   // après un import
+        status = 'reload';   // données de structure reçues (équipe, TdS…) : affichées au prochain rechargement, proposé via la pastille
+      }
       else if (JSON.stringify(S) !== before && window.CABB && window.CABB.replace) window.CABB.replace(S);
       if (status !== 'reload') status = 'ok'; lastErr = '';
       const t = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -202,7 +207,7 @@
     let el = document.getElementById('orca-pill');
     if (!el) { el = document.createElement('button'); el.id = 'orca-pill'; el.type = 'button'; el.onclick = panel; document.body.append(el); }
     const n = pending();
-    const m = { idle: ['', 'Connecté'], ok: ['ok', n ? `${n} en attente` : 'Synchronisé'], sync: ['sync', 'Synchronisation…'], offline: ['off', n ? `Hors ligne · ${n} en attente` : 'Hors ligne'], err: ['err', 'Erreur de synchro'], auth: ['err', 'Reconnexion nécessaire'], reload: ['ok', 'Mise à jour : recharger'] }[navigator.onLine ? status : 'offline'] || ['', ''];
+    const m = { idle: ['', 'Connecté'], ok: ['ok', n ? `${n} en attente` : 'Synchronisé'], sync: ['sync', 'Synchronisation…'], offline: ['off', n ? `Hors ligne · ${n} en attente` : 'Hors ligne'], err: ['err', 'Erreur de synchro'], auth: ['err', 'Reconnexion nécessaire'], reload: ['sync', 'Nouveautés reçues · toucher pour afficher'] }[navigator.onLine ? status : 'offline'] || ['', ''];
     el.className = m[0]; el.innerHTML = `<i></i>${esc(m[1])}`;
   }
   function panel() {
@@ -365,6 +370,10 @@
     // données de l'appli : récupère la dernière version avant de démarrer (si réseau)
     const S = jget(LS.state, {});
     const firstTime = !lastPull;
+    if (!localStorage.getItem('orca.hv2')) {   // passage aux empreintes à clés triées : ce qui était synchronisé le reste
+      const enc = encode(S); for (const k in enc) if (shadow[k] === hash(JSON.stringify(enc[k]))) shadow[k] = hash(canon(enc[k]));
+      jset(LS.shadow, shadow); localStorage.setItem('orca.hv2', '1');
+    }
     if (navigator.onLine) {
       try { await pull(S, firstTime); } catch (e) { if (firstTime) return gate('msg', 'Impossible de récupérer les données (réseau ?). Réessaie dans un instant.'); }
     } else if (firstTime) return gate('msg', 'Pas de réseau : la première ouverture sur cet appareil doit se faire en ligne.');

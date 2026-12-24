@@ -1,5 +1,5 @@
 // ORCA — cache de l'appli pour fonctionner hors ligne (réseau d'abord, cache si pas de réseau)
-const CACHE = 'orca-v6';
+const CACHE = 'orca-v7';
 const SHELL = ['./', 'index.html', 'sync.js', 'engine.js', 'lic.js', 'app.js', 'xport.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
