@@ -218,7 +218,7 @@ function viewPV() {
   const warns = r.warn.concat(over10, medMiss, prevMiss, eve).map(w => `<div class="warn">${esc(w)}</div>`).join('');
   const QUICK = ['Panne : ', 'Visite : '];
  // les essais sont dans la liste du lundi
-  const acts = `<div class="pvacts"><button class="pri" data-a="addev">Événement</button><button data-a="newext">Horaires ATS (extension, ouverture anticipée)</button><button data-a="newmed">MEDEVAC</button><button data-a="newsup">Remplacement</button>${isISP(S.user) || isChef() ? '<button data-a="newins">Instruction</button>' : ''}</div>${(day().instr || []).length ? `<div class="suplist">${day().instr.map(x => `<button type="button" class="supi ins" data-ins="${x.id}">🎓 ${triTag(x.ins)} → ${triTag(x.elv)} ${(x.segs || []).map(g => esc(g.s) + '–' + esc(g.e)).join(', ')}</button>`).join('')}</div>` : ''}${(day().sup || []).length ? `<div class="suplist">${day().sup.map(x => `<button type="button" class="supi" data-sup="${x.id}">${triTag(x.tri)} ${esc(x.s)}–${esc(x.e)}${x.repl ? ` · remplace ${triTag(x.repl)}` : ' · renfort'}${x.why ? ` · <i>${esc(x.why)}</i>` : ''}</button>`).join('')}</div>` : ''}
+  const acts = pvDropHTML() + `<div class="pvacts"><button class="pri" data-a="addev">Événement</button><button data-a="newext">Horaires ATS (extension, ouverture anticipée)</button><button data-a="newmed">MEDEVAC</button><button data-a="newsup">Remplacement</button>${isISP(S.user) || isChef() ? '<button data-a="newins">Instruction</button>' : ''}</div>${(day().instr || []).length ? `<div class="suplist">${day().instr.map(x => `<button type="button" class="supi ins" data-ins="${x.id}">🎓 ${triTag(x.ins)} → ${triTag(x.elv)} ${(x.segs || []).map(g => esc(g.s) + '–' + esc(g.e)).join(', ')}</button>`).join('')}</div>` : ''}${(day().sup || []).length ? `<div class="suplist">${day().sup.map(x => `<button type="button" class="supi" data-sup="${x.id}">${triTag(x.tri)} ${esc(x.s)}–${esc(x.e)}${x.repl ? ` · remplace ${triTag(x.repl)}` : ' · renfort'}${x.why ? ` · <i>${esc(x.why)}</i>` : ''}</button>`).join('')}</div>` : ''}
     <div class="quick"><span class="note">Ajout rapide :</span>${myQuick().map(q => `<button type="button" class="qk" data-quick="${esc(q)}">${esc(q.replace(/ : $/, ''))}</button>`).join('')}<span class="note" style="margin-left:4px">${myQuick().length ? '' : 'vide · '}ajoute les tiens avec ☆ dans « + Événement »</span></div>`;
   let nightShown = false;
   const lunF = (keep) => !r.monday ? '' : S.lundi.map((l, i) => !keep(l) ? '' : (() => { const x = (d.lundiDone || {})[l] || {}; const ge = x.ge || d.lundiGE || 'GE1', isGE = /GE1/.test(l), lab = isGE ? l.replace('GE1', ge) : l; return x.time
@@ -448,6 +448,49 @@ function editInsp(id) {
     d.insp ||= {}; d.insp[id] = n;
   });
 }
+
+// ---------- transition : import des PV Excel par glisser-déposer
+const pvDropHTML = () => window.parsePVxlsx ? `<label class="pvdrop" id="pvdrop"><input type="file" accept=".xlsx" multiple hidden id="pvfile"><span>📥 <b>PV Excel</b> : glisse le fichier ici (ou clique) pour l'intégrer au PV</span></label>` : '';
+async function pvImportFiles(files) {
+  const xs = [...files].filter(f => /\.xlsx$/i.test(f.name));
+  if (!xs.length) return toast('Dépose un fichier .xlsx de PV');
+  let list = [];
+  try { for (const f of xs) list.push(...await window.parsePVxlsx(await f.arrayBuffer())); } catch (e) { return toast('PV illisible : ' + e.message); }
+  const today = todayISO(), plan = [];
+  for (const r of list.sort((x, y) => x.iso.localeCompare(y.iso))) {
+    const x = S.days[r.iso];
+    const empty = !x || !(x.tds || (x.events || []).length || (x.ats || []).length || x.insp || x.lundiDone || (x.med || []).length);
+    let st;
+    if (r.iso > today) st = 'later';
+    else if (!r.filled) st = 'blank';
+    else if (empty) st = 'new';
+    else { const m = pvMerge(JSON.parse(JSON.stringify(x)), r.day); st = JSON.stringify(m) === JSON.stringify(x) ? 'same' : 'merge'; }
+    plan.push({ r, st });
+  }
+  const L = { new: ['Ajouté', 'ok'], merge: ['Complété (ce qui est déjà saisi dans ORCA est gardé)', 'ok'], same: ['Déjà à jour', ''], later: ['Ignoré : jour à venir', ''], blank: ['Ignoré : feuille vide', ''] };
+  const todo = plan.filter(p => p.st === 'new' || p.st === 'merge');
+  modal('Intégrer le PV Excel', `<table class="ltab"><tbody>${plan.map(p => `<tr><td><b>${DJ[dow(p.r.iso)]} ${shortDate(p.r.iso)}</b></td><td>${p.r.ctrls.map(t => triTag(t)).join(' ')}</td><td class="${L[p.st][1] ? 'okc' : 'note'}">${L[p.st][0]}</td></tr>`).join('')}</tbody></table>
+    <p class="note">${todo.length ? todo.length + ' jour(s) seront mis à jour, puis envoyés à la base.' : 'Rien de nouveau à intégrer.'}</p>`, todo.length ? () => {
+      for (const p of todo) { const x = S.days[p.r.iso]; S.days[p.r.iso] = p.st === 'new' ? Object.assign(p.r.day, x && x.hist ? { hist: x.hist } : {}) : pvMerge(x, p.r.day); log(S.days[p.r.iso], 'import', 'PV Excel intégré', '', xs.map(f => f.name).join(', ')); }
+      save(); render(); toast(todo.length + ' jour(s) de PV intégré(s)');
+    } : null, '', 'Intégrer');
+}
+// fusion : ce qui est saisi dans ORCA prime, le PV Excel complète
+function pvMerge(x, d) {
+  x.imported = 1;
+  if (!x.tds && d.tds) x.tds = d.tds;
+  if (d.prise && !(x.prise && (x.prise.controle || x.prise.situation))) x.prise = d.prise;
+  if (d.insp) { x.insp ||= {}; for (const k in d.insp) if (!x.insp[k] || !x.insp[k].time) x.insp[k] = d.insp[k]; }
+  if (d.events) { x.events ||= []; const have = new Set(x.events.map(e => (e.text || '').trim().toLowerCase())); for (const e of d.events) if (!have.has(e.text.trim().toLowerCase())) x.events.push(e); }
+  if (d.ats && !(x.ats || []).length) x.ats = d.ats;
+  if (d.lundiDone) { x.lundiDone ||= {}; for (const k in d.lundiDone) if (!x.lundiDone[k]) x.lundiDone[k] = d.lundiDone[k]; }
+  if (d.pvSent && !x.pvSent) x.pvSent = d.pvSent;
+  return x;
+}
+document.addEventListener('change', e => { if (e.target.id === 'pvfile') { pvImportFiles(e.target.files); e.target.value = ''; } });
+['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { const z = e.target.closest && e.target.closest('#pvdrop'); if (!z) return; e.preventDefault(); z.classList.add('on'); }));
+document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('#pvdrop'); if (z) z.classList.remove('on'); });
+document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('#pvdrop'); if (!z) return; e.preventDefault(); z.classList.remove('on'); pvImportFiles(e.dataTransfer.files); });
 
 function editEvent(id, pre) {
   if (locked()) return;
