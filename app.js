@@ -2561,8 +2561,18 @@ S.formIgn ||= [];
 function formLinked() { const s = new Set(); for (const f of S.forms || []) if (f.status !== 'annulee') for (const id of f.pids || []) s.add(id); return s; }
 const fGuess = l => /angl|oto\b|ecl\b|immersion|pifa|langu/i.test(l) ? 'ml' : /\bFH\b|facteurs humains/i.test(l) ? 'isp' : /habilitation|électrique/i.test(l) ? 'he' : /exa\b|e-learning/i.test(l) ? 'exa' : 'autre';
 // formations déjà présentes dans le TdS (stages) et les prévisions (missions, événements), pas encore reliées
+// reliement automatique : ce qui est clairement une formation devient une fiche formation (id stable : pas de doublon entre postes)
+const F_AUTO = /stage|enac|angl|\boto\b|\bfh\b|\becl\b|immersion|formation|pifa|habilitation|e-learning|\bexa\b|recyclage|icna|soutenance/i, F_NOT = /forum|spectacle|\bvm/i;
+const fHash = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return 'a' + (h >>> 0).toString(36); };
+function formAuto() {
+  let n = 0; const today = todayISO();
+  for (const c of formCands()) { if (!F_AUTO.test(c.label) || F_NOT.test(c.label)) continue; const id = fHash(c.key); if (S.forms.some(f => f.id === id)) continue;
+    S.forms.push({ id, who: c.who, from: c.from, to: c.to, titre: c.label, lieu: c.lieu, type: fGuess(c.label), status: c.to < today ? 'effectuee' : c.st === 'valide' ? 'confirmee' : 'envisagee', note: '', cand: c.key, pids: c.pids, auto: 1, by: S.user || '', at: stamp() }); n++; }
+  const seen = new Set(); S.forms = S.forms.filter(f => seen.has(f.id) ? false : seen.add(f.id));
+  if (n) save(); return n;
+}
 function formCands() {
-  const linkedK = new Set((S.forms || []).filter(f => f.status !== 'annulee' && f.cand).map(f => f.cand)), out = [];
+  const linkedK = new Set((S.forms || []).filter(f => f.cand).map(f => f.cand)), out = [];
   for (const ev of TD.events || []) if (ev.kind !== 'conge') out.push({ key: 'e:' + ev.from + '|' + ev.label, who: ev.who.slice(), from: ev.from, to: ev.to, label: ev.label, lieu: ev.onsite ? 'bora' : 'hors', st: 'valide', pids: [] });
   const ps = prevAll().filter(p => p.src !== 'form' && ['mission_hors', 'mission_bora', 'evt'].includes(p.cat));
   for (const p of ps) {
@@ -2591,16 +2601,17 @@ function formCard(f) {
   const st = FST[f.status] || FST.envisagee, over = f.from && f.to && f.status !== 'annulee' && f.status !== 'effectuee' ? f.who.flatMap(w => overDays({ who: w, from: f.from, to: f.to }).filter(dt => absentsOn(dt).length > MAX_ABS)) : [];
   const can = formCan(f), btn = (k, l, c = '') => can ? `<button type="button" class="${c}" data-fact="${k}|${f.id}">${l}</button>` : '';
   return `<div class="fcard" style="border-left-color:${st[2]}"><div class="lch"><b>${esc(f.titre || FTYPE[f.type])}</b><span class="chip" style="background:${st[1]};color:${st[2]}">${st[0]}</span></div>
-    <div class="note">${esc(FTYPE[f.type] || '')} · ${f.lieu === 'hors' ? 'Hors Bora' : 'Sur Bora'}${f.lic ? ' · liée à la licence' : ''}</div>
+    <div class="note">${esc(FTYPE[f.type] || '')} · ${f.lieu === 'hors' ? 'Hors Bora' : 'Sur Bora'}${f.lic ? ' · liée à la licence' : ''}${f.auto ? ' · reprise du TdS / des prévisions' : ''}</div>
     <div><b>${fDates(f)}</b></div><div class="ftags">${f.who.map(triTag).join(' ')}</div>
     ${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}
     ${over.length ? `<div class="fwarn">⚠ Plus de 2 absents le ${[...new Set(over)].map(shortDate).join(', ')}</div>` : ''}
     ${can && f.status !== 'annulee' ? `<div class="acts">${f.status !== 'effectuee' ? btn('done', 'Marquer effectuée', 'pri') : ''}${btn('edit', 'Modifier')}${f.status !== 'effectuee' ? btn('cancel', 'Annuler') : ''}</div>` : ''}</div>`;
 }
 function viewFORM() {
+  formAuto();
   const today = todayISO(), all = (S.forms || []).slice().sort((x, y) => (x.from || '9').localeCompare(y.from || '9'));
   const up = all.filter(f => !['effectuee', 'annulee'].includes(f.status) && (!f.to || f.to >= today)), past = all.filter(f => !up.includes(f)).reverse(), needs = formNeeds(), cands = formCands();
-  if (!fTab) fTab = !up.length && cands.length ? 'prev' : 'avenir';
+  if (!fTab) fTab = 'avenir';
   const tabs = [['avenir', `À venir${up.length ? ` <span class="tag">${up.length}</span>` : ''}`], ['besoins', `À programmer${needs.length ? ` <span class="tag">${needs.length}</span>` : ''}`], ['prev', `À relier${cands.length ? ` <span class="tag">${cands.length}</span>` : ''}`], ['passees', 'Historique']];
   let body = '';
   if (fTab === 'besoins') body = needs.length ? `<div class="box"><h2>Formations à programmer</h2><p class="note">Échéances de licences qui demandent une session ou un stage, et pour lesquelles aucune formation n'est encore prévue.</p>
@@ -2661,6 +2672,7 @@ document.addEventListener('click', e => {
 });
 
 // ---------- démarrage
+try { formAuto(); } catch (e) { }
 render();
 setInterval(() => { if (view() === 'pv' && !$('#ov') && !document.activeElement.matches('textarea,input')) render(); }, 60000);
 // passerelle pour l'export Excel (xport.js), qui est hors de ce bloc
