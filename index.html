@@ -286,8 +286,9 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:8px;gap:2px;z-index:5}.brand{padding:6px 10px;font-size:14px;white-space:nowrap;flex:none}.brand small{display:none}.side a{white-space:nowrap;flex:none}.side a i{display:none}.side .who{display:none}}
 </style>
 <div class="app">
+<script>window.ORCA_V = 50;</script>
 <nav class="side" id="nav">
-  <div class="brand">ORCA<small>NTTB · Bora Bora</small><span class="mcur"></span><button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
+  <div class="brand">ORCA<small>NTTB · Bora Bora</small><small class="ver" id="orca-ver"></small><span class="mcur"></span><button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
   <a href="#notifs" data-v="notifs"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications</span> <i class="cnt"></i></a>
   <div class="navg">Au quotidien</div>
   <a href="#pv" data-v="pv"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>PV journalier</span></a>
@@ -690,6 +691,9 @@ main{padding:14px 12px 80px}
 .vft tbody tr.todo.arr,.vft tr.todo.arr td{background:#f6fbf7}.vft tbody tr.todo.dep,.vft tr.todo.dep td{background:#fef7f6}.vft tbody tr.todo.oth,.vft tr.todo.oth td{background:#fffaf2}
 .vft tbody tr.done.arr,.vft tr.done.arr td{background:#e6f4e9}.vft tbody tr.done.dep,.vft tr.done.dep td{background:#fbe7e4}.vft tbody tr.done.oth,.vft tr.done.oth td{background:#ffefd8}
 .vft tr.todo.next.arr td{background:#ecf7ee}.vft tr.todo.next.dep td{background:#fdeeeb}.vft tr.todo.next.oth td{background:#fff4e3}
+.brand .ver{font-size:11px;margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ver i{width:7px;height:7px;border-radius:50%;background:#4caf50;display:inline-block}.ver.old i{background:#f0a020}
+.ver button{background:#ffd23f!important;color:#101418!important;border:0!important;border-radius:6px!important;padding:2px 7px!important;font-size:11px!important;font-weight:700;cursor:pointer}
+@media(max-width:860px){.brand .ver{display:none}.brand .ver.old{display:flex}}
 </style>
 <script>
 window.ORCA_CFG = {

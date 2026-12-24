@@ -55,7 +55,7 @@ function viewVOLS() {
   volsCleanAuto();
   const L = volsOfDay(vDate), isToday = vDate === today, now = Date.now();
   const abs = (v, t) => Date.parse(v.d + 'T' + (t || vKey(v) || '00:00') + ':00Z');
-  const isA = v => v.sens === 'A' || v.sens === 'R', kind = v => isA(v) ? 'arr' : v.sens === 'D' || v.sens === 'S' ? 'dep' : 'oth';
+  const isA = v => v.sens === 'A' || v.sens === 'R', kind = v => v.sens === 'A' ? 'arr' : v.sens === 'D' ? 'dep' : 'oth';   // vert = arrivée, rouge = départ, orange = tout le reste (local, transit, hors aérodrome)
   const late = v => isToday && v.prev && vKey(v) && abs(v) < now - 15 * 60000;
   const todo = L.filter(v => v.prev), done = L.filter(v => !v.prev);
   const next = isToday ? todo.filter(v => vKey(v)).sort((x, y) => abs(x) - abs(y))[0] : null;

@@ -498,5 +498,13 @@
     _test: { encode, decodeInto, hash, merge3 }
   };
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { });
+  // version affichée sous le nom du site, comparée à la dernière publiée (lue dans sw.js, sans cache)
+  const showVer = latest => { const el = document.getElementById('orca-ver'), me = window.ORCA_V; if (!el || !me) return;
+    const old = latest && latest > me; el.className = 'ver' + (old ? ' old' : '');
+    el.innerHTML = old ? `<i></i>Version ${me}, la ${latest} est sortie <button type="button" id="orca-upd">Mettre à jour</button>` : `<i></i>Version ${me}${latest ? ', à jour' : ''}`; };
+  const checkVer = () => fetch('sw.js?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/orca-v(\d+)/); showVer(m ? +m[1] : 0); }).catch(() => showVer(0));
+  showVer(0); checkVer(); setInterval(checkVer, 15 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVer(); });
+  document.addEventListener('click', e => { if (!e.target.closest('#orca-upd')) return;
+    Promise.resolve(window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : 0).then(() => navigator.serviceWorker && navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration().then(r => r && r.update()) : 0).catch(() => {}).then(() => location.reload()); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
