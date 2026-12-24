@@ -327,7 +327,7 @@
   function gate(kind, msg) {
     document.body.classList.add('orca-gate');
     const o = document.createElement('div'); o.className = 'orca-login';
-    const head = `<div class="orca-brand"><img src="icon.svg" alt=""><div><b>ORCA</b><span>Gestion des tours de contrôle</span></div></div>`;
+    const head = `<div class="orca-brand"><img src="icon.svg" alt=""><div><b>ORCA</b><span>Organisation des Ressources du Contrôle Aérien</span></div></div>`;
     if (kind === 'pending') {
       o.innerHTML = `<div class="orca-card">${head}<h2>Compte en attente</h2><p>Ton compte <b>${esc(auth && auth.user && auth.user.email)}</b> est créé. Le chef CA doit maintenant le valider et lui associer ton trigramme.</p><div class="orca-acts"><button class="pri" data-ore>Vérifier à nouveau</button><button data-oout>Se déconnecter</button></div></div>`;
       o.addEventListener('click', e => { if (e.target.closest('[data-ore]')) location.reload(); if (e.target.closest('[data-oout]')) { logout(); location.reload(); } });
