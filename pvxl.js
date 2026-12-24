@@ -86,7 +86,7 @@
       if (low.startsWith('essai si')) { const ge = b.match(/GE\s*(\d)/i); (day.lundiDone ||= {})['Essai SI 30 min, GE1 pour la semaine'] = { time: '', res: /RAS/.test(b) ? 'RAS' : b, by: '', ge: ge ? 'GE' + ge[1] : 'GE1' }; continue; }
       if (/^(test|essai) pcl/.test(low)) { (day.lundiDone ||= {})['Essai PCL'] = { time: '', res: b.replace(/^(test|essai) pcl\s*/i, '') || 'RAS', by: '' }; continue; }
       if (afterFin && a == null && b) {
-        const m = b.match(/^(?:Dég\s+)?([A-Z0-9]+(?:\s+AIR\s+ARCHIPEL)?)/), mv = b.match(/Dég\s*:\s*NTTB\s*(\d{2}):?(\d{2})/) || b.match(/ETOT\s*(\d{2}):?(\d{2})/) || b.match(/NTTB\s+(\d{2}):?(\d{2})/);
+        const m = b.match(/^(?:Dég\s+)?([A-Z0-9]+(?:\s+AIR\s+ARCHIPEL)?)/), mv = b.match(/Dég\s*:\s*[A-Z]{4}\s*(\d{2}):?(\d{2})/) || b.match(/ETOT\s*(\d{2}):?(\d{2})/) || b.match(/\b(?:NT|NC|NW|PH|PK)[A-Z]{2}\s+(\d{2}):?(\d{2})/);   // code OACI du terrain (NTTB, …)
         day.ats.push({ id: pre + 'e', type: 'ext', vol: m ? m[1] : b, mvt: mv ? mv[1] + ':' + mv[2] : fin, fact: /Dég/.test(b) ? 'deg' : 'dec', by: 'import', prev: '', imported: 1, vfy: 0 });
         continue;
       }

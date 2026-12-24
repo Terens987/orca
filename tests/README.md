@@ -1,0 +1,15 @@
+# Tests d'ORCA
+
+Les tests ouvrent l'appli dans un navigateur automatique (Playwright) et remplacent Supabase par une
+**base simulée** : ils ne touchent jamais la vraie base et n'utilisent que des données fictives
+(`donnees-demo.json` : agents ALP, BRA, CHA, DEL, ECH, FOX).
+
+| Fichier | Ce qui est vérifié |
+| --- | --- |
+| `test_moteur.js` | Calcul des vacations, pauses, heures effectives, MEDEVAC (moteur) |
+| `test_pages.py` | Chaque page s'affiche sans erreur |
+| `test_synchro.py` | Connexion, synchro entre deux postes, hors ligne puis retour du réseau, refus des droits, création et validation d'un compte |
+| `test_fusion.py` | Deux personnes modifient le même PV en même temps : les deux saisies sont gardées |
+
+Lancer : `sh tests/lancer.sh` (depuis le dossier du dépôt).
+Prérequis : `pip install playwright` puis `python3 -m playwright install chromium`.

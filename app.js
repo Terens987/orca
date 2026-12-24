@@ -4,8 +4,13 @@
 const E = window.Engine, { P, F, D, compute } = E;
 const KEY = 'cabb.v1';
 // aérodromes : tout ce qui dépend du site passe par ici (ouverture future à d'autres terrains)
-const SITES = { NTTB: { nom: 'Bora Bora', court: 'Bora', tour: 'Tour de Bora Bora (NTTB)' }, DEMO: { nom: 'Démonstration', court: 'site', tour: 'Site de démonstration' } };
-const SITE = (() => { const c = (window.ORCA && ORCA.profile && ORCA.profile.site) || 'NTTB'; return Object.assign({ code: c, nom: c, court: c, tour: 'Tour ' + c }, SITES[c] || {}, { code: c }); })();
+// réglages par aérodrome : nom, fuseau, horaires ATS (UTC, 0 = dimanche), règles locales. Un nouveau terrain = une entrée ici.
+const ATS_NTTB = { ref: 'NOTAM C2523/26 (A1349/26 en anglais), en vigueur depuis le 20/10/2026, permanent : il remplace les horaires ATS de l\'AIP (AD 2 NTTB.3). Extension possible sans émission de NOTAM.', utc: { 1: ['1700', '0700'], 2: ['1715', '0600'], 3: ['1715', '0645'], 4: ['1700', '0600'], 5: ['1715', '0615'], 6: ['1700', '0700'], 0: ['1715', '0645'] } };
+const SITES = {
+  NTTB: { nom: 'Bora Bora', court: 'Bora', tour: 'Tour de Bora Bora (NTTB)', utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false },
+  DEMO: { nom: 'Démonstration', court: 'site', tour: 'Site de démonstration', utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false }
+};
+const SITE = (() => { const c = (window.ORCA && ORCA.profile && ORCA.profile.site) || 'NTTB'; return Object.assign({ code: c, nom: c, court: c, tour: 'Tour ' + c, utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false }, SITES[c] || {}, { code: c }); })();
 const surSite = `sur ${SITE.court === 'site' ? 'le site' : SITE.court}`, horsSite = `hors ${SITE.court === 'site' ? 'site' : SITE.court}`;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const COLORS = ['#1f5fbf', '#c2410c', '#0f766e', '#7c3aed', '#be123c', '#4d7c0f', '#0369a1', '#a16207'];
@@ -809,14 +814,14 @@ function viewATS() {
   <div class="atsday"><span>Aujourd'hui, ${names[k]} ${shortDate(today)}</span><b>${F(o)} – ${F(c)}</b><em class="prise">Prise de service à <strong>${F(o - 15)}</strong></em><em>${D(c - o)} d'ouverture · ${u1.slice(0, 2)}:${u1.slice(2)} – ${u2.slice(0, 2)}:${u2.slice(2)} UTC</em>${extT ? `<i class="xpill">${rt.mainOuv ? 'Ouverture anticipée à ' + F(rt.openReal) : ''}${rt.mainOuv && rt.mainExt ? ' · ' : ''}${rt.mainExt ? 'Extension jusqu\'à ' + F(rt.closeInitial) : ''}</i>` : ''}</div>
   ${aipBox()}`;
 }
-// horaires ATS en vigueur : NOTAM C2523/26 (remplace AIP PAC-P AD 2 NTTB.3 item 7), depuis le 20/10/2026, PERM. UTC → heure locale (UTC−10)
-const AIP_ATS = { 1: ['1700', '0700'], 2: ['1715', '0600'], 3: ['1715', '0645'], 4: ['1700', '0600'], 5: ['1715', '0615'], 6: ['1700', '0700'], 0: ['1715', '0645'] };
-const utcLoc = h => { const m = (+h.slice(0, 2) * 60 + +h.slice(2) - 600 + 1440) % 1440; return m; };
+// horaires ATS en vigueur du site (SITES), UTC → heure locale
+const AIP_ATS = SITE.ats.utc;
+const utcLoc = h => { const m = (+h.slice(0, 2) * 60 + +h.slice(2) + SITE.utcOff * 60 + 2880) % 1440; return m; };
 function aipBox() {
   const names = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'], td = dow(date);
   const rows = [1, 2, 3, 4, 5, 6, 0].map(k => { const [u1, u2] = AIP_ATS[k], o = utcLoc(u1), c = utcLoc(u2);
     return `<tr class="${k === td ? 'me' : ''}"><th>${names[k]}</th><td>${F(o - 15)}</td><td><b>${F(o)} – ${F(c)}</b></td><td>${D(c - o)}</td><td class="note">${u1.slice(0, 2)}:${u1.slice(2)} – ${u2.slice(0, 2)}:${u2.slice(2)} UTC</td></tr>`; }).join('');
-  return `<div class="box" style="margin-top:16px"><h2>Semaine type</h2><p class="note" style="margin-top:-4px">NOTAM C2523/26 (A1349/26 en anglais), en vigueur depuis le 20/10/2026, permanent : il remplace les horaires ATS de l'AIP (AD 2 NTTB.3). Heures locales (UTC−10). Extension possible sans émission de NOTAM.</p>
+  return `<div class="box" style="margin-top:16px"><h2>Semaine type</h2><p class="note" style="margin-top:-4px">${esc(SITE.ats.ref)} Heures locales (UTC${SITE.utcOff < 0 ? '−' : '+'}${Math.abs(SITE.utcOff)}).</p>
   <table class="ltab"><thead><tr><th>Jour</th><th>Prise de service</th><th>Ouverture – fermeture</th><th>Durée</th><th>En UTC</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 // contrôleur concerné par une fiche ATS : J2 pour une extension, J1 pour une ouverture anticipée
@@ -1415,7 +1420,7 @@ function viewPREV() {
   if (!tabs.some(t => t[0] === pTab)) pTab = 'cal';
   const nFile = prevAll().filter(p => (p.cat === 'conge' || p.cat === 'off') && (p.status === 'officielle' || (p.status === 'prevu' && p.at))).length;
   const head = `<div class="top"><h1>Prévisions des absences</h1></div>
-  <div class="tdsbar"><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${pTab === k}" data-ptab="${k}">${l}${k === 'file' && nFile ? ` <span class="tag">${nFile}</span>` : ''}</button>`).join('')}</div><span class="note">2 absents maximum par jour, tous motifs confondus · premier arrivé, premier servi</span></div>`;
+  <div class="tdsbar"><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${pTab === k}" data-ptab="${k}">${l}${k === 'file' && nFile ? ` <span class="tag">${nFile}</span>` : ''}</button>`).join('')}</div><span class="note">${MAX_ABS} absents maximum par jour, tous motifs confondus · premier arrivé, premier servi</span></div>`;
   let body = '';
   if (pTab === 'cal') body = calView();
   else if (pTab === 'mes') body = mesView();
@@ -1453,7 +1458,7 @@ function planning(ym, today) {
   const lo = selA && selB ? (selA < selB ? selA : selB) : selA, hi = selA && selB ? (selA < selB ? selB : selA) : selA;
   const cols = `grid-template-columns:120px repeat(${nd},minmax(26px,1fr))`;
   const head = `<div class="plrow plhead" style="${cols}"><div></div>${days.map(dt => { const wd = dow(dt); return `<div class="plh${[0, 6].includes(wd) ? ' we' : ''}${dt === today ? ' td' : ''}${dt < today ? ' past' : ''}"><span>${'DLMMJVS'[wd]}</span>${+dt.slice(8)}</div>`; }).join('')}</div>`;
-  const free = `<div class="plrow plfree" style="${cols}"><div class="pllab"><b>Places libres</b><span class="note">2 absents max.</span></div>${days.map(dt => {
+  const free = `<div class="plrow plfree" style="${cols}"><div class="pllab"><b>Places libres</b><span class="note">${MAX_ABS} absents max.</span></div>${days.map(dt => {
     const n = absentsOn(dt).length, f = MAX_ABS - n, past = dt < today, locked = !!tdsFor(dt);
     const cls = past ? 'past' : locked ? 'lock' : f < 0 ? 'fx' : f === 0 ? 'f0' : f === 1 ? 'f1' : 'f2';
     const tip = past ? 'Passé' : locked ? 'TdS validé : passer par un remplacement ou un switch' : `${n} absent(s)${n ? ' : ' + absentsOn(dt).join(', ') : ''} · ${Math.max(0, f)} place(s) libre(s)`;
@@ -1630,12 +1635,12 @@ function prevGrid() {
   <div class="pleg">${Object.entries(PCAT).map(([k, v]) => `<span><i style="background:${v.c};${k === 'evt' ? 'box-shadow:inset 0 0 0 2px #2e7d32' : ''}"></i>${v.l}</span>`).join('')}<span><i class="hat"></i>Intention, pas encore validée</span><span><i class="revi"></i>À revoir</span></div>`;
 }
 // 2 absences maximum par jour, tous motifs confondus (congé, off, stage, formation, mission, bureau, intérim)
-const MAX_ABS = 2, ABS_CATS = ['conge', 'mission_hors', 'mission_bora', 'bureau', 'interim']; // l'off n'est pas une absence : c'est un repos
+const MAX_ABS = SITE.maxAbs, ABS_CATS = ['conge', 'mission_hors', 'mission_bora', 'bureau', 'interim']; // l'off n'est pas une absence : c'est un repos
 const absentsOn = (dt, extra) => { const s = new Set(prevAll().filter(p => ABS_CATS.includes(p.cat) && p.from <= dt && p.to >= dt).map(p => p.who)); if (extra && extra.from <= dt && extra.to >= dt) s.add(extra.who); return [...s]; };
 const overDays = q => { const r = []; for (let dt = q.from; dt <= q.to; dt = E.addDays(dt, 1)) if (absentsOn(dt, q).length > MAX_ABS) r.push(dt); return r; };
 
 // 8 semaines de congés par an = 56 jours (numérotation J1 à J56/56)
-const CONGE_AN = 56;
+const CONGE_AN = SITE.congeAn;
 // année de droits : les congés de l'année N se prennent jusqu'à fin février N+1 (NDS §3.2).
 // Un congé de janvier/février numéroté au-delà de J1 (ex. « J29 à 35/56 ») est imputé sur l'année précédente.
 function droitYear(p) {
@@ -1676,7 +1681,7 @@ document.addEventListener('click', e => {
     <label>Type</label><div class="seg" style="margin-bottom:10px"><label><input type="radio" name="cat" value="off" checked><span>Off demandé</span></label><label><input type="radio" name="cat" value="conge"><span>Congés</span></label></div>
     <div class="fg"><div><label for="pf">Du</label><input id="pf" name="from" type="date" value="${dt}"></div><div><label for="pt">Au</label><input id="pt" name="to" type="date" value="${dt}"></div></div>
     <div><label for="pnote">Précision (facultatif)</label><input id="pnote" name="note" placeholder="ex. J1 à 7/56" maxlength="120"></div>
-    <p class="note">2 absents maximum par jour, tous motifs confondus. Date limite de dépôt pour ce cycle (${cycleOf(dt).n}) : ${shortDate(cycleOf(dt).dl)}. Congés : 31 jours consécutifs au maximum.</p>`, f => {
+    <p class="note">${MAX_ABS} absents maximum par jour, tous motifs confondus. Date limite de dépôt pour ce cycle (${cycleOf(dt).n}) : ${shortDate(cycleOf(dt).dl)}. Congés : 31 jours consécutifs au maximum.</p>`, f => {
       if (!f.from || !f.to || f.to < f.from) return toast('Dates invalides'), false;
       const ov = overDays({ who: tri, from: f.from, to: f.to }); if (ov.length) toast(`Attention : plus de ${MAX_ABS} absents le ${ov.slice(0, 3).map(shortDate).join(', ')}${ov.length > 3 ? '…' : ''}`);
       if (f.cat === 'conge' && daysBetween(f.from, f.to) + 1 > 31) return toast('Plus de 31 jours consécutifs : non autorisé'), false;
@@ -2020,7 +2025,7 @@ const RULES_TXT = [
     ['TdS publié par messagerie et archivé sur le réseau du service.', 'NDS §2.12'],
     ['Préavis de grève : TdS figé à la date limite.', 'NDS §6']]],
   ['Absences et congés', [
-    ['2 absents maximum le même jour, tous motifs confondus (congé, stage, formation, mission, bureau, intérim).', 'Règle locale (NDS §2.5)'],
+    [`${MAX_ABS} absents maximum le même jour, tous motifs confondus (congé, stage, formation, mission, bureau, intérim).`, 'Règle locale (NDS §2.5)'],
     ['Un off demandé est un repos : il ne compte pas dans les absences.', 'Règle locale'],
     ['Premier arrivé, premier servi.', 'Règle locale'],
     ['Congés : 8 semaines par an (56 jours, J1 à J56/56).', 'NDS §3.1'],
@@ -2037,7 +2042,7 @@ const RULES_TXT = [
   ['Autres', [
     ['Recyclages des détenteurs de la MU publiés au TdS.', 'NDS §2.13'],
     ['Récupérations : voir la note DSNA spécifique.', 'NDS §5, note DSNA du 05/05/2025'],
-    ['Bora Bora n\'est pas soumis au service minimum.', 'NDS §6']]]
+    [SITE.serviceMin ? `${SITE.nom} est soumis au service minimum.` : `${SITE.nom} n'est pas soumis au service minimum.`, 'NDS §6']]]
 ];
 let rn = 0;
 const rulesBox = () => { rn = 0; return `<details class="box rulesbox"><summary><b>Règles du tableau de service</b> <span class="note">· Note de service NDS_DCA 2025-100 du 25/11/2025 (en vigueur au 29/12/2025) et règles locales</span></summary>${RULES_TXT.map(([t, items]) => `<h3 class="rh">${esc(t)}</h3><ol class="rl" start="${rn + 1}">${items.map(([txt, ref]) => { rn++; return `<li><span>${esc(txt)}</span><span class="ref">${esc(ref)}</span></li>`; }).join('')}</ol>`).join('')}</details>`; };
@@ -2675,7 +2680,7 @@ function viewFORM() {
     : `<div class="box"><p>Tout ce qui est posé dans le TdS et les prévisions est déjà relié ou écarté.</p>${S.formIgn.length && isChef() ? `<p><button type="button" data-fign="*">Revoir les ${S.formIgn.length} entrée(s) écartée(s)</button></p>` : ''}</div>`;
   else { const L = fTab === 'passees' ? past : up; body = L.length ? `<div class="fcards">${L.map(formCard).join('')}</div>` : `<div class="box"><p>${fTab === 'passees' ? 'Aucune formation passée.' : 'Aucune formation prévue pour l\'instant.'}</p>${fTab !== 'passees' && cands.length ? `<p>${cands.length} stage(s) et mission(s) déjà posés dans le TdS et les prévisions attendent d\'être reliés : <button type="button" class="pri" data-ftab="prev">Voir les formations à relier</button></p>` : ''}</div>`; }
   return `<div class="top"><h1>Formations</h1><button type="button" class="pri" data-fnew="">+ Ajouter une formation</button></div>
-  <div class="tdsbar"><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${fTab === k}" data-ftab="${k}">${l}</button>`).join('')}</div><span class="note">${cap(horsSite)} : compte comme absence (2 maximum par jour) · ${surSite} : affichée au TdS sans compter comme absence</span></div>${body}`;
+  <div class="tdsbar"><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${fTab === k}" data-ftab="${k}">${l}</button>`).join('')}</div><span class="note">${cap(horsSite)} : compte comme absence (${MAX_ABS} maximum par jour) · ${surSite} : affichée au TdS sans compter comme absence</span></div>${body}`;
 }
 // aperçu des absences autour d'une formation (mis à jour pendant la saisie)
 let fpvId = null;
@@ -2715,7 +2720,7 @@ function formEdit(f, pre) {
     <div><label for="ff_s">Statut</label><select id="ff_s" name="status">${['envisagee', 'demandee', 'confirmee', 'effectuee'].map(k => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${FST[k][0]}</option>`).join('')}</select></div></div>
     <fieldset class="fwho"><legend>Participants</legend>${ppl.map(r => `<label><input type="checkbox" name="w_${r.tri}" ${f.who.includes(r.tri) ? 'checked' : ''} ${!isChef() ? 'disabled' : ''}> ${esc(r.tri)}</label>`).join('')}</fieldset>
     <div><label for="ff_lic">Licence concernée</label><select id="ff_lic" name="lic"><option value="">Aucune</option>${Object.entries(FLAB).map(([k, l]) => `<option value="${k}" ${f.lic === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-    <label class="fchk"><input type="checkbox" name="abs" ${fAbs(f) ? 'checked' : ''}> Compte comme absence au TdS (règle des 2 absents par jour)</label>
+    <label class="fchk"><input type="checkbox" name="abs" ${fAbs(f) ? 'checked' : ''}> Compte comme absence au TdS (règle des ${MAX_ABS} absents par jour)</label>
     <p class="note" style="margin-top:0">Par défaut : oui ${horsSite}, non pour une formation ${surSite}.</p>
     <div><label for="ff_o">Remarque</label><input id="ff_o" name="note" value="${esc(f.note)}"></div>
     <h3 class="fpv-h">Absences de l'équipe sur la période</h3><div id="fpv"></div>`, fd => {

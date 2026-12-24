@@ -1,5 +1,6 @@
 // Moteur de calcul du suivi des compétences (reprend les formules du tableau Excel NTTB)
 (function () {
+  const U = (window.ORCA && window.ORCA.profile && window.ORCA.profile.site) || 'NTTB';   // code du terrain
   const P = s => { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; };
   // DATE(y, m, d) façon Excel : débordements de jour/mois acceptés
   const X = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
@@ -21,9 +22,9 @@
   }
   // Formation à suivre dans une période (PPS-SAU, FH, ISP, EXA)
   function period(name, from, due, sched, today, muOk, mention) {
-    if (!muOk) return { st: mention ? 'na' : 'urg', act: `${mention || 'Mention d\'unité NTTB'} non valide` };
+    if (!muOk) return { st: mention ? 'na' : 'urg', act: `${mention || 'Mention d\'unité ' + U + ''} non valide` };
     if (!sched) {
-      if (due < today) return { st: mention ? 'urg' : 'urg', act: `${mention || 'Mention d\'unité NTTB'} non valide` };
+      if (due < today) return { st: mention ? 'urg' : 'urg', act: `${mention || 'Mention d\'unité ' + U + ''} non valide` };
       if (due <= add(today, 60)) return { st: 'urg', act: `Programmer urgemment ${name}` };
       if (due < add(today, 90)) return { st: 'prog', act: `Programmer ${name}` };
       return { st: 'ok', act: 'RAS' };
@@ -47,7 +48,7 @@
       const l = a.mu.last && P(a.mu.last), an = a.mu.anniv && P(a.mu.anniv);
       muExp = l && an ? X(l.y + 3, an.m, an.d - 1) : '';
       muOk = !!a.mu.anniv && muExp >= today;
-      push('mu', 'Mention d\'unité NTTB', muExp, anniv('Mention d\'unité NTTB', 'le recyclage', muExp, add(muExp, -90), add(muExp, -15), a.mu.sched, today, !!a.mu.anniv));
+      push('mu', 'Mention d\'unité ' + U + '', muExp, anniv('Mention d\'unité ' + U + '', 'le recyclage', muExp, add(muExp, -90), add(muExp, -15), a.mu.sched, today, !!a.mu.anniv));
       // PCU : PPS-SAU 1/3, 2/3, 3/3 (une par année civile du cycle) et FH
       const ly = l ? l.y : 0, sh = a.ppsShift || 0;
       (a.pps || []).forEach((s, i) => { const from = X(ly + i + sh, 1, 1), due = X(ly + i + sh + 1, 1, 0);

@@ -1,0 +1,2 @@
+/* ORCA — interface. Les données sont gardées dans le navigateur (fonctionne hors ligne)
+   et synchronisées avec la base partagée par sync.js dès qu'il y a du réseau. */
