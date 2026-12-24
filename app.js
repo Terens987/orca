@@ -2556,7 +2556,7 @@ S.forms ||= [];
 const FTYPE = { pcu: 'PCU (PPS-SAU / FH)', isp: 'Stage FH / ISP', exa: 'E-learning EXA', he: 'Habilitation électrique', ml: 'Langue (PIFA / test)', instr: 'Instruction', autre: 'Autre' };
 const FST = { envisagee: ['Envisagée', '#eef0f3', '#4a5563'], demandee: ['Demandée', '#ffe9c2', '#7a5200'], confirmee: ['Confirmée', '#dff3d8', '#1f6b25'], effectuee: ['Effectuée', '#dbeafe', '#1e4fa3'], annulee: ['Annulée', '#f2f2f2', '#888'] };
 const FLIC = { pps1: 'pcu', pps2: 'pcu', pps3: 'pcu', fh: 'pcu', isp: 'isp', exa: 'exa', he: 'he', ml: 'ml', pifa: 'ml' };
-let fTab = 'avenir';
+let fTab = null;
 S.formIgn ||= [];
 function formLinked() { const s = new Set(); for (const f of S.forms || []) if (f.status !== 'annulee') for (const id of f.pids || []) s.add(id); return s; }
 const fGuess = l => /angl|oto\b|ecl\b|immersion|pifa|langu/i.test(l) ? 'ml' : /\bFH\b|facteurs humains/i.test(l) ? 'isp' : /habilitation|électrique/i.test(l) ? 'he' : /exa\b|e-learning/i.test(l) ? 'exa' : 'autre';
@@ -2600,6 +2600,7 @@ function formCard(f) {
 function viewFORM() {
   const today = todayISO(), all = (S.forms || []).slice().sort((x, y) => (x.from || '9').localeCompare(y.from || '9'));
   const up = all.filter(f => !['effectuee', 'annulee'].includes(f.status) && (!f.to || f.to >= today)), past = all.filter(f => !up.includes(f)).reverse(), needs = formNeeds(), cands = formCands();
+  if (!fTab) fTab = !up.length && cands.length ? 'prev' : 'avenir';
   const tabs = [['avenir', `À venir${up.length ? ` <span class="tag">${up.length}</span>` : ''}`], ['besoins', `À programmer${needs.length ? ` <span class="tag">${needs.length}</span>` : ''}`], ['prev', `À relier${cands.length ? ` <span class="tag">${cands.length}</span>` : ''}`], ['passees', 'Historique']];
   let body = '';
   if (fTab === 'besoins') body = needs.length ? `<div class="box"><h2>Formations à programmer</h2><p class="note">Échéances de licences qui demandent une session ou un stage, et pour lesquelles aucune formation n'est encore prévue.</p>
@@ -2608,7 +2609,7 @@ function viewFORM() {
   else if (fTab === 'prev') body = cands.length ? `<div class="box"><h2>Repérées dans le TdS et les prévisions</h2><p class="note">Stages, missions et événements déjà posés. « Relier » en fait une formation (elle remplace l'entrée des prévisions, sans compter l'absence deux fois) ; « Pas une formation » la retire de cette liste.</p>
     <div class="fneeds">${cands.map(c => `<div class="fneed" style="border-left-color:#2f7de1">${c.who.map(triTag).join(' ')}<div><b>${esc(c.label)}</b><div class="note">${c.from === c.to ? longDate(c.from) : 'du ' + shortDate(c.from) + ' au ' + shortDate(c.to)} · ${c.lieu === 'hors' ? 'Hors Bora' : 'Sur Bora'}${c.to < today ? ' · passée' : ''}</div></div>${isChef() || (c.who.length === 1 && c.who[0] === S.user) ? `<button type="button" class="pri" data-flink="${esc(c.key)}">Relier</button><button type="button" data-fign="${esc(c.key)}">Pas une formation</button>` : ''}</div>`).join('')}</div></div>`
     : `<div class="box"><p>Tout ce qui est posé dans le TdS et les prévisions est déjà relié ou écarté.</p>${S.formIgn.length && isChef() ? `<p><button type="button" data-fign="*">Revoir les ${S.formIgn.length} entrée(s) écartée(s)</button></p>` : ''}</div>`;
-  else { const L = fTab === 'passees' ? past : up; body = L.length ? `<div class="fcards">${L.map(formCard).join('')}</div>` : `<div class="box"><p>${fTab === 'passees' ? 'Aucune formation passée.' : 'Aucune formation prévue. Utilise « Ajouter une formation », ou l\'onglet « À programmer » pour partir d\'une échéance de licence.'}</p></div>`; }
+  else { const L = fTab === 'passees' ? past : up; body = L.length ? `<div class="fcards">${L.map(formCard).join('')}</div>` : `<div class="box"><p>${fTab === 'passees' ? 'Aucune formation passée.' : 'Aucune formation prévue pour l\'instant.'}</p>${fTab !== 'passees' && cands.length ? `<p>${cands.length} stage(s) et mission(s) déjà posés dans le TdS et les prévisions attendent d\'être reliés : <button type="button" class="pri" data-ftab="prev">Voir les formations à relier</button></p>` : ''}</div>`; }
   return `<div class="top"><h1>Formations</h1><button type="button" class="pri" data-fnew="">+ Ajouter une formation</button></div>
   <div class="tdsbar"><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${fTab === k}" data-ftab="${k}">${l}</button>`).join('')}</div><span class="note">Les formations comptent dans les absences (2 maximum par jour) et apparaissent sur le TdS.</span></div>${body}`;
 }
