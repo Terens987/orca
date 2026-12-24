@@ -2323,6 +2323,7 @@ function avisBox(doc) {
   if (a) { const when = a.at ? ` le ${esc(String(a.at).slice(8, 10) + '/' + String(a.at).slice(5, 7))} à ${esc(String(a.at).slice(11, 16))}` : '';
     const t = { ok: 'Tu as validé cette proposition', modif: 'Tu as demandé une modification', ko: 'Tu as refusé cette proposition' }[a.v];
     return `<div class="box avisb av-done avd-${a.v}">${head}<div class="avok"><span class="ck">${a.v === 'ok' ? '✓' : a.v === 'ko' ? '✕' : '!'}</span><div><b>${t}</b><span>${when}. Le chef CA a été prévenu.${a.c ? ' Ton commentaire : « ' + esc(a.c) + ' »' : ''}</span></div></div>
+      ${a.v !== 'modif' ? `<details class="avchg"><summary>Demander une modification</summary><label for="avc">Ce que tu souhaites changer</label><input id="avc" maxlength="300" placeholder="ex. je souhaite échanger mon PM du 03/03"><div class="acts" style="margin-top:8px"><button class="pri" data-avis="modif|${doc.id}">Envoyer la demande au chef CA</button></div></details>` : ''}
       <p class="note">Si le chef CA modifie cette proposition, il te sera demandé de redonner ton avis.</p></div>`; }
   return `<div class="box avisb">${head}<p>Le chef CA propose ce tableau de service (horaires et astreintes de nuit). Donne ton avis :</p>
   <label for="avc">Commentaire (obligatoire pour une modification ou un refus)</label><input id="avc" maxlength="300" placeholder="ex. je souhaite échanger mon PM du 03/03">
