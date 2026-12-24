@@ -2314,11 +2314,19 @@ function propEditor(p) {
   <div class="rbox ${issues.length ? 'ko' : 'ok'}"><b>${issues.length ? issues.length + ' point(s) à revoir selon les règles' : 'Toutes les règles vérifiées sont respectées'}</b>${issues.length ? `<ul class="rules">${issues.slice(0, 40).map(x => `<li class="ko">✗ ${shortDate(x.dt)} · ${esc(x.msg)}</li>`).join('')}${issues.length > 40 ? `<li class="note">+${issues.length - 40} autres</li>` : ''}</ul>` : ''}</div></div>`;
 }
 function avisBox(doc) {
-  const me = S.user, a = (doc.avis || {})[me];
-  return `<div class="box avisb"><div><b>${esc(doc.ref)} · V0 - proposition</b> <span class="note">du ${shortDate(doc.from)} au ${shortDate(E.addDays(doc.from, 27))} · MAJ ${esc(doc.maj)}</span></div>
-  ${isChef() ? avisList(doc) : me ? `<p>${a ? `Ton avis : <b class="av-${a.v}">${AVIS[a.v]}</b>${a.c ? ' · ' + esc(a.c) : ''}. Tu peux le changer.` : 'Le chef CA propose ce tableau de service (horaires et astreintes de nuit). Donne ton avis :'}</p>
-  <label for="avc">Commentaire (obligatoire pour une modification ou un refus)</label><input id="avc" maxlength="300" value="${esc(a && a.c || '')}" placeholder="ex. je souhaite échanger mon PM du 03/03">
-  <div class="acts" style="margin-top:8px"><button class="pri" data-avis="ok|${doc.id}">Je valide</button><button data-avis="modif|${doc.id}">Demander une modification</button><button data-avis="ko|${doc.id}">Je refuse</button></div>` : '<p class="note">Choisis ton trigramme pour donner ton avis.</p>'}</div>`;
+  // on relit la proposition à jour (après une synchro, l'objet affiché peut être une ancienne copie sans le nouvel avis)
+  doc = (S.props || []).find(p => p.id === doc.id) || doc;
+  const me = S.user, a = (doc.avis || {})[me], head = `<div><b>${esc(doc.ref)} · V0 - proposition</b>${a && !isChef() ? ` <span class="avp av-${a.v}">${{ ok: 'Validé par toi', modif: 'Modification demandée', ko: 'Refusé par toi' }[a.v]}</span>` : ''} <span class="note">du ${shortDate(doc.from)} au ${shortDate(E.addDays(doc.from, 27))} · MAJ ${esc(doc.maj)}</span></div>`;
+  if (isChef()) return `<div class="box avisb">${head}${avisList(doc)}</div>`;
+  if (!me) return `<div class="box avisb">${head}<p class="note">Choisis ton trigramme pour donner ton avis.</p></div>`;
+  // avis déjà donné : seulement la confirmation ; les boutons reviennent si le chef CA modifie la V0 (les avis sont alors remis à zéro)
+  if (a) { const when = a.at ? ` le ${esc(String(a.at).slice(8, 10) + '/' + String(a.at).slice(5, 7))} à ${esc(String(a.at).slice(11, 16))}` : '';
+    const t = { ok: 'Tu as validé cette proposition', modif: 'Tu as demandé une modification', ko: 'Tu as refusé cette proposition' }[a.v];
+    return `<div class="box avisb av-done avd-${a.v}">${head}<div class="avok"><span class="ck">${a.v === 'ok' ? '✓' : a.v === 'ko' ? '✕' : '!'}</span><div><b>${t}</b><span>${when}. Le chef CA a été prévenu.${a.c ? ' Ton commentaire : « ' + esc(a.c) + ' »' : ''}</span></div></div>
+      <p class="note">Si le chef CA modifie cette proposition, il te sera demandé de redonner ton avis.</p></div>`; }
+  return `<div class="box avisb">${head}<p>Le chef CA propose ce tableau de service (horaires et astreintes de nuit). Donne ton avis :</p>
+  <label for="avc">Commentaire (obligatoire pour une modification ou un refus)</label><input id="avc" maxlength="300" placeholder="ex. je souhaite échanger mon PM du 03/03">
+  <div class="acts" style="margin-top:8px"><button class="pri" data-avis="ok|${doc.id}">Je valide</button><button data-avis="modif|${doc.id}">Demander une modification</button><button data-avis="ko|${doc.id}">Je refuse</button></div></div>`;
 }
 const propById = id => (S.props || []).find(p => p.id === id);
 document.addEventListener('click', e => {
