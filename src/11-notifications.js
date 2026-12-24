@@ -19,6 +19,7 @@ function todos() {
   if (licAll()) { const pm = new Date(+today.slice(0, 4), +today.slice(5, 7) - 2, 1), ym = pm.getFullYear() + '-' + pad(pm.getMonth() + 1), s = (S.sent || {})[ym] || {}; add(['dca', 'ext', 'hdn'].filter(k => !s[k]).length, `envoi(s) mensuel(s) de ${pm.toLocaleDateString('fr-FR', { month: 'long' })} à faire (report DCA, extensions, heures de nuit)`, 'heures'); }
   if (chef && typeof formCands === 'function') add(formCands().length, 'stage(s) ou mission(s) à relier dans Formations', 'formations');
   const pw = typeof pvWeeks === 'function' ? pvWeeks().filter(w => !w.sent && w.due) : []; if (pw.length && (chef || dow(today) === 1)) add(pw.length, `PV de semaine à envoyer à la subdivision (${pw.map(w => w.num).join(', ')})`, chef ? 'exports' : 'pv');
+  if (licAll() && typeof volsTodo === 'function') { const ym = volsTodo(); if (ym) add(1, `bilan des vols de ${new Date(ym + '-15').toLocaleDateString('fr-FR', { month: 'long' })} à envoyer au SEAC`, 'vols'); }
   if (me && typeof toSaisir === 'function') add(toSaisir(me).length, 'jour(s) d\'heures à saisir dans OLAFATCO', 'heures');
   return out;
 }

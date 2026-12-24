@@ -135,7 +135,7 @@ const badTime = (...vals) => vals.some(v => v && P(v) == null);
 const normT = v => { const m = P(v); return m == null ? '' : F(m); };
 
 // ---------- navigation
-const VIEWS = { pv: viewPV, tds: viewTDS, ats: viewATS, medevac: viewMED, vols: soon('Vols du jour', 'Programme des vols pré-rempli : le contrôleur valide chaque vol et saisit les heures effectives pour les statistiques de la journée.'), heures: soon('Heures effectives', 'Module à définir ensemble : saisie et suivi des heures effectives des contrôleurs.'), notifs: viewNOTIF, absences: viewPREV, licences: viewLIC, formations: () => viewFORM(), instruction: () => viewINS(), exports: () => viewEXP(), reglages: viewSet, demandes: viewDEM, gestion: viewGES };
+const VIEWS = { pv: viewPV, tds: viewTDS, ats: viewATS, medevac: viewMED, vols: () => viewVOLS(), heures: soon('Heures effectives', 'Module à définir ensemble : saisie et suivi des heures effectives des contrôleurs.'), notifs: viewNOTIF, absences: viewPREV, licences: viewLIC, formations: () => viewFORM(), instruction: () => viewINS(), exports: () => viewEXP(), reglages: viewSet, demandes: viewDEM, gestion: viewGES };
 function view() { const h = location.hash.slice(1); return VIEWS[h] ? h : 'pv'; }
 let lastDate = null;
 function render() {

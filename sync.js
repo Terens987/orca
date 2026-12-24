@@ -118,6 +118,7 @@
       if (k === 'days') for (const dt in v || {}) out['day:' + dt] = v[dt];
       else if (k === 'hours') for (const dt in v || {}) out['hours:' + dt] = v[dt];
       else if (k === 'lic') for (const id in v || {}) out['lic:' + id] = v[id];
+      else if (k === 'vols') for (const dt in v || {}) out['vols:' + dt] = v[dt];
       else if (k === 'roster') {
         out.roster = (v || []).map(r => { const c = Object.assign({}, r); delete c.mat; return c; });
         const m = {}; for (const r of v || []) if (r.mat) m[r.tri] = r.mat;
@@ -132,13 +133,14 @@
     if (key.startsWith('day:')) sub('days', key.slice(4));
     else if (key.startsWith('hours:')) sub('hours', key.slice(6));
     else if (key.startsWith('lic:')) sub('lic', key.slice(4));
+    else if (key.startsWith('vols:')) sub('vols', key.slice(5));
     else if (key === 'roster') { const mats = {}; for (const r of S.roster || []) if (r.mat) mats[r.tri] = r.mat; S.roster = del ? [] : (data || []).map(r => mats[r.tri] ? Object.assign({}, r, { mat: mats[r.tri] }) : r); }
     else if (key === 'priv:mat') { for (const r of S.roster || []) { const m = !del && data ? data[r.tri] : null; if (m) r.mat = m; else delete r.mat; } }
     else if (key.startsWith('k:')) { if (del) delete S[key.slice(2)]; else S[key.slice(2)] = data; }
   }
   const LABEL = { roster: 'Équipe', 'priv:mat': 'Matricules', 'k:requests': 'Demandes de switch', 'k:props': 'Prévisions d\'absences', 'k:pubs': 'TdS publiés', 'k:docVer': 'Versions du TdS', 'k:mailTodo': 'Mails à envoyer', 'k:notifs': 'Notifications', 'k:sent': 'Envois mensuels', 'k:astOv': 'Astreintes', 'k:mig': 'Réglages internes', 'k:prevSt': 'Prévisions', 'k:prevAdds': 'Prévisions', 'k:evCat': 'Catégories d\'événements', 'k:lundi': 'Essais du lundi', 'k:comps': 'Compétences', 'k:agents': 'Agents', 'k:saisiTo': 'Saisie OLAFATCO' };
   const dmy = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
-  const label = k => k.startsWith('day:') ? 'PV du ' + dmy(k.slice(4)) : k.startsWith('hours:') ? 'Heures du ' + dmy(k.slice(6)) : k.startsWith('lic:') ? 'Licences ' + k.slice(4) : LABEL[k] || k.replace(/^k:/, '');
+  const label = k => k.startsWith('day:') ? 'PV du ' + dmy(k.slice(4)) : k.startsWith('hours:') ? 'Heures du ' + dmy(k.slice(6)) : k.startsWith('lic:') ? 'Licences ' + k.slice(4) : k.startsWith('vols:') ? 'Vols du ' + dmy(k.slice(5)) : LABEL[k] || k.replace(/^k:/, '');
 
   // ---------- synchronisation
   let pendingAccts = 0, forceReload = false, shadow = jget(LS.shadow, {}), lastPull = localStorage.getItem(LS.last) || '', busy = false, again = false, status = 'idle', lastErr = '', timer = null;
@@ -215,7 +217,7 @@
         jset(LS.shadow, shadow);
       }
       // l'appli calcule certaines choses au démarrage (TdS, équipe…) : si ces données changent, on recharge
-      const structural = forceReload || recv.some(x => !/^(day|hours|lic):/.test(x.k)) || refs.length;
+      const structural = forceReload || recv.some(x => !/^(day|hours|lic|vols):/.test(x.k) && !/^k:(avions|usagers|volsMail)$/.test(x.k)) || refs.length;
       if (structural) {
         jset(LS.state, S);
         if (forceReload) { forceReload = false; return location.reload(); }   // après un import
@@ -251,6 +253,15 @@
   const schedule = () => { clearTimeout(timer); timer = setTimeout(sync, 2500); paint(); };
 
   // ---------- interface : pastille d'état, panneau compte, écrans de connexion
+  // écrit un document de référence (réservé aux chefs : la base refuse sinon) et le garde sur l'appareil
+  async function putRef(key, data) {
+    if (!key.startsWith('ref:')) throw new Error('clé');
+    const r = await api('/rest/v1/docs?on_conflict=site,key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([{ site: site(), key, data, deleted: false }]) });
+    if (!r.ok) throw new Error('refusé ' + r.status);
+    await refPut(key, data); shadow[key] = hash(canon(data)); jset(LS.shadow, shadow);
+    if (key.startsWith('ref:volsarch:')) (window.VOLS_ARCH ||= {})[key.slice(13)] = data;
+    return true;
+  }
   // sauvegarde complète du site, réimportable avec « Importer » (format d'amorçage)
   async function backup() {
     if (!online()) return toast('Pas de réseau : sauvegarde impossible pour l\'instant');
@@ -467,6 +478,7 @@
     jset(LS.state, S);
     const refs = await refAll();
     for (const k in REFS) if (refs[k] != null) window[REFS[k]] = refs[k];
+    window.VOLS_ARCH = {}; for (const k in refs) if (k.startsWith('ref:volsarch:') && refs[k] != null) window.VOLS_ARCH[k.slice(13)] = refs[k];
     await loadScripts(CFG.scripts);
     splash(null);
     { const sm = document.querySelector('.brand small'); if (sm) sm.textContent = profile.site === 'DEMO' ? 'Démonstration' : profile.site === 'NTTB' ? 'NTTB · Bora Bora' : profile.site; }
@@ -482,7 +494,7 @@
 
   window.ORCA = {
     get profile() { return profile; }, get pendingAccts() { return pendingAccts; }, get email() { return auth && auth.user && auth.user.email; },
-    changed: schedule, sync, panel, accounts, pending, toast,
+    changed: schedule, sync, panel, accounts, pending, toast, putRef, online: () => online(),
     _test: { encode, decodeInto, hash, merge3 }
   };
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { });

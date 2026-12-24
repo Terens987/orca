@@ -291,7 +291,7 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
   <div class="navg">Au quotidien</div>
   <a href="#pv" data-v="pv"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>PV journalier</span></a>
   <a href="#ats" data-v="ats"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Horaires ATS</span></a>
-  <a href="#vols" data-v="vols" hidden data-soon><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Vols du jour</span> <i>à venir</i></a>
+  <a href="#vols" data-v="vols"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Vols du jour</span> <i class="cnt"></i></a>
   <div class="navg">Planning</div>
   <a href="#tds" data-v="tds"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>Tableau de service</span></a>
   <a href="#demandes" data-v="demandes"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></svg>Mes demandes</span> <i class="cnt"></i></a>
@@ -520,12 +520,22 @@ main{padding:14px 12px 80px}
 .pllab .note,.pllab span:not(.tri){display:none}
 #orca-toast{bottom:74px;font-size:12px;padding:8px 12px}
 }
+
+.vbar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:10px}
+.vlist{display:flex;flex-direction:column;gap:6px}.vrow{display:grid;grid-template-columns:64px 52px 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;background:#fff}
+.vrow:hover{background:#f6f8fb}.vrow.prev{background:#fffbea;border-style:dashed}.vt{display:flex;flex-direction:column;line-height:1.15}.vt b{font-size:16px}
+.vs{color:#fff;font-weight:700;font-size:11px;border-radius:6px;padding:3px 0;text-align:center}.vdone{color:#2e7d32;font-weight:700;font-size:18px;padding:0 8px}.vok{white-space:nowrap}
+.vfilt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.vfilt select,.vfilt input{width:auto;min-width:160px}
+.vtab td,.vtab th{white-space:nowrap;font-size:13px;padding:4px 8px}.vtab tr.prev td{color:#8a6d00;font-style:italic}.vtab tr[data-vedit],.vtab tr[data-vav]{cursor:pointer}
+.vbils{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.vbil tr.tot td{font-weight:700;background:#f3f5f8}.vgt{font-size:16px;margin:12px 0}
+.vform{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))!important}.btnlike{display:inline-flex;align-items:center;padding:9px 14px;border:1px solid var(--line);border-radius:10px;font-weight:600;cursor:pointer;background:#fff}
+@media(max-width:700px){.vrow{grid-template-columns:54px 44px 1fr;}.vrow>:last-child{grid-column:1/-1}}
 </style>
 <script>
 window.ORCA_CFG = {
   url: 'https://bjuqryiljqlewhpebact.supabase.co',
   key: 'sb_publishable_FnuJeE9c3mQY2urlARSHNQ_VSnBvy0k',  // clé publique : l'accès aux données est protégé par les règles de la base
-  scripts: ['engine.js', 'lic.js', 'pvxl.js', 'app.js', 'xport.js']
+  scripts: ['engine.js', 'lic.js', 'pvxl.js', 'volsprog.js', 'app.js', 'xport.js']
 };
 </script>
 <script src="sync.js"></script>
