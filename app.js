@@ -2654,9 +2654,36 @@ function viewFORM() {
   return `<div class="top"><h1>Formations</h1><button type="button" class="pri" data-fnew="">+ Ajouter une formation</button></div>
   <div class="tdsbar"><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${fTab === k}" data-ftab="${k}">${l}</button>`).join('')}</div><span class="note">${cap(horsSite)} : compte comme absence (2 maximum par jour) · ${surSite} : affichée au TdS sans compter comme absence</span></div>${body}`;
 }
+// aperçu des absences autour d'une formation (mis à jour pendant la saisie)
+let fpvId = null;
+function fPrevGrid(fid, from, to, who, abs) {
+  if (!from) return '<p class="note">Choisis des dates pour voir les absences de l\'équipe sur la période.</p>';
+  to = to && to >= from ? to : from;
+  const d0 = E.addDays(from, -3), n = Math.min(daysBetween(d0, E.addDays(to, 3)) + 1, 45), days = Array.from({ length: n }, (_, i) => E.addDays(d0, i));
+  const others = prevAll().filter(p => !String(p.id).startsWith('f' + fid) && p.to >= d0 && p.from <= days.at(-1));
+  const ppl = (S.roster || []).filter(r => r.tri);
+  const cell = (tri, dt) => { const inF = who.includes(tri) && dt >= from && dt <= to, p = others.find(x => x.who === tri && x.from <= dt && x.to >= dt);
+    if (inF) return `<td class="fpv-f${p && ABS_CATS.includes(p.cat) ? ' fpv-x' : ''}" title="Formation${p ? ' + ' + esc(PCAT[p.cat] ? PCAT[p.cat].l : p.cat) : ''}">F</td>`;
+    if (p && PCAT[p.cat]) return `<td style="background:${PCAT[p.cat].c}" title="${esc(PCAT[p.cat].l + (p.note ? ' · ' + p.note : ''))}">${esc((PCAT[p.cat].s || PCAT[p.cat].l).slice(0, 1))}</td>`;
+    return '<td></td>'; };
+  const cnt = dt => { const s = new Set(others.filter(p => ABS_CATS.includes(p.cat) && p.from <= dt && p.to >= dt).map(p => p.who)); if (abs && dt >= from && dt <= to) who.forEach(w => s.add(w)); return s.size; };
+  return `<div class="scroll"><table class="fpv"><thead><tr><th></th>${days.map(dt => `<th class="${dt >= from && dt <= to ? 'fpv-on' : ''}">${['D', 'L', 'M', 'M', 'J', 'V', 'S'][dow(dt)]}<br>${dt.slice(8)}</th>`).join('')}</tr></thead>
+    <tbody>${ppl.map(r => `<tr><th>${esc(r.tri)}</th>${days.map(dt => cell(r.tri, dt)).join('')}</tr>`).join('')}
+    <tr class="fpv-n"><th>Absents</th>${days.map(dt => { const c = cnt(dt); return `<td class="${c > MAX_ABS ? 'fpv-bad' : ''}">${c}</td>`; }).join('')}</tr></tbody></table></div>
+    <p class="note">F bleu = la formation · F rouge = la personne a déjà une absence ce jour-là · couleurs = absences posées (survole une case pour le détail) · total en rouge = plus de ${MAX_ABS} absents.</p>`;
+}
+function fPrevRefresh() {
+  const g = document.getElementById('fpv'), dlg = document.getElementById('dlg'); if (!g || !dlg) return;
+  const fd = new FormData(dlg), who = [...dlg.querySelectorAll('input[type=checkbox][name^="w_"]')].filter(c => c.checked).map(c => c.name.slice(2));
+  const abs = (dlg.querySelector('input[name="abs"]') || {}).checked;
+  g.innerHTML = fPrevGrid(fpvId, fd.get('from'), fd.get('to') || fd.get('from'), who.length ? who : [S.user], abs);
+}
+document.addEventListener('input', e => { if (e.target.closest('#dlg') && document.getElementById('fpv')) fPrevRefresh(); });
+document.addEventListener('change', e => { if (e.target.closest('#dlg') && document.getElementById('fpv')) { if (e.target.name === 'lieu') { const c = document.querySelector('#dlg input[name="abs"]'); if (c) c.checked = e.target.value === 'hors'; } fPrevRefresh(); } });
 function formEdit(f, pre) {
   const isNew = !f; if (isNew && pre && pre.to && pre.to < todayISO() && !pre.status) pre.status = 'effectuee'; f ||= Object.assign({ id: uid(), who: [S.user], type: 'autre', lieu: 'hors', status: 'envisagee', from: '', to: '', titre: '', note: '' }, pre || {});
   const ppl = (S.roster || []).filter(r => isChef() || r.tri === S.user);
+  fpvId = f.id;
   modal(isNew ? 'Nouvelle formation' : 'Modifier la formation', `<div class="fg">
     <div><label for="ff_t">Type</label><select id="ff_t" name="type">${Object.entries(FTYPE).map(([k, l]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div><label for="ff_n">Intitulé</label><input id="ff_n" name="titre" value="${esc(f.titre)}" placeholder="ex. Stage FH à Faa'a"></div>
@@ -2667,7 +2694,8 @@ function formEdit(f, pre) {
     <div><label for="ff_lic">Licence concernée</label><select id="ff_lic" name="lic"><option value="">Aucune</option>${Object.entries(FLAB).map(([k, l]) => `<option value="${k}" ${f.lic === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <label class="fchk"><input type="checkbox" name="abs" ${fAbs(f) ? 'checked' : ''}> Compte comme absence au TdS (règle des 2 absents par jour)</label>
     <p class="note" style="margin-top:0">Par défaut : oui ${horsSite}, non pour une formation ${surSite}.</p>
-    <div><label for="ff_o">Remarque</label><input id="ff_o" name="note" value="${esc(f.note)}"></div>`, fd => {
+    <div><label for="ff_o">Remarque</label><input id="ff_o" name="note" value="${esc(f.note)}"></div>
+    <h3 class="fpv-h">Absences de l'équipe sur la période</h3><div id="fpv"></div>`, fd => {
     const who = isChef() ? ppl.map(r => r.tri).filter(t => fd['w_' + t]) : [S.user];
     if (!who.length) return toast('Choisis au moins un participant'), false;
     if (fd.from && fd.to && fd.to < fd.from) return toast('La date de fin est avant la date de début'), false;
@@ -2676,6 +2704,7 @@ function formEdit(f, pre) {
     const over = f.from && fAbs(f) ? f.who.flatMap(w => overDays({ who: w, from: f.from, to: f.to })) : [];
     save(); render(); toast(over.length ? `Enregistré · attention : plus de 2 absents le ${[...new Set(over)].map(shortDate).join(', ')}` : 'Formation enregistrée');
   });
+  fPrevRefresh();
 }
 // formation effectuée : mise à jour de la licence quand elle y est liée
 function formDone(f) {
