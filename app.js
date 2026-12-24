@@ -1810,9 +1810,11 @@ function derogs(from, to) {
 window.CABB_derogs = derogs;
 // ---------- Report DCA (mensuel) : texte du mail + récap des EVAH ----------
 const hH = m => F(m).replace(':', 'h');
+// le récap EVAHs joint est toujours à jour à la veille (il couvre toute l'année, pas seulement le mois du report)
+const recapTo = y => { const t = E.addDays(todayISO(), -1); return t < y + '-12-31' ? t : y + '-12-31'; };
 function dcaMail(from, to) {
   const list = derogs(from, to).filter(x => x.rep), JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  const head = `Ia ora na,\nConformément à la NDS 2023-080 du SNAPF, ci-joint le récap des EVAHs NTTB ${to.slice(0, 4)}, à jour au ${to.split('-').reverse().join('/')} inclus.\n`;
+  const head = `Ia ora na,\nConformément à la NDS 2023-080 du SNAPF, ci-joint le récap des EVAHs NTTB ${to.slice(0, 4)}, à jour au ${recapTo(to.slice(0, 4)).split('-').reverse().join('/')} inclus.\n`;
   if (!list.length) return head + '\nAucun déclenchement sur la période.';
   return head + list.map((x, i) => {
     const n = i === 0 ? '1er' : (i + 1) + 'ième', dd = `${JOURS[dow(x.dt)]} ${x.dt.slice(8)}/${x.dt.slice(5, 7)}`;
@@ -1879,7 +1881,7 @@ function viewHRS() {
     <button type="button" class="btn" data-hdn="${base}">⬇ Télécharger le relevé (Word)</button>`;
   const dcaHTML = !licAll() ? '' : `<div class="box" style="margin-top:16px"><div class="since-h"><h2 style="margin:0">Report DCA · ${mname}</h2><span class="note">mail mensuel au chef DCA (NDS 2023-080) : EVAH et dérogations exceptionnelles</span></div>
     <textarea id="dcatxt" class="dcatxt" readonly>${esc(dcaMail(days[0], lastDay))}</textarea>
-    <div class="xbtns"><button type="button" class="qk" data-dca="copy">Copier le texte du mail</button><button type="button" class="qk" data-dca="pdf|${base.slice(0, 4)}|${lastDay}">Récap EVAHs ${base.slice(0, 4)} (PDF)</button></div><p class="note">Le PDF s'ouvre prêt à imprimer : choisis « Enregistrer au format PDF », puis joins-le au mail.</p></div>`;
+    <div class="xbtns"><button type="button" class="qk" data-dca="copy">Copier le texte du mail</button><button type="button" class="qk" data-dca="pdf|${base.slice(0, 4)}|${recapTo(base.slice(0, 4))}">Récap EVAHs ${base.slice(0, 4)} (PDF)</button></div><p class="note">Le PDF s'ouvre prêt à imprimer : choisis « Enregistrer au format PDF », puis joins-le au mail.</p></div>`;
   // cartes par contrôleur + détail du contrôleur choisi (le reste reste accessible, replié)
   if (!people.includes(hSel)) hSel = people.includes(S.user) ? S.user : people[0];
   const stat = tri => { let tot = 0, nOk = 0, nW = 0; const list = []; for (const dt of days) { const v = hoursOf(tri, dt); if (!v) continue; const h = hRec(dt, tri); const val = h.val != null && h.val !== '' ? +h.val : v.effective / 60; nW++; if (dt <= today) tot += val; if (h.ok) nOk++; list.push({ dt, v, h, val }); }
@@ -1907,7 +1909,7 @@ function viewHRS() {
   const sy = +sendYm.slice(0, 4), sm = +sendYm.slice(5), sLast = `${sendYm}-${pad(new Date(sy, sm, 0).getDate())}`, sName = new Date(sy, sm - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   const sent = (S.sent || {})[sendYm] || {};
   const ENV = [
-    { k: 'dca', t: 'Report DCA', d: 'Mail au chef DCA + récap EVAHs en pièce jointe', ic: '✉', act: `<button type="button" class="qk" data-dcam="${sendYm}-01|${sLast}">Copier le mail</button><button type="button" class="qk" data-dca="pdf|${sendYm.slice(0, 4)}|${sLast}">Récap EVAHs (PDF)</button>` },
+    { k: 'dca', t: 'Report DCA', d: 'Mail au chef DCA + récap EVAHs en pièce jointe', ic: '✉', act: `<button type="button" class="qk" data-dcam="${sendYm}-01|${sLast}">Copier le mail</button><button type="button" class="qk" data-dca="pdf|${sendYm.slice(0, 4)}|${recapTo(sendYm.slice(0, 4))}">Récap EVAHs (PDF)</button>` },
     { k: 'ext', t: 'Extensions effectives', d: 'Fichier Excel à coller dans le tableau', ic: '▦', act: `<button type="button" class="qk" data-dgx="${sendYm}-01|${sLast}">Télécharger (Excel)</button>` },
     { k: 'hdn', t: 'Relevé des heures de nuit', d: 'Document Word à signer', ic: '☾', act: `<button type="button" class="qk" data-hdn="${sendYm}">Télécharger (Word)</button>` }];
   const nTodo = ENV.filter(x => !sent[x.k]).length;
