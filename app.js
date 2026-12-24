@@ -2557,6 +2557,8 @@ const FTYPE = { pcu: 'PCU (PPS-SAU / FH)', isp: 'Stage FH / ISP', exa: 'E-learni
 const FST = { envisagee: ['Envisagée', '#eef0f3', '#4a5563'], demandee: ['Demandée', '#ffe9c2', '#7a5200'], confirmee: ['Confirmée', '#dff3d8', '#1f6b25'], effectuee: ['Effectuée', '#dbeafe', '#1e4fa3'], annulee: ['Annulée', '#f2f2f2', '#888'] };
 const FLIC = { pps1: 'pcu', pps2: 'pcu', pps3: 'pcu', fh: 'pcu', isp: 'isp', exa: 'exa', he: 'he', ml: 'ml', pifa: 'ml' };
 let fTab = null;
+// une formation sur le site (NTTB) ne compte pas comme absence par défaut ; hors Bora, si. Réglable formation par formation.
+const fAbs = f => f.abs != null ? !!f.abs : f.lieu === 'hors';
 S.formIgn ||= [];
 function formLinked() { const s = new Set(); for (const f of S.forms || []) if (f.status !== 'annulee') for (const id of f.pids || []) s.add(id); return s; }
 const fGuess = l => /angl|oto\b|ecl\b|immersion|pifa|langu/i.test(l) ? 'ml' : /\bFH\b|facteurs humains/i.test(l) ? 'isp' : /habilitation|électrique/i.test(l) ? 'he' : /exa\b|e-learning/i.test(l) ? 'exa' : 'autre';
@@ -2586,7 +2588,7 @@ function formCands() {
 const formCan = f => isChef() || (f ? f.who.length === 1 && f.who[0] === S.user : true);
 // une formation = une absence par participant (hors Bora : mission hors ; sur Bora : mission sur Bora)
 function formPrev() { return (S.forms || []).filter(f => f.status !== 'annulee' && f.from && f.to).flatMap(f => f.who.map(w => ({ id: 'f' + f.id + w, who: w, from: f.from, to: f.to,
-  cat: f.lieu === 'hors' ? 'mission_hors' : 'mission_bora', note: f.titre || FTYPE[f.type], status: ['confirmee', 'effectuee'].includes(f.status) ? 'valide' : 'prevu', src: 'form', at: f.at || '' }))); }
+  cat: fAbs(f) ? (f.lieu === 'hors' ? 'mission_hors' : 'mission_bora') : 'evt', note: f.titre || FTYPE[f.type], status: ['confirmee', 'effectuee'].includes(f.status) ? 'valide' : 'prevu', src: 'form', at: f.at || '' }))); }
 // besoins venant des licences : échéances « à programmer » ou « urgentes » qui demandent une formation
 function formNeeds() {
   const out = [];
@@ -2598,10 +2600,10 @@ function formNeeds() {
 }
 const fDates = f => !f.from ? 'Dates à définir' : f.from === f.to ? longDate(f.from) : `du ${shortDate(f.from)} au ${shortDate(f.to)}`;
 function formCard(f) {
-  const st = FST[f.status] || FST.envisagee, over = f.from && f.to && f.status !== 'annulee' && f.status !== 'effectuee' ? f.who.flatMap(w => overDays({ who: w, from: f.from, to: f.to }).filter(dt => absentsOn(dt).length > MAX_ABS)) : [];
+  const st = FST[f.status] || FST.envisagee, over = f.from && f.to && fAbs(f) && f.status !== 'annulee' && f.status !== 'effectuee' ? f.who.flatMap(w => overDays({ who: w, from: f.from, to: f.to }).filter(dt => absentsOn(dt).length > MAX_ABS)) : [];
   const can = formCan(f), btn = (k, l, c = '') => can ? `<button type="button" class="${c}" data-fact="${k}|${f.id}">${l}</button>` : '';
   return `<div class="fcard" style="border-left-color:${st[2]}"><div class="lch"><b>${esc(f.titre || FTYPE[f.type])}</b><span class="chip" style="background:${st[1]};color:${st[2]}">${st[0]}</span></div>
-    <div class="note">${esc(FTYPE[f.type] || '')} · ${f.lieu === 'hors' ? 'Hors Bora' : 'Sur Bora'}${f.lic ? ' · liée à la licence' : ''}${f.auto ? ' · reprise du TdS / des prévisions' : ''}</div>
+    <div class="note">${esc(FTYPE[f.type] || '')} · ${f.lieu === 'hors' ? 'Hors Bora' : 'Sur Bora'} · ${fAbs(f) ? 'compte comme absence' : 'ne compte pas comme absence'}${f.lic ? ' · liée à la licence' : ''}${f.auto ? ' · reprise du TdS / des prévisions' : ''}</div>
     <div><b>${fDates(f)}</b></div><div class="ftags">${f.who.map(triTag).join(' ')}</div>
     ${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}
     ${over.length ? `<div class="fwarn">⚠ Plus de 2 absents le ${[...new Set(over)].map(shortDate).join(', ')}</div>` : ''}
@@ -2622,7 +2624,7 @@ function viewFORM() {
     : `<div class="box"><p>Tout ce qui est posé dans le TdS et les prévisions est déjà relié ou écarté.</p>${S.formIgn.length && isChef() ? `<p><button type="button" data-fign="*">Revoir les ${S.formIgn.length} entrée(s) écartée(s)</button></p>` : ''}</div>`;
   else { const L = fTab === 'passees' ? past : up; body = L.length ? `<div class="fcards">${L.map(formCard).join('')}</div>` : `<div class="box"><p>${fTab === 'passees' ? 'Aucune formation passée.' : 'Aucune formation prévue pour l\'instant.'}</p>${fTab !== 'passees' && cands.length ? `<p>${cands.length} stage(s) et mission(s) déjà posés dans le TdS et les prévisions attendent d\'être reliés : <button type="button" class="pri" data-ftab="prev">Voir les formations à relier</button></p>` : ''}</div>`; }
   return `<div class="top"><h1>Formations</h1><button type="button" class="pri" data-fnew="">+ Ajouter une formation</button></div>
-  <div class="tdsbar"><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${fTab === k}" data-ftab="${k}">${l}</button>`).join('')}</div><span class="note">Les formations comptent dans les absences (2 maximum par jour) et apparaissent sur le TdS.</span></div>${body}`;
+  <div class="tdsbar"><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${fTab === k}" data-ftab="${k}">${l}</button>`).join('')}</div><span class="note">Hors Bora : compte comme absence (2 maximum par jour) · sur le site : affichée au TdS sans compter comme absence</span></div>${body}`;
 }
 function formEdit(f, pre) {
   const isNew = !f; if (isNew && pre && pre.to && pre.to < todayISO() && !pre.status) pre.status = 'effectuee'; f ||= Object.assign({ id: uid(), who: [S.user], type: 'autre', lieu: 'hors', status: 'envisagee', from: '', to: '', titre: '', note: '' }, pre || {});
@@ -2634,13 +2636,15 @@ function formEdit(f, pre) {
     <div><label for="ff_l">Lieu</label><select id="ff_l" name="lieu"><option value="hors" ${f.lieu === 'hors' ? 'selected' : ''}>Hors Bora</option><option value="bora" ${f.lieu === 'bora' ? 'selected' : ''}>Sur Bora</option></select></div>
     <div><label for="ff_s">Statut</label><select id="ff_s" name="status">${['envisagee', 'demandee', 'confirmee', 'effectuee'].map(k => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${FST[k][0]}</option>`).join('')}</select></div></div>
     <fieldset class="fwho"><legend>Participants</legend>${ppl.map(r => `<label><input type="checkbox" name="w_${r.tri}" ${f.who.includes(r.tri) ? 'checked' : ''} ${!isChef() ? 'disabled' : ''}> ${esc(r.tri)}</label>`).join('')}</fieldset>
+    <label class="fchk"><input type="checkbox" name="abs" ${fAbs(f) ? 'checked' : ''}> Compte comme absence au TdS (règle des 2 absents par jour)</label>
+    <p class="note" style="margin-top:0">Par défaut : oui hors Bora, non pour une formation sur le site.</p>
     <div><label for="ff_o">Remarque</label><input id="ff_o" name="note" value="${esc(f.note)}"></div>`, fd => {
     const who = isChef() ? ppl.map(r => r.tri).filter(t => fd['w_' + t]) : [S.user];
     if (!who.length) return toast('Choisis au moins un participant'), false;
     if (fd.from && fd.to && fd.to < fd.from) return toast('La date de fin est avant la date de début'), false;
-    Object.assign(f, { type: fd.type, titre: fd.titre.trim(), from: fd.from || '', to: fd.to || fd.from || '', lieu: fd.lieu, status: fd.status, note: fd.note.trim(), who, by: f.by || S.user, at: f.at || stamp() });
+    Object.assign(f, { type: fd.type, titre: fd.titre.trim(), from: fd.from || '', to: fd.to || fd.from || '', lieu: fd.lieu, abs: !!fd.abs, status: fd.status, note: fd.note.trim(), who, by: f.by || S.user, at: f.at || stamp() });
     if (isNew) S.forms.push(f);
-    const over = f.from ? f.who.flatMap(w => overDays({ who: w, from: f.from, to: f.to })) : [];
+    const over = f.from && fAbs(f) ? f.who.flatMap(w => overDays({ who: w, from: f.from, to: f.to })) : [];
     save(); render(); toast(over.length ? `Enregistré · attention : plus de 2 absents le ${[...new Set(over)].map(shortDate).join(', ')}` : 'Formation enregistrée');
   });
 }
