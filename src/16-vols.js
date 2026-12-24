@@ -356,13 +356,15 @@ async function volsProgFiles(files) {
     } catch (err) { toast(f.name + ' : lecture impossible'); }
   }
   if (!found.length) return;
-  const all = d => S.vols[d] || [], exists = v => all(v.d).concat(all(E.addDays(v.d, -1)), all(E.addDays(v.d, 1))).some(x => x.cs === v.cs && x.sens === v.sens && Math.abs((vMin(vKey(x)) ?? 0) - vMin(vKey(v))) < 180);
+  // même vol = même n° et même sens à moins de 3 h d'écart, en comparant date ET heure (sinon le vol de la veille à la même heure masquait celui du programme)
+  const all = d => S.vols[d] || [], at = x => Date.parse(x.d + 'T' + (vKey(x) || '00:00') + ':00Z'), near = (x, v) => x.cs === v.cs && x.sens === v.sens && Math.abs(at(x) - at(v)) < 3 * 3600000;
+  const around = v => all(v.d).concat(all(E.addDays(v.d, -1)), all(E.addDays(v.d, 1))), exists = v => around(v).some(x => near(x, v));
   const fresh = found.filter(v => !exists(v));
   modal('Programme des vols', `<p><b>${found.length}</b> mouvement(s) pour ${OACI} trouvés, dont <b>${fresh.length}</b> nouveaux (les autres sont déjà dans ORCA).</p>
     <div class="scroll" style="max-height:340px"><table class="ltab vtab"><thead><tr><th>Date UTC</th><th>Sens</th><th>Vol</th><th>Immat</th><th>Type</th><th>De</th><th>Dép.</th><th>Vers</th><th>Arr.</th><th></th></tr></thead><tbody>${found.map(v => `<tr class="${fresh.includes(v) ? '' : 'prev'}"><td>${v.d.split('-').reverse().join('/')}</td><td>${v.sens}</td><td>${esc(v.cs)}</td><td>${esc(v.reg)}</td><td>${esc(v.typ)}</td><td>${esc(vAD(v.from))}</td><td>${v.hd}</td><td>${esc(vAD(v.to))}</td><td>${v.ha}</td><td class="note">${fresh.includes(v) ? 'nouveau' : 'déjà là'}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">Ils sont ajoutés comme « prévus » : chaque contrôleur confirme l'heure réelle au moment du mouvement.</p>`, () => {
     for (const v of fresh) { const a = avion(v.reg) || {}; (S.vols[v.d] ||= []).push({ id: uid(), d: v.d, sens: v.sens, hd: v.hd, ha: v.ha, reg: v.reg, cs: v.cs, comp: v.comp || a.comp || '', typ: v.typ || a.typ || '', mtow: a.mtow || '', from: vAD(v.from), to: vAD(v.to), fr: a.fr || 'I', com: a.com == null ? 1 : a.com, tag: 0, prev: 1, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog', by: S.user, at: stamp() }); }
-    let nu = 0; for (const v of found) if (!fresh.includes(v)) for (const dd of [v.d, E.addDays(v.d, -1), E.addDays(v.d, 1)]) for (const x of all(dd)) if (x.prev && x.cs === v.cs && x.sens === v.sens && Math.abs((vMin(vKey(x)) ?? 0) - vMin(vKey(v))) < 180) { Object.assign(x, { hd: v.hd, ha: v.ha, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog' }); if (v.reg) x.reg = v.reg; nu++; }
+    let nu = 0; for (const v of found) if (!fresh.includes(v)) for (const x of around(v)) if (x.prev && near(x, v)) { Object.assign(x, { hd: v.hd, ha: v.ha, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog' }); if (v.reg) x.reg = v.reg; nu++; }
     save(); render(); toast(fresh.length + ' vol(s) prévus ajoutés' + (nu ? ', ' + nu + ' mis à jour' : ''));
   }, '', fresh.length ? `Ajouter ${fresh.length} vol(s)` : 'Mettre à jour les heures');
 }
