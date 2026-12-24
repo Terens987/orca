@@ -74,7 +74,7 @@ function viewVOLS() {
   const dl = new Date(vDate + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const src = L.find(x => x.src === 'J-7');
   const chip = (k, l, n) => `<button type="button" class="vchip" aria-pressed="${vShow === k}" data-vshow="${k}">${l} <span>${n}</span></button>`;
-  return `<div class="vhead"><div><h1>Vols</h1><p class="vdate">${isToday ? 'Aujourd\'hui, ' : ''}${dl} <span class="vrange">${F(-SITE.utcOff * 60)} UTC → ${F(-SITE.utcOff * 60)} UTC le lendemain</span></p></div>
+  return `<div class="vhead"><div><h1>Vols</h1><p class="vdate">${isToday ? 'Aujourd\'hui, ' : ''}${dl} <span class="vrange">${volsAtsUTC(vDate)}</span></p></div>
     <div class="vnav"><button data-vd="-1" aria-label="Jour précédent">‹</button><input type="date" id="vpick" value="${vDate}" aria-label="Choisir le jour"><button data-vd="1" aria-label="Jour suivant">›</button>${isToday ? '' : '<button data-vd="0">Aujourd\'hui</button>'}</div></div>
   ${nav}
   <section class="vsum">
@@ -88,6 +88,14 @@ function viewVOLS() {
     : `<div class="vchips">${chip('all', 'Tous', L.length)}${chip('todo', 'À faire', todo.length)}${chip('done', 'Réalisés', done.length)}</div>
     ${groups.length ? groups.map(g => `<section class="vhour"><h2><b>${g.h}:00</b> UTC</h2><div class="fcs">${g.l.map(card).join('')}</div></section>`).join('') : '<p class="vempty">Rien dans ce filtre.</p>'}`}
   <p class="vfoot">Heures en UTC. Tape l'heure réelle (1803 ou 18:03) puis valide ; laisse vide pour l'heure actuelle. Touche une carte pour tout modifier.</p>`;
+}
+// horaires ATS du jour, en UTC (semaine type du NOTAM, corrigée par une ouverture anticipée ou une extension saisie)
+function volsAtsUTC(dLoc) {
+  const ats = SITE.ats && SITE.ats.utc && SITE.ats.utc[dow(dLoc)]; if (!ats) return '';
+  const u = h => h.slice(0, 2) + ':' + h.slice(2), toU = m => F(((m - SITE.utcOff * 60) % 1440 + 1440) % 1440);
+  let o = u(ats[0]), c = u(ats[1]), x = '';
+  try { const r = C(dLoc); if (r && !r.empty) { if (r.mainOuv && r.openReal != null) { o = toU(r.openReal); x = ' (ouverture anticipée)'; } if (r.mainExt && r.closeInitial != null) { c = toU(r.closeInitial); x += ' (extension)'; } } } catch (e) {}
+  return `Tour ouverte de ${o} à ${c} UTC${x}`;
 }
 // pré-remplissage : un jour sans programme reprend les vols réguliers (commerciaux avec n° de vol) du même jour la semaine précédente
 function volsPrefill(dLoc) {
