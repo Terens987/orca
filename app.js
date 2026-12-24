@@ -292,7 +292,7 @@ function rowHTML(x, d, r) {
     if (i.time) {
       const parts = [];
       if (i.rwycc) parts.push(`RWYCC <b>${esc(i.rwycc)}</b>`);
-      const veg = ['Piste', 'TWY', 'PKG'].filter(k => i['veg' + k]); parts.push('Végétation dense : <b>' + (veg.length ? veg.join(', ') : 'non') + '</b>');
+      const veg = ['Piste', 'TWY', 'PKG'].filter(k => i['veg' + k]); if (veg.length) parts.push('Végétation dense : <b>' + veg.join(', ') + '</b>');
       if (i.avi) parts.push('Présence aviaire : <b>' + esc(i.avi) + '</b>');
       (i.comps || []).forEach(c => parts.push('<b>' + esc(c) + '</b>'));
       det = `<div class="det">${parts.join(' · ')}${i.comment ? '<br>' + esc(i.comment) : ''}</div>`;
