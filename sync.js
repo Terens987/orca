@@ -438,7 +438,7 @@
   async function bootApp() {
     if (!auth) return gate('login');
     splash('Ouverture d\'ORCA…');
-    const quick = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => { netDown = true; rej(new Error('net')); }, ms))]);
+    const quick = (p, ms) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => { netDown = true; rej(new Error('net')); }, ms); })]).finally(() => clearTimeout(t)); };
     if (navigator.onLine) { try { await quick(loadProfile(), 5000); } catch (e) { if (String(e.message) === 'auth' && !profile) return gate('login', 'Session expirée : reconnecte-toi.'); } }
     if (!profile) return gate('msg', navigator.onLine ? 'Profil introuvable.' : 'Pas de réseau : la première connexion doit se faire en ligne.');
     if (profile.status === 'pending') return gate('pending');
