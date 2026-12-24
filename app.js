@@ -1395,7 +1395,7 @@ S.prevAdds ||= []; S.prevSt ||= {};
 // statuts : prevu (intention posée) → a_revoir (le chef demande de retirer/modifier) | officielle (demande faite sur le site interne) → valide (chef CA)
 const PST = { prevu: 'Intention posée', a_revoir: 'À revoir (chef CA)', officielle: 'Demande officielle faite', valide: 'Validé', annule: 'Retiré' };
 const prevAll = () => (TD.prev || []).map((p, i) => Object.assign({ id: 'x' + i, status: /valid/i.test(p.note) || (tdsFor(p.from) && tdsFor(p.to)) ? 'valide' : 'prevu', src: 'xlsx', at: '' }, p, S.prevSt['x' + i] || {}))
-  .concat(S.prevAdds.map(p => Object.assign({}, p, S.prevSt[p.id] || {}))).concat(formPrev()).filter(p => p.status !== 'annule');
+  .concat(S.prevAdds.map(p => Object.assign({}, p, S.prevSt[p.id] || {}))).filter(p => !formLinked().has(p.id)).concat(formPrev()).filter(p => p.status !== 'annule');
 const setPrev = (id, patch) => { S.prevSt[id] = Object.assign({}, S.prevSt[id] || {}, patch, { hist: ((S.prevSt[id] || {}).hist || []).concat([{ at: stamp(), by: S.user, what: patch.status }]) }); save(); };
 const prevOn = (tri, dt) => prevAll().filter(p => p.who === tri && p.from <= dt && p.to >= dt);
 // cycles de 28 jours (NDS annexe 2) : 1/27 commence le 28/12/2026
@@ -2557,6 +2557,22 @@ const FTYPE = { pcu: 'PCU (PPS-SAU / FH)', isp: 'Stage FH / ISP', exa: 'E-learni
 const FST = { envisagee: ['Envisagée', '#eef0f3', '#4a5563'], demandee: ['Demandée', '#ffe9c2', '#7a5200'], confirmee: ['Confirmée', '#dff3d8', '#1f6b25'], effectuee: ['Effectuée', '#dbeafe', '#1e4fa3'], annulee: ['Annulée', '#f2f2f2', '#888'] };
 const FLIC = { pps1: 'pcu', pps2: 'pcu', pps3: 'pcu', fh: 'pcu', isp: 'isp', exa: 'exa', he: 'he', ml: 'ml', pifa: 'ml' };
 let fTab = 'avenir';
+S.formIgn ||= [];
+function formLinked() { const s = new Set(); for (const f of S.forms || []) if (f.status !== 'annulee') for (const id of f.pids || []) s.add(id); return s; }
+const fGuess = l => /angl|oto\b|ecl\b|immersion|pifa|langu/i.test(l) ? 'ml' : /\bFH\b|facteurs humains/i.test(l) ? 'isp' : /habilitation|électrique/i.test(l) ? 'he' : /exa\b|e-learning/i.test(l) ? 'exa' : 'autre';
+// formations déjà présentes dans le TdS (stages) et les prévisions (missions, événements), pas encore reliées
+function formCands() {
+  const linkedK = new Set((S.forms || []).filter(f => f.status !== 'annulee' && f.cand).map(f => f.cand)), out = [];
+  for (const ev of TD.events || []) if (ev.kind !== 'conge') out.push({ key: 'e:' + ev.from + '|' + ev.label, who: ev.who.slice(), from: ev.from, to: ev.to, label: ev.label, lieu: ev.onsite ? 'bora' : 'hors', st: 'valide', pids: [] });
+  const ps = prevAll().filter(p => p.src !== 'form' && ['mission_hors', 'mission_bora', 'evt'].includes(p.cat));
+  for (const p of ps) {
+    const ev = out.find(c => c.key.startsWith('e:') && c.who.includes(p.who) && c.from <= p.to && c.to >= p.from); if (ev) { ev.pids.push(p.id); continue; }
+    const k = 'p:' + p.from + '|' + p.to + '|' + (p.note || '') + '|' + p.cat, g = out.find(c => c.key === k);
+    if (g) { g.who.push(p.who); g.pids.push(p.id); if (p.status !== 'valide') g.st = p.status; }
+    else out.push({ key: k, who: [p.who], from: p.from, to: p.to, label: p.note || PCAT[p.cat].l, lieu: p.cat === 'mission_hors' ? 'hors' : 'bora', st: p.status, pids: [p.id] });
+  }
+  return out.filter(c => !linkedK.has(c.key) && !S.formIgn.includes(c.key)).sort((x, y) => x.from.localeCompare(y.from));
+}
 const formCan = f => isChef() || (f ? f.who.length === 1 && f.who[0] === S.user : true);
 // une formation = une absence par participant (hors Bora : mission hors ; sur Bora : mission sur Bora)
 function formPrev() { return (S.forms || []).filter(f => f.status !== 'annulee' && f.from && f.to).flatMap(f => f.who.map(w => ({ id: 'f' + f.id + w, who: w, from: f.from, to: f.to,
@@ -2583,25 +2599,28 @@ function formCard(f) {
 }
 function viewFORM() {
   const today = todayISO(), all = (S.forms || []).slice().sort((x, y) => (x.from || '9').localeCompare(y.from || '9'));
-  const up = all.filter(f => !['effectuee', 'annulee'].includes(f.status) && (!f.to || f.to >= today)), past = all.filter(f => !up.includes(f)).reverse(), needs = formNeeds();
-  const tabs = [['avenir', `À venir${up.length ? ` <span class="tag">${up.length}</span>` : ''}`], ['besoins', `À programmer${needs.length ? ` <span class="tag">${needs.length}</span>` : ''}`], ['passees', 'Historique']];
+  const up = all.filter(f => !['effectuee', 'annulee'].includes(f.status) && (!f.to || f.to >= today)), past = all.filter(f => !up.includes(f)).reverse(), needs = formNeeds(), cands = formCands();
+  const tabs = [['avenir', `À venir${up.length ? ` <span class="tag">${up.length}</span>` : ''}`], ['besoins', `À programmer${needs.length ? ` <span class="tag">${needs.length}</span>` : ''}`], ['prev', `À relier${cands.length ? ` <span class="tag">${cands.length}</span>` : ''}`], ['passees', 'Historique']];
   let body = '';
   if (fTab === 'besoins') body = needs.length ? `<div class="box"><h2>Formations à programmer</h2><p class="note">Échéances de licences qui demandent une session ou un stage, et pour lesquelles aucune formation n'est encore prévue.</p>
     <div class="fneeds">${needs.map(n => `<div class="fneed ${n.st}">${triTag(n.tri)}<div><b>${esc(n.label)}</b><div class="note">${n.exp ? 'Échéance ' + shortDate(n.exp) + ' · ' : ''}${esc(n.act)}</div></div>${isChef() || n.tri === S.user ? `<button type="button" data-fnew="${n.tri}|${n.key}">Planifier</button>` : ''}</div>`).join('')}</div></div>`
     : `<div class="box"><p>Rien à programmer : aucune échéance de licence ne demande de formation pour l'instant.</p></div>`;
+  else if (fTab === 'prev') body = cands.length ? `<div class="box"><h2>Repérées dans le TdS et les prévisions</h2><p class="note">Stages, missions et événements déjà posés. « Relier » en fait une formation (elle remplace l'entrée des prévisions, sans compter l'absence deux fois) ; « Pas une formation » la retire de cette liste.</p>
+    <div class="fneeds">${cands.map(c => `<div class="fneed" style="border-left-color:#2f7de1">${c.who.map(triTag).join(' ')}<div><b>${esc(c.label)}</b><div class="note">${c.from === c.to ? longDate(c.from) : 'du ' + shortDate(c.from) + ' au ' + shortDate(c.to)} · ${c.lieu === 'hors' ? 'Hors Bora' : 'Sur Bora'}${c.to < today ? ' · passée' : ''}</div></div>${isChef() || (c.who.length === 1 && c.who[0] === S.user) ? `<button type="button" class="pri" data-flink="${esc(c.key)}">Relier</button><button type="button" data-fign="${esc(c.key)}">Pas une formation</button>` : ''}</div>`).join('')}</div></div>`
+    : `<div class="box"><p>Tout ce qui est posé dans le TdS et les prévisions est déjà relié ou écarté.</p>${S.formIgn.length && isChef() ? `<p><button type="button" data-fign="*">Revoir les ${S.formIgn.length} entrée(s) écartée(s)</button></p>` : ''}</div>`;
   else { const L = fTab === 'passees' ? past : up; body = L.length ? `<div class="fcards">${L.map(formCard).join('')}</div>` : `<div class="box"><p>${fTab === 'passees' ? 'Aucune formation passée.' : 'Aucune formation prévue. Utilise « Ajouter une formation », ou l\'onglet « À programmer » pour partir d\'une échéance de licence.'}</p></div>`; }
   return `<div class="top"><h1>Formations</h1><button type="button" class="pri" data-fnew="">+ Ajouter une formation</button></div>
   <div class="tdsbar"><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${fTab === k}" data-ftab="${k}">${l}</button>`).join('')}</div><span class="note">Les formations comptent dans les absences (2 maximum par jour) et apparaissent sur le TdS.</span></div>${body}`;
 }
 function formEdit(f, pre) {
-  const isNew = !f; f ||= Object.assign({ id: uid(), who: [S.user], type: 'autre', lieu: 'hors', status: 'envisagee', from: '', to: '', titre: '', note: '' }, pre || {});
+  const isNew = !f; if (isNew && pre && pre.to && pre.to < todayISO() && !pre.status) pre.status = 'effectuee'; f ||= Object.assign({ id: uid(), who: [S.user], type: 'autre', lieu: 'hors', status: 'envisagee', from: '', to: '', titre: '', note: '' }, pre || {});
   const ppl = (S.roster || []).filter(r => isChef() || r.tri === S.user);
   modal(isNew ? 'Nouvelle formation' : 'Modifier la formation', `<div class="fg">
     <div><label for="ff_t">Type</label><select id="ff_t" name="type">${Object.entries(FTYPE).map(([k, l]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div><label for="ff_n">Intitulé</label><input id="ff_n" name="titre" value="${esc(f.titre)}" placeholder="ex. Stage FH à Faa'a"></div>
     <div><label for="ff_a">Du</label><input type="date" id="ff_a" name="from" value="${esc(f.from)}"></div><div><label for="ff_b">Au</label><input type="date" id="ff_b" name="to" value="${esc(f.to)}"></div>
     <div><label for="ff_l">Lieu</label><select id="ff_l" name="lieu"><option value="hors" ${f.lieu === 'hors' ? 'selected' : ''}>Hors Bora</option><option value="bora" ${f.lieu === 'bora' ? 'selected' : ''}>Sur Bora</option></select></div>
-    <div><label for="ff_s">Statut</label><select id="ff_s" name="status">${['envisagee', 'demandee', 'confirmee'].map(k => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${FST[k][0]}</option>`).join('')}</select></div></div>
+    <div><label for="ff_s">Statut</label><select id="ff_s" name="status">${['envisagee', 'demandee', 'confirmee', 'effectuee'].map(k => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${FST[k][0]}</option>`).join('')}</select></div></div>
     <fieldset class="fwho"><legend>Participants</legend>${ppl.map(r => `<label><input type="checkbox" name="w_${r.tri}" ${f.who.includes(r.tri) ? 'checked' : ''} ${!isChef() ? 'disabled' : ''}> ${esc(r.tri)}</label>`).join('')}</fieldset>
     <div><label for="ff_o">Remarque</label><input id="ff_o" name="note" value="${esc(f.note)}"></div>`, fd => {
     const who = isChef() ? ppl.map(r => r.tri).filter(t => fd['w_' + t]) : [S.user];
@@ -2630,6 +2649,9 @@ function formDone(f) {
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-ftab]'); if (t) { fTab = t.dataset.ftab; return render(); }
+  const lk = e.target.closest('[data-flink]'); if (lk) { const c = formCands().find(x => x.key === lk.dataset.flink); if (!c) return;
+    return formEdit(null, { who: c.who, from: c.from, to: c.to, titre: c.label, lieu: c.lieu, type: fGuess(c.label), status: c.to < todayISO() ? 'effectuee' : c.st === 'valide' ? 'confirmee' : 'envisagee', cand: c.key, pids: c.pids }); }
+  const ig = e.target.closest('[data-fign]'); if (ig) { if (ig.dataset.fign === '*') S.formIgn = []; else S.formIgn.push(ig.dataset.fign); save(); return render(); }
   const n = e.target.closest('[data-fnew]'); if (n) { const [tri, key] = n.dataset.fnew.split('|'); if (!tri) return formEdit(null);
     const it = licItems(tri).find(i => i.key === key) || {}; return formEdit(null, { who: [tri], lic: key, type: FLIC[key] || 'autre', titre: it.label || '', lieu: ['he', 'ml', 'pifa'].includes(key) ? 'bora' : 'hors' }); }
   const b = e.target.closest('[data-fact]'); if (b) { const [k, id] = b.dataset.fact.split('|'), f = S.forms.find(x => x.id === id); if (!f || !formCan(f)) return;
