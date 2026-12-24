@@ -3,6 +3,11 @@
 {
 const E = window.Engine, { P, F, D, compute } = E;
 const KEY = 'cabb.v1';
+// aérodromes : tout ce qui dépend du site passe par ici (ouverture future à d'autres terrains)
+const SITES = { NTTB: { nom: 'Bora Bora', court: 'Bora', tour: 'Tour de Bora Bora (NTTB)' }, DEMO: { nom: 'Démonstration', court: 'site', tour: 'Site de démonstration' } };
+const SITE = (() => { const c = (window.ORCA && ORCA.profile && ORCA.profile.site) || 'NTTB'; return Object.assign({ code: c, nom: c, court: c, tour: 'Tour ' + c }, SITES[c] || {}, { code: c }); })();
+const surSite = `sur ${SITE.court === 'site' ? 'le site' : SITE.court}`, horsSite = `hors ${SITE.court === 'site' ? 'site' : SITE.court}`;
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const COLORS = ['#1f5fbf', '#c2410c', '#0f766e', '#7c3aed', '#be123c', '#4d7c0f', '#0369a1', '#a16207'];
 const ROLES = { ctrl: 'Contrôleur', chef: 'Chef CA', interim: 'Chef CA intérimaire' };
 // rôle permanent (profil) + chef CA de la semaine en cours d'après le TdS
@@ -863,7 +868,7 @@ document.addEventListener('click', e => {
   const elv = p.dataset.inspdf, ss = insSessions(elv); const w = window.open('', '_blank'); if (!w) return toast('Fenêtre bloquée : autorise les fenêtres pour ce site');
   const X = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>');
   w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Carnet de suivi ${X(nameOf(elv))}</title><style>@page{size:A4;margin:12mm}body{font:11px Arial,sans-serif;margin:0}h1{font-size:15px;margin:0 0 4px}p{margin:0 0 10px;color:#555}table{border-collapse:collapse;width:100%}th{background:#eee;text-align:left}th,td{border:1px solid #999;padding:5px 6px;vertical-align:top}td:first-child{white-space:nowrap;width:110px}</style></head><body>
-  <h1>Carnet de suivi d'instruction — ${X(nameOf(elv))} (${X(elv)})</h1><p>Tour de Bora Bora (NTTB) · ${ss.length} séance(s) · édité le ${todayISO().split('-').reverse().join('/')}</p>
+  <h1>Carnet de suivi d'instruction — ${X(nameOf(elv))} (${X(elv)})</h1><p>${X(SITE.tour)} · ${ss.length} séance(s) · édité le ${todayISO().split('-').reverse().join('/')}</p>
   <table><thead><tr><th>Instructeur · horaires</th><th>Situations</th><th>Remarques</th></tr></thead><tbody>${ss.map(x => `<tr><td><b>${X(x.ins)}</b> · ${x.dt.split('-').reverse().join('/')}<br>${(x.segs || []).map(g => X(g.s) + '–' + X(g.e)).join('<br>')}</td><td>${X(x.sit)}</td><td>${X(x.rem)}</td></tr>`).join('')}</tbody></table><script>setTimeout(()=>print(),300)<\/script></body></html>`);
   w.document.close();
 });
@@ -1386,7 +1391,7 @@ document.addEventListener('submit', e => {
 // =====================================================================
 const PCAT = {
   conge: { l: 'Congés', s: 'Congés', c: '#FFF3A3', b: '#E3B800', t: '#4a3d00' }, off: { l: 'Off demandé', s: 'Off', c: '#EBD3C0', b: '#8B4513', t: '#3f1d06' },
-  mission_hors: { l: 'Mission hors Bora', s: 'Mission', c: '#D6F3FF', b: '#1E9BD7', t: '#0b3a52' }, mission_bora: { l: 'Mission sur Bora', s: 'Mission Bora', c: '#DDF2D1', b: '#4E9A2A', t: '#1f3d10' },
+  mission_hors: { l: 'Mission ' + horsSite, s: 'Mission', c: '#D6F3FF', b: '#1E9BD7', t: '#0b3a52' }, mission_bora: { l: 'Mission ' + surSite, s: 'Mission ' + SITE.court, c: '#DDF2D1', b: '#4E9A2A', t: '#1f3d10' },
   bureau: { l: 'Bureau', c: '#E6EAF0', b: '#5B6B80', t: '#2b3442' }, interim: { l: 'Intérim chef CA', c: '#FBE3F0', b: '#C42A7A', t: '#5c1238' },
   ferie: { l: 'Jour férié', s: 'Férié', c: '#FDE3E1', b: '#D93A2B', t: '#6b1a12' }, pas_conge: { l: 'Pas de congés', c: '#F2F2F2', b: '#999', t: '#333' },
   evt: { l: 'Événement', c: '#ffffff', b: '#2e7d32', t: '#1f6b25' }
@@ -1682,6 +1687,7 @@ document.addEventListener('click', e => {
   }
   const pb = e.target.closest('[data-pbar]'); if (pb) {
     const it = prevAll().find(x => x.id === pb.dataset.pbar); if (!it) return;
+    const fo = formOfPrev(it); if (fo) { if (!formCan(fo)) return modal('Formation', `<p><b>${esc(fo.titre || FTYPE[fo.type])}</b><br>${fDates(fo)} · ${fo.who.map(esc).join(', ')}</p>`, null); return formEdit(fo); }
     const can = S.user && (it.who === S.user || isChef());
     const info = `<p><b>${esc(it.who)} · ${PCAT[it.cat] ? PCAT[it.cat].l : it.cat}</b><br>${shortDate(it.from)} → ${shortDate(it.to)}${it.cat === 'off' ? '' : ' · ' + esc(PST[it.status] || '')}${it.by ? ' · posé par ' + esc(it.by) : ''}</p>`;
     if (!can) return modal('Absence', info, null);
@@ -1697,6 +1703,7 @@ document.addEventListener('click', e => {
   }
   const pd = e.target.closest('[data-pbdel]'); if (pd) {
     const it = prevAll().find(x => x.id === pd.dataset.pbdel); if (!it) return;
+    const fo = formOfPrev(it); if (fo) return formDrop(fo, it.who);
     ask('Supprimer cette absence ?', `${it.who} · ${PCAT[it.cat].l} du ${shortDate(it.from)} au ${shortDate(it.to)}`, 'Supprimer', () => {
       setPrev(it.id, { status: 'annule' });
       if (it.who !== S.user) notify(it.who, `${S.user} (chef CA) a supprimé ton ${PCAT[it.cat].l.toLowerCase()} du ${shortDate(it.from)} au ${shortDate(it.to)}`, 'absences');
@@ -1706,6 +1713,10 @@ document.addEventListener('click', e => {
   }
   const p = e.target.closest('[data-pv]'); if (!p) return;
   const id = p.dataset.id, act = p.dataset.pv;
+  { const fo = formOfPrev(prevAll().find(x => x.id === id) || {}); if (fo) { if (!formCan(fo)) return toast('Réservé au chef CA');
+    if (act === 'ann') return formDrop(fo, prevAll().find(x => x.id === id).who);
+    if (act === 'ok' || act === 'off') { fo.status = act === 'ok' ? 'confirmee' : 'demandee'; save(); toast(act === 'ok' ? 'Formation confirmée' : 'Formation demandée'); return render(); }
+    return formEdit(fo); } }
   if (act === 'ann') { setPrev(id, { status: 'annule' }); return render(); }
   const itp = prevAll().find(x => x.id === id);
   if (act === 'off') { setPrev(id, { status: 'officielle', offAt: stamp() }); notify('chef', `${itp.who} a fait la demande officielle : ${PCAT[itp.cat].l} du ${shortDate(itp.from)} au ${shortDate(itp.to)}`, 'absences'); toast('Signalé au chef CA'); return render(); }
@@ -1795,7 +1806,7 @@ function derogs(from, to) {
       const vm = r.vac.find(x => x.tri === m.ctrl), astr = atsTarget(dt, 'ext'), role = vm ? vm.role : '';
       const sep = !!vm && role !== 'J2', dayEnd = vm ? Math.max(...vm.work.filter(w => w.kind !== 'med' && w.e != null).map(w => w.e)) : null;
       const dur = m.finMin - r.tdsEnd, pz = m.pause || 0, l = sep ? ecarts(m.ctrl, m.finMin, { sep: 1, role, before: m.briaMin - dayEnd }) : ecarts(m.ctrl, m.finMin, { pause6: m.briaMin <= r.closeInitial + 15 });
-      const totTxt = m.totMin != null ? `${m.ind} décolle de Bora à ${F(m.totMin)} LT.` : '';
+      const totTxt = m.totMin != null ? `${m.ind} décolle de ${SITE.court} à ${F(m.totMin)} LT.` : '';
       if (m.briaMin <= r.closeInitial + 15) { // appel du BRIA pendant les heures d'ouverture : la fermeture est simplement retardée
         out.push({ dt, immat: m.ind || '', motif: 'EVAH', eta: m.totMin != null ? 'TOT ' + F(m.totMin) : '', aff: 'J2', tri: m.ctrl || '', type: 'Fermeture retardée', deb: r.tdsEnd, fin: m.finMin, ecart: l.length ? 'oui' : 'non',
           rem: `${dur}' de dérogation. Appel du BRIA pendant les heures d'ouverture ATS pour ${m.ind} MEDEVAC. ${totTxt}` + (l.length ? '\n' + l.map(x => '* ' + x + '.').join('\n') : ''), rep: 1, med: { ind: m.ind, bria: null, tot: m.totMin, ecl: l, open: true } });
@@ -2565,9 +2576,16 @@ const FLAB = { pps: 'PCU · session PPS-SAU (FPPS / FSAU)', ml: 'Mention linguis
 const fLicGuess = (l, t) => /fsau|fpps|\bpps\b|\bsau\b/i.test(l) ? 'pps' : /\becl\b|\btest\b/i.test(l) ? 'ml' : /angl|\boto\b|immersion|pifa/i.test(l) ? 'pifa' : /\bfh\b|facteurs humains/i.test(l) ? 'fh' : t === 'he' ? 'he' : t === 'exa' ? 'exa' : '';
 const ppsNext = tri => { const p = ((S.lic || {})[tri] || {}).pps || []; const i = [0, 1, 2].find(k => !p[k]); return i == null ? 'pps3' : 'pps' + (i + 1); };
 const formsFor = (tri, key) => (S.forms || []).filter(f => (f.lic === key || (f.lic === 'pps' && key === ppsNext(tri))) && f.status !== 'annulee' && f.who.includes(tri));
+const formOfPrev = p => p && p.src === 'form' ? (S.forms || []).find(f => p.id === 'f' + f.id + p.who) : null;
+// retirer quelqu'un d'une formation depuis les prévisions (seul participant : la formation est annulée)
+function formDrop(f, who) {
+  ask('Retirer de la formation ?', `${who} · ${f.titre || FTYPE[f.type]} · ${fDates(f)}`, 'Retirer', () => {
+    if (f.who.length > 1) f.who = f.who.filter(w => w !== who); else f.status = 'annulee';
+    save(); close(); render(); toast(f.status === 'annulee' ? 'Formation annulée' : who + ' retiré de la formation'); });
+}
 const fAbs = f => f.abs != null ? !!f.abs : f.lieu === 'hors';
 S.formIgn ||= [];
-function formLinked() { const s = new Set(); for (const f of S.forms || []) if (f.status !== 'annulee') for (const id of f.pids || []) s.add(id); return s; }
+function formLinked() { const s = new Set(); for (const f of S.forms || []) for (const id of f.pids || []) s.add(id); return s; }
 const fGuess = l => /angl|oto\b|ecl\b|immersion|pifa|langu/i.test(l) ? 'ml' : /\bFH\b|facteurs humains|fsau|fpps|\bpps\b|\bsau\b/i.test(l) ? 'pcu' : /habilitation|électrique/i.test(l) ? 'he' : /exa\b|e-learning/i.test(l) ? 'exa' : 'autre';
 // formations déjà présentes dans le TdS (stages) et les prévisions (missions, événements), pas encore reliées
 // reliement automatique : ce qui est clairement une formation devient une fiche formation (id stable : pas de doublon entre postes)
@@ -2613,7 +2631,7 @@ function formCard(f) {
   const st = FST[f.status] || FST.envisagee, over = f.from && f.to && fAbs(f) && f.status !== 'annulee' && f.status !== 'effectuee' ? f.who.flatMap(w => overDays({ who: w, from: f.from, to: f.to }).filter(dt => absentsOn(dt).length > MAX_ABS)) : [];
   const can = formCan(f), btn = (k, l, c = '') => can ? `<button type="button" class="${c}" data-fact="${k}|${f.id}">${l}</button>` : '';
   return `<div class="fcard" style="border-left-color:${st[2]}"><div class="lch"><b>${esc(f.titre || FTYPE[f.type])}</b><span class="chip" style="background:${st[1]};color:${st[2]}">${st[0]}</span></div>
-    <div class="note">${esc(FTYPE[f.type] || '')} · ${f.lieu === 'hors' ? 'Hors Bora' : 'Sur Bora'} · ${fAbs(f) ? 'compte comme absence' : 'ne compte pas comme absence'}${f.auto ? ' · reprise du TdS / des prévisions' : ''}</div>
+    <div class="note">${esc(FTYPE[f.type] || '')} · ${f.lieu === 'hors' ? cap(horsSite) : cap(surSite)} · ${fAbs(f) ? 'compte comme absence' : 'ne compte pas comme absence'}${f.auto ? ' · reprise du TdS / des prévisions' : ''}</div>
     <div><b>${fDates(f)}</b></div>${f.lic ? `<div class="flic">Licence : <b>${esc(FLAB[f.lic] || f.lic)}</b></div>` : ''}<div class="ftags">${f.who.map(triTag).join(' ')}</div>
     ${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}
     ${over.length ? `<div class="fwarn">⚠ Plus de 2 absents le ${[...new Set(over)].map(shortDate).join(', ')}</div>` : ''}
@@ -2630,11 +2648,11 @@ function viewFORM() {
     <div class="fneeds">${needs.map(n => `<div class="fneed ${n.st}">${triTag(n.tri)}<div><b>${esc(n.label)}</b><div class="note">${n.exp ? 'Échéance ' + shortDate(n.exp) + ' · ' : ''}${esc(n.act)}</div></div>${isChef() || n.tri === S.user ? `<button type="button" data-fnew="${n.tri}|${n.key}">Planifier</button>` : ''}</div>`).join('')}</div></div>`
     : `<div class="box"><p>Rien à programmer : aucune échéance de licence ne demande de formation pour l'instant.</p></div>`;
   else if (fTab === 'prev') body = cands.length ? `<div class="box"><h2>Repérées dans le TdS et les prévisions</h2><p class="note">Stages, missions et événements déjà posés. « Relier » en fait une formation (elle remplace l'entrée des prévisions, sans compter l'absence deux fois) ; « Pas une formation » la retire de cette liste.</p>
-    <div class="fneeds">${cands.map(c => `<div class="fneed" style="border-left-color:#2f7de1">${c.who.map(triTag).join(' ')}<div><b>${esc(c.label)}</b><div class="note">${c.from === c.to ? longDate(c.from) : 'du ' + shortDate(c.from) + ' au ' + shortDate(c.to)} · ${c.lieu === 'hors' ? 'Hors Bora' : 'Sur Bora'}${c.to < today ? ' · passée' : ''}</div></div>${isChef() || (c.who.length === 1 && c.who[0] === S.user) ? `<button type="button" class="pri" data-flink="${esc(c.key)}">Relier</button><button type="button" data-fign="${esc(c.key)}">Pas une formation</button>` : ''}</div>`).join('')}</div></div>`
+    <div class="fneeds">${cands.map(c => `<div class="fneed" style="border-left-color:#2f7de1">${c.who.map(triTag).join(' ')}<div><b>${esc(c.label)}</b><div class="note">${c.from === c.to ? longDate(c.from) : 'du ' + shortDate(c.from) + ' au ' + shortDate(c.to)} · ${c.lieu === 'hors' ? cap(horsSite) : cap(surSite)}${c.to < today ? ' · passée' : ''}</div></div>${isChef() || (c.who.length === 1 && c.who[0] === S.user) ? `<button type="button" class="pri" data-flink="${esc(c.key)}">Relier</button><button type="button" data-fign="${esc(c.key)}">Pas une formation</button>` : ''}</div>`).join('')}</div></div>`
     : `<div class="box"><p>Tout ce qui est posé dans le TdS et les prévisions est déjà relié ou écarté.</p>${S.formIgn.length && isChef() ? `<p><button type="button" data-fign="*">Revoir les ${S.formIgn.length} entrée(s) écartée(s)</button></p>` : ''}</div>`;
   else { const L = fTab === 'passees' ? past : up; body = L.length ? `<div class="fcards">${L.map(formCard).join('')}</div>` : `<div class="box"><p>${fTab === 'passees' ? 'Aucune formation passée.' : 'Aucune formation prévue pour l\'instant.'}</p>${fTab !== 'passees' && cands.length ? `<p>${cands.length} stage(s) et mission(s) déjà posés dans le TdS et les prévisions attendent d\'être reliés : <button type="button" class="pri" data-ftab="prev">Voir les formations à relier</button></p>` : ''}</div>`; }
   return `<div class="top"><h1>Formations</h1><button type="button" class="pri" data-fnew="">+ Ajouter une formation</button></div>
-  <div class="tdsbar"><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${fTab === k}" data-ftab="${k}">${l}</button>`).join('')}</div><span class="note">Hors Bora : compte comme absence (2 maximum par jour) · sur le site : affichée au TdS sans compter comme absence</span></div>${body}`;
+  <div class="tdsbar"><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${fTab === k}" data-ftab="${k}">${l}</button>`).join('')}</div><span class="note">${cap(horsSite)} : compte comme absence (2 maximum par jour) · ${surSite} : affichée au TdS sans compter comme absence</span></div>${body}`;
 }
 function formEdit(f, pre) {
   const isNew = !f; if (isNew && pre && pre.to && pre.to < todayISO() && !pre.status) pre.status = 'effectuee'; f ||= Object.assign({ id: uid(), who: [S.user], type: 'autre', lieu: 'hors', status: 'envisagee', from: '', to: '', titre: '', note: '' }, pre || {});
@@ -2643,12 +2661,12 @@ function formEdit(f, pre) {
     <div><label for="ff_t">Type</label><select id="ff_t" name="type">${Object.entries(FTYPE).map(([k, l]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div><label for="ff_n">Intitulé</label><input id="ff_n" name="titre" value="${esc(f.titre)}" placeholder="ex. Stage FH à Faa'a"></div>
     <div><label for="ff_a">Du</label><input type="date" id="ff_a" name="from" value="${esc(f.from)}"></div><div><label for="ff_b">Au</label><input type="date" id="ff_b" name="to" value="${esc(f.to)}"></div>
-    <div><label for="ff_l">Lieu</label><select id="ff_l" name="lieu"><option value="hors" ${f.lieu === 'hors' ? 'selected' : ''}>Hors Bora</option><option value="bora" ${f.lieu === 'bora' ? 'selected' : ''}>Sur Bora</option></select></div>
+    <div><label for="ff_l">Lieu</label><select id="ff_l" name="lieu"><option value="hors" ${f.lieu === 'hors' ? 'selected' : ''}>${cap(horsSite)}</option><option value="bora" ${f.lieu === 'bora' ? 'selected' : ''}>${cap(surSite)}</option></select></div>
     <div><label for="ff_s">Statut</label><select id="ff_s" name="status">${['envisagee', 'demandee', 'confirmee', 'effectuee'].map(k => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${FST[k][0]}</option>`).join('')}</select></div></div>
     <fieldset class="fwho"><legend>Participants</legend>${ppl.map(r => `<label><input type="checkbox" name="w_${r.tri}" ${f.who.includes(r.tri) ? 'checked' : ''} ${!isChef() ? 'disabled' : ''}> ${esc(r.tri)}</label>`).join('')}</fieldset>
     <div><label for="ff_lic">Licence concernée</label><select id="ff_lic" name="lic"><option value="">Aucune</option>${Object.entries(FLAB).map(([k, l]) => `<option value="${k}" ${f.lic === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <label class="fchk"><input type="checkbox" name="abs" ${fAbs(f) ? 'checked' : ''}> Compte comme absence au TdS (règle des 2 absents par jour)</label>
-    <p class="note" style="margin-top:0">Par défaut : oui hors Bora, non pour une formation sur le site.</p>
+    <p class="note" style="margin-top:0">Par défaut : oui ${horsSite}, non pour une formation ${surSite}.</p>
     <div><label for="ff_o">Remarque</label><input id="ff_o" name="note" value="${esc(f.note)}"></div>`, fd => {
     const who = isChef() ? ppl.map(r => r.tri).filter(t => fd['w_' + t]) : [S.user];
     if (!who.length) return toast('Choisis au moins un participant'), false;
