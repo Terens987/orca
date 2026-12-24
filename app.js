@@ -1825,7 +1825,7 @@ const hH = m => F(m).replace(':', 'h');
 const recapTo = y => { const t = E.addDays(todayISO(), -1); return t < y + '-12-31' ? t : y + '-12-31'; };
 function dcaMail(from, to) {
   const list = derogs(from, to).filter(x => x.rep), JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  const head = `Ia ora na,\nConformément à la NDS 2023-080 du SNAPF, ci-joint le récap des EVAHs NTTB ${to.slice(0, 4)}, à jour au ${recapTo(to.slice(0, 4)).split('-').reverse().join('/')} inclus.\n`;
+  const head = `Ia ora na,\nConformément à la NDS 2023-080 du SNAPF, ci-joint le récap des EVAHs ${SITE.code} ${to.slice(0, 4)}, à jour au ${recapTo(to.slice(0, 4)).split('-').reverse().join('/')} inclus.\n`;
   if (!list.length) return head + '\nAucun déclenchement sur la période.';
   return head + list.map((x, i) => {
     const n = i === 0 ? '1er' : (i + 1) + 'ième', dd = `${JOURS[dow(x.dt)]} ${x.dt.slice(8)}/${x.dt.slice(5, 7)}`;
@@ -1838,8 +1838,8 @@ function dcaMail(from, to) {
 function dcaPrint(year, to) {
   const list = derogs(year + '-01-01', to).filter(x => x.rep);
   const w = window.open('', '_blank'); if (!w) return toast('Fenêtre bloquée : autorise les fenêtres pour ce site');
-  w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Récap EVAHs NTTB ${year}</title><style>@page{size:A4 landscape;margin:10mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:11px Arial,sans-serif;margin:0}h1{font-size:15px;margin:0 0 8px}table{border-collapse:collapse;width:100%}th{background:#eee;font-size:10px;text-align:left}th,td{border:1px solid #9aa;padding:3px 5px;vertical-align:top}td.n{background:#ffc7ce;color:#9c0006}td.f{background:#daeef3;color:#31849b}td.o{background:#fde9d9;color:#e26b0a}td.p{background:#ebf1de;color:#00b050}.rem{white-space:pre-wrap;width:38%}th{border-bottom:2px solid #8064a2}tr:nth-child(even) td{background-color:#e4dfec}tr td.n{background:#ffc7ce}tr td.f{background:#daeef3}tr td.o{background:#fde9d9}tr td.p{background:#ebf1de}</style></head><body>
-    <h1>Récap EVAHs NTTB ${year} — à jour au ${to.split('-').reverse().join('/')}</h1><table><thead><tr><th>Mois</th><th>Sem.</th><th>Jour</th><th>Début 1</th><th>Fin 1</th><th>Immat</th><th>Motif</th><th>ETA / ETD</th><th>CTL affecté</th><th>Trig.</th><th>Type dérog</th><th>Début dérog</th><th>Fin dérog</th><th>Durée</th><th>Écart</th><th>Remarques</th></tr></thead><tbody>
+  w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Récap EVAHs ${SITE.code} ${year}</title><style>@page{size:A4 landscape;margin:10mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:11px Arial,sans-serif;margin:0}h1{font-size:15px;margin:0 0 8px}table{border-collapse:collapse;width:100%}th{background:#eee;font-size:10px;text-align:left}th,td{border:1px solid #9aa;padding:3px 5px;vertical-align:top}td.n{background:#ffc7ce;color:#9c0006}td.f{background:#daeef3;color:#31849b}td.o{background:#fde9d9;color:#e26b0a}td.p{background:#ebf1de;color:#00b050}.rem{white-space:pre-wrap;width:38%}th{border-bottom:2px solid #8064a2}tr:nth-child(even) td{background-color:#e4dfec}tr td.n{background:#ffc7ce}tr td.f{background:#daeef3}tr td.o{background:#fde9d9}tr td.p{background:#ebf1de}</style></head><body>
+    <h1>Récap EVAHs ${SITE.code} ${year} — à jour au ${to.split('-').reverse().join('/')}</h1><table><thead><tr><th>Mois</th><th>Sem.</th><th>Jour</th><th>Début 1</th><th>Fin 1</th><th>Immat</th><th>Motif</th><th>ETA / ETD</th><th>CTL affecté</th><th>Trig.</th><th>Type dérog</th><th>Début dérog</th><th>Fin dérog</th><th>Durée</th><th>Écart</th><th>Remarques</th></tr></thead><tbody>
     ${list.map(x => { const r = C(x.dt), d = new Date(x.dt + 'T12:00'); return `<tr><td>${d.toLocaleDateString('fr-FR', { month: 'long' })}</td><td>S.${weekNo(monOf(x.dt))}</td><td>${d.toLocaleDateString('fr-FR', { weekday: 'short' })} ${x.dt.slice(8)}/${x.dt.slice(5, 7)}</td><td>${F(r.tdsStart)}</td><td>${F(r.tdsEnd)}</td><td>${esc(x.immat)}</td><td>${x.motif}</td><td>${esc(x.eta)}</td><td class="${x.aff === 'Nuit' ? 'n' : ''}">${x.aff}</td><td>${x.tri}</td><td class="${/Astreinte/.test(x.type) ? 'n' : x.type === 'Fermeture retardée' ? 'f' : x.type === 'Ouverture anticipée' ? 'o' : x.type === 'Pause écourtée' ? 'p' : ''}">${x.type}</td><td>${F(x.deb)}</td><td>${x.fin != null ? F(x.fin) : ''}</td><td>${x.fin != null ? (x.fin - x.deb) + "'" : ''}</td><td class="${x.ecart === 'oui' ? 'n' : ''}">${x.ecart}</td><td class="rem">${esc(x.rem)}</td></tr>`; }).join('')}
     </tbody></table><script>setTimeout(()=>print(),300)<\/script></body></html>`);
   w.document.close();
@@ -2211,7 +2211,7 @@ function astMailText(m) {
   const doc = TD.docs.find(d => d.ref === m.ref), lines = [];
   if (doc) for (let i = 0; i < doc.weeks.length * 7; i++) { const dt = E.addDays(doc.from, i); if (dt < todayISO()) continue; lines.push(`${shortDate(dt)} : ${astreinte(dt) || '—'}`); }
   const whys = (S.mailTodo || []).filter(x => x.ref === m.ref && !x.sent).map(x => '- ' + x.why);
-  return { subj: `NTTB – ${m.ref} ${m.v} : nouvelle proposition d'astreintes de nuit`, body: `Bonjour à tous,\n\nLe ${m.ref} passe en ${m.v}. Modification(s) :\n${whys.join('\n')}\n\nAstreintes de nuit à venir :\n${lines.join('\n')}\n\nRappel : appeler en priorité la ligne ATS ; si pas de réponse, le contrôleur d'astreinte de nuit ; en dernier recours, le chef CA.` };
+  return { subj: `${SITE.code} – ${m.ref} ${m.v} : nouvelle proposition d'astreintes de nuit`, body: `Bonjour à tous,\n\nLe ${m.ref} passe en ${m.v}. Modification(s) :\n${whys.join('\n')}\n\nAstreintes de nuit à venir :\n${lines.join('\n')}\n\nRappel : appeler en priorité la ligne ATS ; si pas de réponse, le contrôleur d'astreinte de nuit ; en dernier recours, le chef CA.` };
 }
 function mailTodoHTML() {
   if (!isChef()) return '';
@@ -2712,5 +2712,5 @@ try { formAuto(); } catch (e) { }
 render();
 setInterval(() => { if (view() === 'pv' && !$('#ov') && !document.activeElement.matches('textarea,input')) render(); }, 60000);
 // passerelle pour l'export Excel (xport.js), qui est hors de ce bloc
-window.CABB = { replace(n) { S = n; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } if (document.getElementById('dlg')) pendingRender = true; else render(); }, hoursOf: (t, d) => hoursOf(t, d), nightOf: v => nightOf(v), get S() { return S; }, withDate(dt, fn) { const k = date; date = dt; try { return fn(); } finally { date = k; } }, viewPV, C, F, D, DH, E, longDate, shortDate, weekNo, tdsFor, weekOff, absentsOn, prevAll };
+window.CABB = { replace(n) { S = n; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } if (document.getElementById('dlg')) pendingRender = true; else render(); }, hoursOf: (t, d) => hoursOf(t, d), nightOf: v => nightOf(v), get S() { return S; }, withDate(dt, fn) { const k = date; date = dt; try { return fn(); } finally { date = k; } }, SITE, viewPV, C, F, D, DH, E, longDate, shortDate, weekNo, tdsFor, weekOff, absentsOn, prevAll };
 }

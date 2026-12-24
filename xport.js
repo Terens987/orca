@@ -1,3 +1,4 @@
+const SC = () => ((window.CABB && window.CABB.SITE) || { code: 'NTTB' }).code;
 // =====================================================================
 // EXPORT EXCEL DU PV DE LA SEMAINE (format du PV habituel : un onglet par jour)
 // Fichier .xlsx écrit directement dans le navigateur, sans connexion.
@@ -129,13 +130,13 @@ ${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<merg
     });
     return out;
   }
-  const pvNumber = mon => `PV-${mon.slice(2, 4)}-${String(weekNo(mon)).padStart(3, '0')} DCA-NTTB`;
+  const pvNumber = mon => `PV-${mon.slice(2, 4)}-${String(weekNo(mon)).padStart(3, '0')} DCA-${SC()}`;
   const ddmm = dt => dt.slice(8, 10) + dt.slice(5, 7);
 
   function daySheet(dt, i, num) {
     const r = C(dt), rows = [], merges = ['A1:A3', 'A5:A6', 'B5:B6', 'C5:C6'];
     rows[0] = [{ v: '', s: 1 }, { v: 'Service de la Navigation Aérienne PF', s: 1 }, { v: '', s: 1 }];
-    rows[1] = [{ v: '', s: 1 }, { v: 'DCA_NTTB', s: 1 }, { v: num, s: 1 }];
+    rows[1] = [{ v: '', s: 1 }, { v: 'DCA_' + SC(), s: 1 }, { v: num, s: 1 }];
     rows[2] = [{ v: '', s: 1 }, { v: 'PROCES VERBAL JOURNALIER AERODROME DE BORA BORA', s: 1 }, { v: 'Page ' + (i + 1), s: 1 }];
     rows[4] = [{ v: 'Heures LT', s: 1 }, { v: 'Libellés', s: 1 }, { v: longDate(dt), s: 1 }];
     rows[5] = [{ v: '', s: 1 }, { v: '', s: 1 }, { v: '', s: 1 }];
@@ -265,7 +266,7 @@ ${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<merg
     const files = T.files.map(([p, c]) => [p, typeof c === 'string' ? c : b64(c.b64)]);
     files.splice(1, 0, ['word/document.xml', doc]);
     const blob = new Blob([zip(files)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
-    const name = `Relevé HDN NTTB - ${mois.charAt(0) + mois.slice(1).toLowerCase()}.docx`;
+    const name = `Relevé HDN ${SC()} - ${mois.charAt(0) + mois.slice(1).toLowerCase()}.docx`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     return name;
@@ -287,7 +288,7 @@ ${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<merg
     const days = [0, 1, 2, 3, 4, 5, 6].map(k => E.addDays(mon, k)), num = pvNumber(mon);
     const sheets = days.map((dt, i) => daySheet(dt, i, num)).concat(tdsSheet(days, num), horSheet(days, num), recapSheet(days, num));
     const blob = workbook(sheets);
-    const name = `PV-${mon.slice(2, 4)}-${String(weekNo(mon)).padStart(2, '0')}_DCA_NTTB_du_${ddmm(mon)}_au_${ddmm(days[6])}${days[6].slice(0, 4)}.xlsx`;
+    const name = `PV-${mon.slice(2, 4)}-${String(weekNo(mon)).padStart(2, '0')}_DCA_${SC()}_du_${ddmm(mon)}_au_${ddmm(days[6])}${days[6].slice(0, 4)}.xlsx`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     return name;
