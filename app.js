@@ -2562,12 +2562,12 @@ let fTab = null;
 // une formation sur le site (NTTB) ne compte pas comme absence par défaut ; hors Bora, si. Réglable formation par formation.
 // licence concernée par une formation
 const FLAB = { ml: 'Mention linguistique (test)', pifa: 'PIFA (heures de formation)', isp: 'Mention ISP (stage FH)', exa: 'Mention EXA (e-learning)', he: 'Habilitation électrique', tra: 'Autorisation TRA-MAN', mu: "Mention d'unité NTTB", pps1: 'PPS - SAU 1 / 3', pps2: 'PPS - SAU 2 / 3', pps3: 'PPS - SAU 3 / 3', fh: 'Facteurs humains (PCU)' };
-const fLicGuess = (l, t) => /\becl\b|\btest\b/i.test(l) ? 'ml' : /angl|\boto\b|immersion|pifa/i.test(l) ? 'pifa' : /\bfh\b|facteurs humains/i.test(l) ? 'isp' : t === 'he' ? 'he' : t === 'exa' ? 'exa' : '';
+const fLicGuess = (l, t) => /\becl\b|\btest\b/i.test(l) ? 'ml' : /angl|\boto\b|immersion|pifa/i.test(l) ? 'pifa' : /\bfh\b|facteurs humains/i.test(l) ? 'fh' : t === 'he' ? 'he' : t === 'exa' ? 'exa' : '';
 const formsFor = (tri, key) => (S.forms || []).filter(f => f.lic === key && f.status !== 'annulee' && f.who.includes(tri));
 const fAbs = f => f.abs != null ? !!f.abs : f.lieu === 'hors';
 S.formIgn ||= [];
 function formLinked() { const s = new Set(); for (const f of S.forms || []) if (f.status !== 'annulee') for (const id of f.pids || []) s.add(id); return s; }
-const fGuess = l => /angl|oto\b|ecl\b|immersion|pifa|langu/i.test(l) ? 'ml' : /\bFH\b|facteurs humains/i.test(l) ? 'isp' : /habilitation|électrique/i.test(l) ? 'he' : /exa\b|e-learning/i.test(l) ? 'exa' : 'autre';
+const fGuess = l => /angl|oto\b|ecl\b|immersion|pifa|langu/i.test(l) ? 'ml' : /\bFH\b|facteurs humains/i.test(l) ? 'pcu' : /habilitation|électrique/i.test(l) ? 'he' : /exa\b|e-learning/i.test(l) ? 'exa' : 'autre';
 // formations déjà présentes dans le TdS (stages) et les prévisions (missions, événements), pas encore reliées
 // reliement automatique : ce qui est clairement une formation devient une fiche formation (id stable : pas de doublon entre postes)
 const F_AUTO = /stage|enac|angl|\boto\b|\bfh\b|\becl\b|immersion|formation|pifa|habilitation|e-learning|\bexa\b|recyclage|icna|soutenance/i, F_NOT = /forum|spectacle|\bvm/i;
@@ -2577,6 +2577,8 @@ function formAuto() {
   for (const c of formCands()) { if (!F_AUTO.test(c.label) || F_NOT.test(c.label)) continue; const id = fHash(c.key); if (S.forms.some(f => f.id === id)) continue;
     S.forms.push({ id, who: c.who, from: c.from, to: c.to, titre: c.label, lieu: c.lieu, type: fGuess(c.label), lic: fLicGuess(c.label, fGuess(c.label)), status: c.to < today ? 'effectuee' : c.st === 'valide' ? 'confirmee' : 'envisagee', note: '', cand: c.key, pids: c.pids, auto: 1, by: S.user || '', at: stamp() }); n++; }
   for (const f of S.forms) if (f.auto && f.lic === undefined) { f.lic = fLicGuess(f.titre || '', f.type); n++; }
+  // FH = session du PCU (pas le stage ISP) : correction des liens posés automatiquement
+  for (const f of S.forms) if (f.auto && f.lic === 'isp' && /\bfh\b/i.test(f.titre || '')) { f.lic = 'fh'; f.type = 'pcu'; n++; }
   const seen = new Set(); S.forms = S.forms.filter(f => seen.has(f.id) ? false : seen.add(f.id));
   if (n) save(); return n;
 }
