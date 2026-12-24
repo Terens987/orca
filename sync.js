@@ -18,18 +18,23 @@
   const refAll = async () => { const db = await idb(); return new Promise(res => { const out = {}, t = db.transaction('refs'), s = t.objectStore('refs'), c = s.openCursor(); c.onsuccess = () => { const x = c.result; if (x) { out[x.key] = x.value; x.continue(); } else res(out); }; c.onerror = () => res(out); }); };
 
   // ---------- API Supabase (REST, sans bibliothèque : fonctionne hors ligne une fois l'appli en cache)
-  let auth = jget(LS.auth, null), profile = jget(LS.prof, null);
+  let netDown = false, auth = jget(LS.auth, null), profile = jget(LS.prof, null);
+  const online = () => navigator.onLine && !netDown;
   const H = (tok) => Object.assign({ apikey: CFG.key, 'Content-Type': 'application/json' }, tok ? { Authorization: 'Bearer ' + tok } : {});
   async function api(path, opt = {}) {
     if (auth && auth.expires_at && Date.now() / 1000 > auth.expires_at - 60) await refresh();
-    const r = await fetch(CFG.url + path, Object.assign({}, opt, { headers: Object.assign(H(auth && auth.access_token), opt.headers || {}) }));
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), opt.timeout || 12000);
+    let r;
+    try { r = await fetch(CFG.url + path, Object.assign({}, opt, { signal: ctl.signal, headers: Object.assign(H(auth && auth.access_token), opt.headers || {}) })); netDown = false; }
+    catch (e) { netDown = true; throw new Error('net'); } finally { clearTimeout(to); }
     if (r.status === 401 && auth && !opt._retry) { await refresh(); return api(path, Object.assign({}, opt, { _retry: true })); }
     return r;
   }
   function setAuth(a) { auth = a ? { access_token: a.access_token, refresh_token: a.refresh_token, expires_at: a.expires_at || Math.floor(Date.now() / 1000) + (a.expires_in || 3600), user: a.user ? { id: a.user.id, email: a.user.email } : (auth && auth.user) } : null; jset(LS.auth, auth); }
   async function refresh() {
     if (!auth || !auth.refresh_token) throw new Error('auth');
-    const r = await fetch(CFG.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: H(), body: JSON.stringify({ refresh_token: auth.refresh_token }) });
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+    let r; try { r = await fetch(CFG.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', signal: ctl.signal, headers: H(), body: JSON.stringify({ refresh_token: auth.refresh_token }) }); } catch (e) { netDown = true; throw new Error('net'); } finally { clearTimeout(to); }
     if (r.status === 400 || r.status === 401) { logout(true); throw new Error('auth'); }
     if (!r.ok) throw new Error('net');
     setAuth(await r.json());
@@ -194,7 +199,7 @@
         if (refs.length && window.CABB) { status = 'reload'; }
       }
     } catch (e) {
-      status = navigator.onLine ? 'err' : 'offline'; lastErr = String(e && e.message || e);
+      status = (!navigator.onLine || netDown || String(e && e.message) === 'net') ? 'offline' : 'err'; lastErr = String(e && e.message || e);
       if (lastErr === 'auth') status = 'auth';
     } finally { busy = false; paint(); if (again) { again = false; setTimeout(sync, 500); } }
   }
@@ -206,11 +211,20 @@
     if (!el) { el = document.createElement('div'); el.id = 'orca-toast'; document.body.append(el); }
     el.textContent = msg; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), ms);
   }
+  function splash(msg) {
+    let el = document.getElementById('orca-splash');
+    if (!msg) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'orca-splash'; el.innerHTML = '<img src="icon.svg" alt=""><span></span>'; document.body.append(el); }
+    el.querySelector('span').textContent = msg;
+  }
   function paint() {
+    let bar = document.getElementById('orca-offbar');
+    if (window.CABB && !online()) { if (!bar) { bar = document.createElement('div'); bar.id = 'orca-offbar'; document.body.prepend(bar); } const n = pending(); bar.textContent = 'Hors ligne · ORCA fonctionne normalement : tes saisies sont gardées sur cet ordinateur' + (n ? ` (${n} en attente)` : '') + ' et partiront au retour du réseau.'; }
+    else if (bar) bar.remove();
     let el = document.getElementById('orca-pill');
     if (!el) { el = document.createElement('button'); el.id = 'orca-pill'; el.type = 'button'; el.onclick = panel; document.body.append(el); }
     const n = pending();
-    const m = { idle: ['', 'Connecté'], ok: ['ok', n ? `${n} en attente` : 'Synchronisé'], sync: ['sync', 'Synchronisation…'], offline: ['off', n ? `Hors ligne · ${n} en attente` : 'Hors ligne'], err: ['err', 'Erreur de synchro'], auth: ['err', 'Reconnexion nécessaire'], reload: ['sync', 'Nouveautés reçues · toucher pour afficher'] }[navigator.onLine ? status : 'offline'] || ['', ''];
+    const m = { idle: ['', 'Connecté'], ok: ['ok', n ? `${n} en attente` : 'Synchronisé'], sync: ['sync', 'Synchronisation…'], offline: ['off', n ? `Hors ligne · ${n} en attente` : 'Hors ligne'], err: ['err', 'Erreur de synchro'], auth: ['err', 'Reconnexion nécessaire'], reload: ['sync', 'Nouveautés reçues · toucher pour afficher'] }[online() ? status : 'offline'] || ['', ''];
     el.className = m[0]; el.innerHTML = `<i></i>${esc(m[1])}${pendingAccts ? ` <b class="orca-badge">${pendingAccts} compte${pendingAccts > 1 ? 's' : ''} à valider</b>` : ''}`;
   }
   function panel() {
@@ -219,7 +233,7 @@
     const o = document.createElement('div'); o.className = 'orca-ov';
     o.innerHTML = `<div class="orca-box"><h2>Compte et synchronisation <button type="button" data-ox>✕</button></h2>
       <p><b>${esc(profile && profile.tri || '')}</b> · ${esc(auth && auth.user && auth.user.email || '')}<br><span class="note">${esc({ ctrl: 'Contrôleur', chef: 'Chef CA', interim: 'Chef CA intérimaire', admin: 'Administrateur' }[profile && profile.role] || '')} · ${esc(profile && profile.site || '')}</span></p>
-      <p class="note">${navigator.onLine ? 'En ligne.' : 'Hors ligne : tout est gardé sur cet appareil.'} ${pending() ? pending() + ' modification(s) en attente d\'envoi.' : 'Tout est envoyé.'}${lastErr && status === 'err' ? '<br>Dernière erreur : ' + esc(lastErr) : ''}</p>
+      <p class="note">${online() ? 'En ligne.' : 'Hors ligne : tout est gardé sur cet appareil et partira au retour du réseau.'} ${pending() ? pending() + ' modification(s) en attente d\'envoi.' : 'Tout est envoyé.'}${lastErr && status === 'err' ? '<br>Dernière erreur : ' + esc(lastErr) : ''}</p>
       <div class="orca-acts"><button type="button" data-osync class="pri">Synchroniser maintenant</button>${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? `<button type="button" data-oaccts>Gérer les comptes${pendingAccts ? ' (' + pendingAccts + ' en attente)' : ''}</button>` : ''}${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-oimp>Importer (export ou fichier)</button>' : ''}${profile && profile.site === 'DEMO' ? '' : '<button type="button" data-opw>Changer de mot de passe</button>'}<button type="button" data-oout>Se déconnecter</button></div>
       <h3>Dernières synchronisations</h3>${l.length ? `<ul class="orca-log">${l.map(x => `<li><span>${new Date(x.t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>${esc(x.txt)}</li>`).join('')}</ul>` : '<p class="note">Rien pour l\'instant.</p>'}</div>`;
     document.body.append(o);
@@ -366,7 +380,9 @@
   }
   async function bootApp() {
     if (!auth) return gate('login');
-    if (navigator.onLine) { try { await loadProfile(); } catch (e) { if (String(e.message) === 'auth') return gate('login', 'Session expirée : reconnecte-toi.'); } }
+    splash('Ouverture d\'ORCA…');
+    const quick = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => { netDown = true; rej(new Error('net')); }, ms))]);
+    if (navigator.onLine) { try { await quick(loadProfile(), 5000); } catch (e) { if (String(e.message) === 'auth' && !profile) return gate('login', 'Session expirée : reconnecte-toi.'); } }
     if (!profile) return gate('msg', navigator.onLine ? 'Profil introuvable.' : 'Pas de réseau : la première connexion doit se faire en ligne.');
     if (profile.status === 'pending') return gate('pending');
     if (profile.status !== 'active') return gate('msg', 'Ce compte est désactivé. Contacte le chef CA.');
@@ -377,8 +393,8 @@
       const enc = encode(S); for (const k in enc) if (shadow[k] === hash(JSON.stringify(enc[k]))) shadow[k] = hash(canon(enc[k]));
       jset(LS.shadow, shadow); localStorage.setItem('orca.hv2', '1');
     }
-    if (navigator.onLine) {
-      try { await pull(S, firstTime); } catch (e) { if (firstTime) return gate('msg', 'Impossible de récupérer les données (réseau ?). Réessaie dans un instant.'); }
+    if (online()) {
+      try { await quick(pull(S, firstTime), firstTime ? 20000 : 6000); } catch (e) { if (firstTime) return gate('msg', 'Impossible de récupérer les données (réseau ?). Réessaie dans un instant.'); }
     } else if (firstTime) return gate('msg', 'Pas de réseau : la première ouverture sur cet appareil doit se faire en ligne.');
     // base vide : l'administrateur doit d'abord importer le fichier d'amorçage (données de référence)
     const refs0 = await refAll();
@@ -395,11 +411,13 @@
     const refs = await refAll();
     for (const k in REFS) if (refs[k] != null) window[REFS[k]] = refs[k];
     await loadScripts(CFG.scripts);
+    splash(null);
     { const sm = document.querySelector('.brand small'); if (sm) sm.textContent = profile.site === 'DEMO' ? 'Démonstration' : profile.site === 'NTTB' ? 'NTTB · Bora Bora' : profile.site; }
     if (profile.site === 'DEMO' && window.CABB && window.CABB.S) { const r = (window.CABB.S.roster || []).find(x => x.tri === profile.tri); if (r && r.fn !== 'chef') { r.fn = 'chef'; window.CABB.replace(window.CABB.S); schedule(); } }
     paint(); setTimeout(sync, 800);
     setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
-    window.addEventListener('online', () => { paint(); sync(); });
+    window.addEventListener('online', () => { netDown = false; paint(); sync(); });
+    setInterval(() => { if (netDown && navigator.onLine) sync(); }, 20000);   // réessaie tant que le réseau est coupé
     window.addEventListener('offline', paint);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
     window.addEventListener('beforeunload', e => { if (pending() && !navigator.onLine) { /* données gardées localement : pas d'alerte */ } });

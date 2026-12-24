@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="ORCA">
 
 <meta name="claude:search" content="Application de gestion pour une tour de contrôle d'aérodrome : procès-verbal journalier, tableau de service, extensions et ouvertures anticipées des horaires ATS, MEDEVAC de nuit et vacations des contrôleurs. Navigation latérale, tableau chronologique des événements et blocs de vacation par trigramme. Outil de type main courante ou journal de quart.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#e8ecf0);--mut:light-dark(#5b6672,#97a2ad);--line:light-dark(#e3e7eb,#262d35);--soft:light-dark(#f4f6f8,#171d23);--page:light-dark(#f2f2f7,#07090b);--sh:0 1px 2px rgba(16,20,24,.05),0 2px 10px rgba(16,20,24,.05);--side:light-dark(#101418,#0a0d10);--y:#ffd84a;--acc:light-dark(#1f5fbf,#7fb0ff);--warn:light-dark(#9a5b00,#ffcf70)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -244,6 +244,18 @@ body.orca-gate>*:not(.orca-login):not(.orca-ov):not(#orca-toast){display:none!im
 .orca-demo{background:#fff3cd;color:#7a5200;font:600 13px system-ui,sans-serif;text-align:center;padding:6px 10px;border-bottom:1px solid #f0d58a}
 .pvdrop{display:block;border:2px dashed #b8c2cf;border-radius:12px;padding:10px 14px;margin:0 0 12px;color:#4a5563;font-size:13px;cursor:pointer;text-align:center;transition:.15s}.pvdrop:hover,.pvdrop.on{border-color:#2f7de1;background:#eef4fe;color:#1d4f9a}.okc{color:#2e7d32;font-weight:600}
 .orca-badge{background:#e3a008;color:#fff;border-radius:999px;padding:1px 8px;font-size:11px}
+.lictabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}.lictabs button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600;min-height:0}.lictabs button.on{background:#111;color:#fff;border-color:#111}
+.lpill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eef0f3;color:#4a5563;white-space:nowrap}.lpill.ok{background:#e7f5ea;color:#2e7d32}.lpill.prog{background:#fff1d6;color:#9a5b00}.lpill.urg{background:#fde4e4;color:#b42318}
+.ltodo2{list-style:none;margin:0;padding:0;display:grid;gap:6px}.ltodo2 li{display:grid;grid-template-columns:auto auto 1fr;gap:4px 10px;align-items:center;padding:10px 12px;border-radius:10px;background:#fafbfc;border-left:4px solid #e39a00;cursor:pointer}.ltodo2 li.urg{border-left-color:#d33}.ltodo2 li .note{grid-column:1/-1}.ltodo2 .ldate{grid-column:1/-1;font-size:12px;color:#4a5563}
+.lagents{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:14px 0}.lagent{text-align:left;background:#fff;border:1px solid var(--line);border-top:4px solid #2e7d32;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;cursor:pointer;min-height:0;font:inherit}.lagent.prog{border-top-color:#e39a00}.lagent.urg{border-top-color:#d33}
+.lah{display:flex;align-items:center;gap:8px;font-weight:600}.las{display:flex;gap:6px;flex-wrap:wrap}.lagent ul{list-style:none;margin:0;padding:0;font-size:13px;display:grid;gap:3px}.lagent li{display:flex;align-items:center}.lagent li span{margin-left:auto;font-variant-numeric:tabular-nums;color:#4a5563}
+.lfull summary{cursor:pointer}.lmini td,.lmini th{white-space:nowrap;padding:6px 8px;font-size:13px}.lmini tr{cursor:pointer}
+.lcards2{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:10px}.lcard2{border:1px solid var(--line);border-left:5px solid #2e7d32;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:#fff}.lcard2.prog{border-left-color:#e39a00}.lcard2.urg{border-left-color:#d33}.lcard2.na{border-left-color:#c8cfd8;opacity:.8}
+.lcard2 .lch{display:flex;justify-content:space-between;gap:8px;align-items:center}.ldue{font-size:14px}.lact{font-size:13px;color:#4a5563}.lcard2 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.lcard2 .acts button{min-height:0;padding:6px 10px;font-size:13px}
+.lbar{height:8px;background:#eef0f3;border-radius:99px;overflow:hidden}.lbar i{display:block;height:100%;background:#2f7de1}.lses{list-style:none;margin:0;padding:0;font-size:12px;color:#4a5563}.lses button{min-height:0;padding:0 4px}
+#orca-splash{position:fixed;inset:0;z-index:70;background:#0b1f33;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#cfe0f2;font:600 15px system-ui,sans-serif}#orca-splash img{width:84px;height:84px;border-radius:20px}
+#orca-offbar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:45;background:#fff4d6;color:#7a5200;border:1px solid #f0d58a;border-radius:12px;box-shadow:0 2px 10px #0002;font:600 13px system-ui,sans-serif;text-align:center;padding:8px 14px;max-width:min(640px,70vw)}
+.ld.lst-ok{background:#2e7d32}.ld.lst-prog{background:#e39a00}.ld.lst-urg{background:#d33}
 </style>
 </head>
 <body>
