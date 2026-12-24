@@ -90,8 +90,8 @@ function volsBilan() {
 function volsParc() {
   const nA = Object.keys(S.avions).length, nU = Object.keys(S.usagers).length, arch = Object.keys(window.VOLS_ARCH || {}).sort();
   const regs = Object.entries(S.avions).sort((a, b) => a[0].localeCompare(b[0]));
-  return `<div class="box"><h2>Reprise de STATADS</h2><p class="note">Fichiers du dossier C:\\Statad : <b>vols_${esc(OACI)}.csv</b> (tous les mouvements), <b>Usagers.csv</b> (noms des exploitants). L'import peut être refait sans doublon : les mois déjà repris sont remplacés.</p>
-    ${isChef() ? `<div class="acts"><label class="btnlike"><input type="file" accept=".csv,.txt" hidden id="vimpcsv">Importer vols_${esc(OACI)}.csv</label><label class="btnlike"><input type="file" accept=".csv,.txt" hidden id="vimpusg">Importer Usagers.csv</label></div>` : '<p class="note">Import réservé au chef CA.</p>'}
+  return `<div class="box"><h2>Reprise de STATADS</h2><p class="note">Fichiers du dossier C:\\Statad : <b>vols_${esc(OACI)}.csv</b> (tous les mouvements), <b>Usagers.csv</b> (noms des exploitants), <b>Avions.csv</b> (parc aérien). L'import peut être refait sans doublon : les mois déjà repris sont remplacés.</p>
+    ${isChef() ? `<div class="acts"><label class="btnlike"><input type="file" accept=".csv,.txt" hidden id="vimpcsv">Importer vols_${esc(OACI)}.csv</label><label class="btnlike"><input type="file" accept=".csv,.txt" hidden id="vimpusg">Importer Usagers.csv</label><label class="btnlike"><input type="file" accept=".csv,.txt" hidden id="vimpav">Importer Avions.csv</label></div>` : '<p class="note">Import réservé au chef CA.</p>'}
     <p class="note">Archives : ${arch.length ? arch.length + ' mois (' + arch[0] + ' → ' + arch.at(-1) + ')' : 'aucune'} · ${Object.keys(S.vols).length} jour(s) récents modifiables · ${nA} aéronef(s) · ${nU} usager(s).</p></div>
   ${(() => { const used = new Set(); for (const a of Object.values(S.avions)) if (a.comp) used.add(a.comp); for (const d in S.vols) for (const x of S.vols[d]) if (x.comp) used.add(x.comp); const miss = [...used].filter(c => !S.usagers[c]).sort();
     return miss.length ? `<div class="box"><h2>Usagers sans nom (${miss.length})</h2><p class="note">Ces codes apparaissent dans les vols mais pas dans la liste des usagers : le bilan affiche le code. Toucher pour donner le nom.</p><div class="acts">${miss.map(c => `<button type="button" data-vusg="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>` : ''; })()}
@@ -149,6 +149,9 @@ document.addEventListener('change', e => {
   if (e.target.id === 'vpick' && e.target.value) { vDate = e.target.value; return render(); }
   if (e.target.id === 'vprogf') return volsProgFiles(e.target.files);
   if (e.target.id === 'vimpcsv' && e.target.files[0]) return volsImportStatads(e.target.files[0]);
+  if (e.target.id === 'vimpav' && e.target.files[0]) return e.target.files[0].arrayBuffer().then(b => { const t = new TextDecoder('windows-1252').decode(b); let n = 0;
+    for (const l of t.split(/\r?\n/)) { const c = l.split(';').map(x => x.trim()); if (c.length < 5 || !c[0]) continue; const a = S.avions[c[0].toUpperCase()] ||= {}; if (c[1]) a.comp = c[1]; if (c[2]) a.typ = c[2]; if (c[3]) a.mtow = c[3].includes('.') ? String(parseFloat(c[3])).replace('.', ',') : c[3]; a.com = c[4] === '1' ? 1 : 0; n++; }
+    save(); render(); toast(n + ' aéronefs importés'); });
   if (e.target.id === 'vimpusg' && e.target.files[0]) return e.target.files[0].arrayBuffer().then(b => { const t = new TextDecoder('windows-1252').decode(b); let n = 0;
     for (const l of t.split(/\r?\n/)) { const [c, ...nm] = l.split(';'); if (c && c.trim() && nm.join(';').trim()) { S.usagers[c.trim()] = nm.join(';').trim(); n++; } } save(); render(); toast(n + ' usagers importés'); });
 });
