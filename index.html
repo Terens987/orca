@@ -235,7 +235,7 @@ body.orca-gate>*:not(.orca-login):not(.orca-ov):not(#orca-toast){display:none!im
 #orca-pill i{width:9px;height:9px;border-radius:50%;background:#9aa4b1}#orca-pill.ok i{background:#2e9d58}#orca-pill.sync i{background:#2f7de1;animation:orcap 1s infinite}#orca-pill.off i{background:#e3a008}#orca-pill.err i{background:#d33}
 @keyframes orcap{50%{opacity:.3}}
 #orca-toast{position:fixed;left:50%;bottom:62px;transform:translateX(-50%) translateY(20px);opacity:0;transition:.25s;z-index:60;background:#0b1f33;color:#fff;padding:10px 16px;border-radius:12px;font:500 13px system-ui,sans-serif;max-width:min(680px,92vw);pointer-events:none}
-#orca-toast.on{opacity:1;transform:translateX(-50%)}
+#orca-toast.on{opacity:1;transform:translateX(-50%)}#orca-toast.quiet{left:auto;right:16px;bottom:64px;transform:translateY(10px);font-size:12px;padding:7px 12px;background:#33465c;max-width:320px}#orca-toast.quiet.on{transform:none}
 .orca-ov{position:fixed;inset:0;background:#0006;z-index:55;display:flex;align-items:center;justify-content:center;padding:16px}
 .orca-box{background:#fff;border-radius:16px;padding:18px 20px;width:min(520px,100%);max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:10px}.orca-box.wide{width:min(820px,100%)}
 .orca-box h2{display:flex;justify-content:space-between;align-items:center;margin:0;font-size:17px}.orca-box h2 button{border:0;background:none;font-size:18px;padding:2px 6px}
@@ -261,6 +261,11 @@ body.orca-gate>*:not(.orca-login):not(.orca-ov):not(#orca-toast){display:none!im
 .fchk{display:flex;gap:8px;align-items:center;font-weight:600;margin:8px 0 4px}
 .flic{font-size:13px}.lform{font-size:13px;background:#eef5ff;border-radius:8px;padding:6px 10px;line-height:1.6}.lform button{min-height:0;padding:0 6px}
 .fpv-h{font-size:14px;margin:14px 0 6px}table.fpv{border-collapse:collapse;font-size:11px}.fpv th,.fpv td{border:1px solid #e3e7ec;min-width:22px;height:22px;text-align:center;padding:0 2px}.fpv tbody th{text-align:left;padding:0 6px;font-weight:600}.fpv thead th{font-weight:500;color:#5b6675;line-height:1.1}.fpv thead th.fpv-on{background:#e8f0ff;color:#1e4fa3;font-weight:700}.fpv td.fpv-f{background:#2f7de1;color:#fff;font-weight:700}.fpv td.fpv-x{background:#d33}.fpv tr.fpv-n td{font-weight:700}.fpv td.fpv-bad{background:#fde2e1;color:#b42318}#dlg:has(#fpv){width:min(820px,96vw)!important;max-width:none!important}.fchk input{width:auto!important;min-height:0!important;height:18px;flex:none}
+.todo-box h2{margin-top:0}.todol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.todol a{display:flex;gap:8px;align-items:baseline;padding:8px 12px;border-radius:10px;background:#fff7e0;color:inherit;text-decoration:none;border-left:4px solid #e39a00}.todol a:hover{background:#ffefc2}.ntit{font-size:16px;margin:18px 0 8px}
+.hc-todo{color:#b45309;font-weight:600}.hc-ok{color:#2e7d32}.hc-relance{display:inline-block;margin-top:4px;font-size:12px;font-weight:600;color:#1e4fa3;text-decoration:underline;cursor:pointer}
+.expl{display:flex;flex-direction:column;gap:8px;margin-top:8px}.expr{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;border:1px solid var(--line);border-left:5px solid #2e7d32;border-radius:10px;padding:8px 12px}.expr.todo{border-left-color:#e39a00}.expr .acts{display:flex;gap:6px}
+@media (max-width:760px){.expr{grid-template-columns:1fr}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -281,12 +286,12 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
 </style>
 <div class="app">
 <nav class="side" id="nav">
-  <div class="brand">ORCA<small>NTTB · Bora Bora</small></div>
+  <div class="brand">ORCA<small>NTTB · Bora Bora</small><span class="mcur"></span><button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
   <a href="#notifs" data-v="notifs"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications</span> <i class="cnt"></i></a>
   <div class="navg">Au quotidien</div>
   <a href="#pv" data-v="pv"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>PV journalier</span></a>
   <a href="#ats" data-v="ats"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Horaires ATS</span></a>
-  <a href="#vols" data-v="vols"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Vols du jour</span> <i>à venir</i></a>
+  <a href="#vols" data-v="vols" hidden data-soon><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Vols du jour</span> <i>à venir</i></a>
   <div class="navg">Planning</div>
   <a href="#tds" data-v="tds"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>Tableau de service</span></a>
   <a href="#demandes" data-v="demandes"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></svg>Mes demandes</span> <i class="cnt"></i></a>
@@ -298,9 +303,8 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
   <a href="#formations" data-v="formations"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>Formations</span></a>
   <a href="#instruction" data-v="instruction" data-isp><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h8a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>Instruction</span></a>
   <div class="navg">Autres</div>
-  <a href="#exports" data-v="exports" data-chef><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>Envois subdivisions</span> <i>à venir</i></a>
+  <a href="#exports" data-v="exports" data-chef><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>Envois subdivisions</span> <i class="cnt"></i></a>
   <a href="#reglages" data-v="reglages" data-chef><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Réglages</span></a>
-  <div class="who"><label for="me" style="color:#97a2ad">Connecté</label><select id="me"></select></div>
 </nav>
 <main id="main"><p style="color:var(--mut)">Chargement…</p></main>
 </div>
@@ -490,6 +494,32 @@ details.box summary{cursor:pointer;min-height:28px}
 .prevt td i{position:absolute;top:2px;right:2px;width:5px;height:5px;border-radius:50%;background:#101418}
 .pleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin:10px 0}.pleg span{display:inline-flex;align-items:center;gap:6px}.pleg i{width:16px;height:16px;border-radius:4px;border:1px solid var(--line)}.pleg i.revi{box-shadow:inset 0 0 0 2px #b3261e}.pleg i.hat{background:repeating-linear-gradient(45deg,#0004 0 3px,transparent 3px 7px)}.dselh{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.dselh h2{margin:0}
 .dctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}.dctrl{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:8px 10px}
+
+/* ---- téléphone : barre du haut + menu « burger » */
+.burger{display:none}.mcur{display:none}
+@media(max-width:860px){
+.side{position:sticky;top:0;flex-direction:column;overflow:visible;padding:0;gap:0;z-index:30}
+.brand{display:flex;align-items:center;gap:10px;padding:10px 12px;font-size:17px;width:100%}
+.mcur{display:block;flex:1;font-size:14px;font-weight:600;color:#cfd6dd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.burger{display:flex;flex-direction:column;justify-content:center;gap:4px;width:44px;height:40px;padding:0 10px;background:transparent;border:1px solid #ffffff2a;border-radius:10px;min-height:0}
+.burger span{display:block;height:2px;background:#e8ecf0;border-radius:2px}
+.side>a,.side>.navg{display:none}
+.side.open{max-height:100vh;overflow-y:auto;padding-bottom:12px}
+.side.open>a:not([hidden]){display:flex;margin:0 10px;white-space:normal}
+.side.open>.navg:not([hidden]){display:block;padding:10px 20px 4px}
+.side a i{display:inline}
+main{padding:14px 12px 80px}
+.top h1{font-size:22px}
+.dlg{padding:14px}
+.fg{grid-template-columns:1fr!important}
+}
+
+@media(max-width:700px){
+.tm{grid-template-columns:auto 1fr;gap:6px 10px;padding:10px 12px}.tm>:last-child{grid-column:1/-1;text-align:left;display:flex;gap:8px;align-items:baseline}
+.pvdrop{display:none!important}
+.pllab .note,.pllab span:not(.tri){display:none}
+#orca-toast{bottom:74px;font-size:12px;padding:8px 12px}
+}
 </style>
 <script>
 window.ORCA_CFG = {

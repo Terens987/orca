@@ -13,7 +13,44 @@
   const hash = s => { let h1 = 0x811c9dc5, h2 = 0x1000193; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822507); } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + s.length.toString(36); };
 
   // ---------- stockage des grosses données de référence (IndexedDB)
-  const idb = () => new Promise((res, rej) => { const r = indexedDB.open('orca', 1); r.onupgradeneeded = () => r.result.createObjectStore('refs'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const idb = () => new Promise((res, rej) => { const r = indexedDB.open('orca', 2); r.onupgradeneeded = () => { for (const n of ['refs', 'base']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  // « base » = dernière version commune avec le serveur, pour fusionner les modifications faites en même temps
+  const basePut = async (k, v) => { try { const db = await idb(); await new Promise(res => { const t = db.transaction('base', 'readwrite'); v == null ? t.objectStore('base').delete(k) : t.objectStore('base').put(v, k); t.oncomplete = res; t.onerror = res; }); } catch (e) { } };
+  const baseGet = async k => { try { const db = await idb(); return await new Promise(res => { const q = db.transaction('base').objectStore('base').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); } catch (e) { return undefined; } };
+  // fusion à trois voies : ce que j'ai changé + ce que le collègue a changé ; en cas de conflit sur une même valeur, la mienne
+  const same = (a, b) => canon(a) === canon(b);
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  const byId = a => Array.isArray(a) && a.length && a.every(x => isObj(x) && x.id != null);
+  function merge3(b, l, r) {
+    if (same(l, r)) return l; if (b !== undefined && same(l, b)) return r; if (b !== undefined && same(r, b)) return l;
+    if (l === undefined) return r; if (r === undefined) return l;
+    if (isObj(l) && isObj(r)) {
+      const bb = isObj(b) ? b : {}, out = {};
+      for (const k of new Set([...Object.keys(r), ...Object.keys(l)])) {
+        const inL = k in l, inR = k in r, inB = k in bb;
+        if (!inL && inB && inR && same(r[k], bb[k])) continue;        // supprimé chez moi
+        if (!inR && inB && inL && same(l[k], bb[k])) continue;        // supprimé chez le collègue
+        out[k] = merge3(inB ? bb[k] : undefined, inL ? l[k] : undefined, inR ? r[k] : undefined);
+      }
+      return out;
+    }
+    if (Array.isArray(l) && Array.isArray(r) && (byId(l) || byId(r)) && l.concat(r).every(x => isObj(x) && x.id != null)) {
+      const bm = new Map((Array.isArray(b) ? b : []).filter(x => isObj(x)).map(x => [x.id, x])), lm = new Map(l.map(x => [x.id, x])), rm = new Map(r.map(x => [x.id, x])), out = [];
+      for (const id of [...new Set([...r.map(x => x.id), ...l.map(x => x.id)])]) {
+        const inL = lm.has(id), inR = rm.has(id), inB = bm.has(id);
+        if (!inL && inB && inR && same(rm.get(id), bm.get(id))) continue;
+        if (!inR && inB && inL && same(lm.get(id), bm.get(id))) continue;
+        out.push(merge3(bm.get(id), lm.get(id), rm.get(id)));
+      }
+      return out;
+    }
+    if (Array.isArray(l) && Array.isArray(r) && Array.isArray(b)) {   // liste simple : ajouts et retraits des deux côtés
+      const has = (a, x) => a.some(y => same(y, x)), out = r.filter(x => has(l, x) || !has(b, x));
+      for (const x of l) if (!has(b, x) && !has(out, x)) out.push(x);
+      return out;
+    }
+    return l;
+  }
   const refPut = async (k, v) => { const db = await idb(); return new Promise(res => { const t = db.transaction('refs', 'readwrite'); v == null ? t.objectStore('refs').delete(k) : t.objectStore('refs').put(v, k); t.oncomplete = res; t.onerror = res; }); };
   const refAll = async () => { const db = await idb(); return new Promise(res => { const out = {}, t = db.transaction('refs'), s = t.objectStore('refs'), c = s.openCursor(); c.onsuccess = () => { const x = c.result; if (x) { out[x.key] = x.value; x.continue(); } else res(out); }; c.onerror = () => res(out); }); };
 
@@ -126,8 +163,13 @@
       const local = row.key in enc ? hash(canon(enc[row.key])) : 'x';
       if (local === h) { shadow[row.key] = h; continue; }
       const dirty = shadow[row.key] !== undefined ? local !== shadow[row.key] : false;
-      if (dirty && !full) { recv.push({ k: row.key, by: row.updated_tri, conflict: true }); continue; } // ma version locale, plus récente, sera envoyée
-      decodeInto(S, row.key, row.data, row.deleted); shadow[row.key] = h;
+      if (dirty && !full) {   // modifié des deux côtés : on fusionne, puis la version fusionnée part au prochain envoi
+        const mine = enc[row.key], merged = row.deleted ? mine : mine === undefined ? row.data : merge3(await baseGet(row.key), mine, row.data);
+        if (merged !== undefined) decodeInto(S, row.key, merged, false);
+        shadow[row.key] = h; basePut(row.key, row.deleted ? null : row.data);
+        recv.push({ k: row.key, by: row.updated_tri, merged: true }); continue;
+      }
+      decodeInto(S, row.key, row.data, row.deleted); shadow[row.key] = h; basePut(row.key, row.deleted ? null : row.data);
       recv.push({ k: row.key, by: row.updated_tri });
     }
     for (const row of got) if (!lastPull || row.updated_at > lastPull) lastPull = row.updated_at;
@@ -142,12 +184,12 @@
     for (let i = 0; i < rows.length; i += 40) {
       const part = rows.slice(i, i + 40);
       const r = await api('/rest/v1/docs?on_conflict=site,key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(part.map(x => x.row)) });
-      if (r.ok) { part.forEach(x => { shadow[x.k] = x.h; sent.push(x.k); }); continue; }
+      if (r.ok) { part.forEach(x => { shadow[x.k] = x.h; sent.push(x.k); basePut(x.k, x.row.data); }); continue; }
       if (r.status === 401 || r.status === 403 || r.status === 400 || r.status === 409) {
         // un document refusé (droits) ne doit pas bloquer les autres : on réessaie un par un
         for (const x of part) {
           const r1 = await api('/rest/v1/docs?on_conflict=site,key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([x.row]) });
-          if (r1.ok) { shadow[x.k] = x.h; sent.push(x.k); } else { refused.push(x.k); shadow[x.k] = 'refused:' + x.h; }
+          if (r1.ok) { shadow[x.k] = x.h; sent.push(x.k); basePut(x.k, x.row.data); } else { refused.push(x.k); shadow[x.k] = 'refused:' + x.h; }
         }
       } else throw new Error('push ' + r.status);
     }
@@ -173,7 +215,7 @@
         jset(LS.shadow, shadow);
       }
       // l'appli calcule certaines choses au démarrage (TdS, équipe…) : si ces données changent, on recharge
-      const structural = forceReload || recv.some(x => !x.conflict && !/^(day|hours|lic):/.test(x.k)) || refs.length;
+      const structural = forceReload || recv.some(x => !/^(day|hours|lic):/.test(x.k)) || refs.length;
       if (structural) {
         jset(LS.state, S);
         if (forceReload) { forceReload = false; return location.reload(); }   // après un import
@@ -182,20 +224,23 @@
       else if (JSON.stringify(S) !== before && window.CABB && window.CABB.replace) window.CABB.replace(S);
       if (status !== 'reload') status = 'ok'; lastErr = '';
       if (['chef', 'interim', 'admin'].includes(profile.role) && profile.site !== 'DEMO') {
-        try { const r = await api('/rest/v1/profiles?status=eq.pending&select=email'); if (r.ok) { const n = (await r.json()).length; if (n > pendingAccts) toast(n + ' compte(s) en attente de validation : touche la pastille → Gérer les comptes', 7000); pendingAccts = n; } } catch (e) { }
+        try { const r = await api('/rest/v1/profiles?status=eq.pending&select=email'); if (r.ok) { const n = (await r.json()).length; if (n > pendingAccts) toast(n + ' compte(s) à valider : pastille → Gérer les comptes', 5000, 'quiet'); pendingAccts = n; } } catch (e) { }
       }
       const t = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-      const inc = recv.filter(x => !x.conflict), conf = recv.filter(x => x.conflict);
+      const inc = recv.filter(x => !x.merged), conf = recv.filter(x => x.merged);
       if (sent.length || inc.length || refused.length || conf.length || refs.length) {
         const by = [...new Set(inc.map(x => x.by).filter(Boolean))];
         const parts = [];
         if (sent.length) parts.push(`envoyé : ${summary(sent)}`);
         if (inc.length) parts.push(`reçu${by.length ? ' de ' + by.join(', ') : ''} : ${summary(inc.map(x => x.k))}`);
         if (refs.length) parts.push('données de référence mises à jour');
-        if (conf.length) parts.push(`modifié aussi par un collègue, ta version est gardée : ${summary(conf.map(x => x.k))}`);
+        if (conf.length) parts.push(`modifié en même temps par un collègue, les deux versions ont été fusionnées : ${summary(conf.map(x => x.k))}`);
         if (refused.length) parts.push(`refusé (réservé au chef) : ${summary(refused)}`);
         addLog({ t: new Date().toISOString(), s: sent.length, r: inc.length, txt: parts.join(' · ') });
-        if (sent.length || inc.length || refused.length || conf.length) toast('Synchronisé à ' + t + ' — ' + parts.join(' · '), 7000);
+        const others = [...new Set(recv.map(x => x.by).filter(b => b && b !== profile.tri))];
+        if (refused.length) toast('Refusé (réservé au chef) : ' + summary(refused), 6000);
+        else if (conf.length) toast('Fusionné avec les modifications de ' + (others.join(', ') || 'un collègue') + ' : ' + summary(conf.map(x => x.k)), 6000);
+        else if (others.length && inc.length) toast('Reçu de ' + others.join(', ') + ' : ' + summary(inc.map(x => x.k)), 4000, 'quiet');
         if (refs.length && window.CABB) { status = 'reload'; }
       }
     } catch (e) {
@@ -206,10 +251,21 @@
   const schedule = () => { clearTimeout(timer); timer = setTimeout(sync, 2500); paint(); };
 
   // ---------- interface : pastille d'état, panneau compte, écrans de connexion
-  function toast(msg, ms = 3500) {
+  // sauvegarde complète du site, réimportable avec « Importer » (format d'amorçage)
+  async function backup() {
+    if (!online()) return toast('Pas de réseau : sauvegarde impossible pour l\'instant');
+    toast('Préparation de la sauvegarde…'); const docs = {}; let off = 0;
+    for (;;) { const r = await api(`/rest/v1/docs?site=eq.${site()}&deleted=eq.false&select=key,data&order=key.asc&limit=200&offset=${off}`); if (!r.ok) return toast('Sauvegarde refusée (' + r.status + ')');
+      const rows = await r.json(); rows.forEach(x => docs[x.key] = x.data); if (rows.length < 200) break; off += 200; }
+    const d = new Date(), stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const blob = new Blob([JSON.stringify({ orca: 'seed', site: site(), at: d.toISOString(), docs })], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ORCA-sauvegarde-${site()}-${stamp}.json`; document.body.append(a); a.click(); a.remove();
+    toast(Object.keys(docs).length + ' documents sauvegardés dans le fichier téléchargé');
+  }
+  function toast(msg, ms = 3500, kind) {
     let el = document.getElementById('orca-toast');
     if (!el) { el = document.createElement('div'); el.id = 'orca-toast'; document.body.append(el); }
-    el.textContent = msg; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), ms);
+    el.textContent = msg; el.classList.toggle('quiet', kind === 'quiet'); el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), ms);
   }
   function splash(msg) {
     let el = document.getElementById('orca-splash');
@@ -234,7 +290,7 @@
     o.innerHTML = `<div class="orca-box"><h2>Compte et synchronisation <button type="button" data-ox>✕</button></h2>
       <p><b>${esc(profile && profile.tri || '')}</b> · ${esc(auth && auth.user && auth.user.email || '')}<br><span class="note">${esc({ ctrl: 'Contrôleur', chef: 'Chef CA', interim: 'Chef CA intérimaire', admin: 'Administrateur' }[profile && profile.role] || '')} · ${esc(profile && profile.site || '')}</span></p>
       <p class="note">${online() ? 'En ligne.' : 'Hors ligne : tout est gardé sur cet appareil et partira au retour du réseau.'} ${pending() ? pending() + ' modification(s) en attente d\'envoi.' : 'Tout est envoyé.'}${lastErr && status === 'err' ? '<br>Dernière erreur : ' + esc(lastErr) : ''}</p>
-      <div class="orca-acts"><button type="button" data-osync class="pri">Synchroniser maintenant</button>${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? `<button type="button" data-oaccts>Gérer les comptes${pendingAccts ? ' (' + pendingAccts + ' en attente)' : ''}</button>` : ''}${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-oimp>Importer (export ou fichier)</button>' : ''}${profile && profile.site === 'DEMO' ? '' : '<button type="button" data-opw>Changer de mot de passe</button>'}<button type="button" data-oout>Se déconnecter</button></div>
+      <div class="orca-acts"><button type="button" data-osync class="pri">Synchroniser maintenant</button>${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? `<button type="button" data-oaccts>Gérer les comptes${pendingAccts ? ' (' + pendingAccts + ' en attente)' : ''}</button>` : ''}${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-oimp>Importer (export ou fichier)</button><button type="button" data-obak>Télécharger une sauvegarde</button>' : ''}${profile && profile.site === 'DEMO' ? '' : '<button type="button" data-opw>Changer de mot de passe</button>'}<button type="button" data-oout>Se déconnecter</button></div>
       <h3>Dernières synchronisations</h3>${l.length ? `<ul class="orca-log">${l.map(x => `<li><span>${new Date(x.t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>${esc(x.txt)}</li>`).join('')}</ul>` : '<p class="note">Rien pour l\'instant.</p>'}</div>`;
     document.body.append(o);
     o.addEventListener('click', async e => {
@@ -243,6 +299,7 @@
       if (e.target.closest('[data-oaccts]')) { o.remove(); return accounts(); }
       if (e.target.closest('[data-opw]')) { o.remove(); return pwForm(); }
       if (e.target.closest('[data-oimp]')) { o.remove(); return importFile(); }
+      if (e.target.closest('[data-obak]')) { o.remove(); return backup(); }
       if (e.target.closest('[data-oout]')) {
         const n = pending();
         if (n && !confirm(`${n} modification(s) ne sont pas encore envoyées et seront perdues sur cet appareil. Se déconnecter quand même ?`)) return;
@@ -424,9 +481,9 @@
   }
 
   window.ORCA = {
-    get profile() { return profile; }, get email() { return auth && auth.user && auth.user.email; },
+    get profile() { return profile; }, get pendingAccts() { return pendingAccts; }, get email() { return auth && auth.user && auth.user.email; },
     changed: schedule, sync, panel, accounts, pending, toast,
-    _test: { encode, decodeInto, hash }
+    _test: { encode, decodeInto, hash, merge3 }
   };
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

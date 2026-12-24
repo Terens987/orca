@@ -133,25 +133,25 @@ const badTime = (...vals) => vals.some(v => v && P(v) == null);
 const normT = v => { const m = P(v); return m == null ? '' : F(m); };
 
 // ---------- navigation
-const VIEWS = { pv: viewPV, tds: viewTDS, ats: viewATS, medevac: viewMED, vols: soon('Vols du jour', 'Programme des vols pré-rempli : le contrôleur valide chaque vol et saisit les heures effectives pour les statistiques de la journée.'), heures: soon('Heures effectives', 'Module à définir ensemble : saisie et suivi des heures effectives des contrôleurs.'), notifs: viewNOTIF, absences: viewPREV, licences: viewLIC, formations: () => viewFORM(), instruction: () => viewINS(), exports: soon('Envois aux subdivisions', 'Regroupement des données (heures, vols, événements) et export vers les subdivisions du service.'), reglages: viewSet, demandes: viewDEM, gestion: viewGES };
+const VIEWS = { pv: viewPV, tds: viewTDS, ats: viewATS, medevac: viewMED, vols: soon('Vols du jour', 'Programme des vols pré-rempli : le contrôleur valide chaque vol et saisit les heures effectives pour les statistiques de la journée.'), heures: soon('Heures effectives', 'Module à définir ensemble : saisie et suivi des heures effectives des contrôleurs.'), notifs: viewNOTIF, absences: viewPREV, licences: viewLIC, formations: () => viewFORM(), instruction: () => viewINS(), exports: () => viewEXP(), reglages: viewSet, demandes: viewDEM, gestion: viewGES };
 function view() { const h = location.hash.slice(1); return VIEWS[h] ? h : 'pv'; }
 let lastDate = null;
 function render() {
   syncDocs();
   const v = view();
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
-  const me = $('#me');
-  me.innerHTML = `<option value="">— choisir —</option>` + S.roster.map(r => `<option ${r.tri === S.user ? 'selected' : ''}>${esc(r.tri)}</option>`).join('');
-  if (window.ORCA && window.ORCA.profile) { me.disabled = true; me.title = 'Trigramme lié à ton compte ORCA'; }
+  { const cur = document.querySelector(`#nav a[data-v="${v}"] .nl`), mc = document.querySelector('#nav .mcur'); if (mc) mc.textContent = cur ? cur.textContent.trim() : ''; }
   $('#main').innerHTML = VIEWS[v]();
   document.querySelectorAll('#nav a[data-chef]').forEach(x => x.hidden = !isChef());
-  document.querySelectorAll('#nav a[data-isp]').forEach(x => x.hidden = !((S.roster.find(r => r.tri === S.user) || {}).isp));
+  document.querySelectorAll('#nav a[data-isp]').forEach(x => x.hidden = !((S.roster.find(r => r.tri === S.user) || {}).isp || isChef()));
+  document.querySelectorAll('#nav a[data-soon]').forEach(x => x.hidden = true);
   document.querySelectorAll('#nav .navg').forEach(g => { let n = g.nextElementSibling, any = false; while (n && n.tagName === 'A') { if (!n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
   const gl = document.querySelector('#nav a[data-v="gestion"]'); if (gl) { gl.hidden = !isChef(); const n = (S.requests || []).filter(q => q.status === 'chef').length + (isChef() ? v0Alerts().length : 0); gl.querySelector('i').textContent = n ? n : ''; }
   const dl = document.querySelector('#nav a[data-v="demandes"]'); if (dl) { const n = (S.requests || []).filter(q => q.with === S.user && q.status === 'col').length; dl.querySelector('i').textContent = n ? n : ''; }
   const pl = document.querySelector('#nav a[data-v="absences"] i'); if (pl && typeof prevAll === 'function') { const n = isChef() ? prevAll().filter(p => p.status === 'officielle').length : prevAll().filter(p => p.who === S.user && p.status === 'a_revoir').length; pl.textContent = n ? n : ''; }
   const lb = document.querySelector('#nav a[data-v="licences"] i'); if (lb) { const n = licTodo().length; lb.textContent = n ? n : ''; }
-  const nb = document.querySelector('#nav a[data-v="notifs"] i'); if (nb) { const n = S.user ? unread() : 0; nb.textContent = n ? n : ''; }
+  const nb = document.querySelector('#nav a[data-v="notifs"] i'); if (nb) { const n = S.user ? unread() + todos().length : 0; nb.textContent = n ? n : ''; }
+  const eb = document.querySelector('#nav a[data-v="exports"] i'); if (eb) { const n = isChef() ? pvWeeks().filter(w => !w.sent && w.due).length : 0; eb.textContent = n ? n : ''; }
   if (v === 'demandes') newReqPreview();
   if (v === 'tds') { const s = document.querySelector('.pday.sel,.gday.sel'); if (s && s.scrollIntoView && lastDate !== date) s.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   lastDate = date;
@@ -164,8 +164,8 @@ function applyTxt() {
   document.querySelectorAll('[style*="background"]').forEach(el => { const s = (el.getAttribute('style') || '').toLowerCase(); for (const k in m) if (s.includes(k)) { el.style.color = m[k]; break; } });
 }
 new MutationObserver(() => { clearTimeout(applyTxt.t); applyTxt.t = setTimeout(applyTxt, 30); }).observe(document.body, { childList: true, subtree: true });
-addEventListener('hashchange', render);
-$('#me').addEventListener('change', e => { S.user = e.target.value; save(); render(); });
+addEventListener('hashchange', () => { $('#nav').classList.remove('open'); const bg = $('#burger'); if (bg) bg.setAttribute('aria-expanded', 'false'); render(); });
+document.addEventListener('click', e => { const b = e.target.closest('#burger'); if (b) { const n = $('#nav'), on = !n.classList.contains('open'); n.classList.toggle('open', on); b.setAttribute('aria-expanded', on); } });
 
 const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="Jour précédent">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="Jour suivant">▶</button><button data-d="0">Aujourd'hui</button></div>`;
 document.addEventListener('click', e => {
@@ -1021,9 +1021,9 @@ function rosterRow(r, i) {
 function viewSet() {
   const can = isChef();
   return `<div class="top"><h1>Réglages</h1></div>
-  <div class="box"><h2>Profil (démo)</h2><div class="fg"><div><label for="setuser">Trigramme connecté</label><select id="setuser" ${window.ORCA && window.ORCA.profile ? 'disabled title="Trigramme lié à ton compte ORCA"' : ''}><option value="">—</option>${S.roster.map(r => `<option ${r.tri === S.user ? 'selected' : ''}>${esc(r.tri)}</option>`).join('')}</select></div>
-  <div><label>Rôle</label><div style="padding:9px 0"><b>${S.user ? esc(roleLabel(S.user)) : '—'}</b></div></div></div>
-  <p class="note">Le rôle vient du profil du contrôleur (réglé par le chef CA ci-dessous). Le chef CA indiqué sur le TdS pour la semaine en cours reçoit aussi les droits de chef CA. Prototype : pas encore de comptes ni de mot de passe ; ce sera protégé par authentification dans la version multi-utilisateurs.</p></div>
+  <div class="box"><h2>Mon compte</h2><div class="fg"><div><label>Trigramme</label><div style="padding:9px 0">${S.user ? triTag(S.user) + ' ' + esc(nameOf(S.user)) : '—'}</div></div>
+  <div><label>Rôle</label><div style="padding:9px 0"><b>${S.user ? esc(roleLabel(S.user)) : '—'}</b></div></div><div><label>E-mail</label><div style="padding:9px 0">${esc((window.ORCA && ORCA.email) || '—')}</div></div></div>
+  <p class="note">Le trigramme et le rôle sont liés à ton compte ORCA (réglés par le chef CA). Le chef CA indiqué sur le TdS de la semaine reçoit aussi les droits de chef CA. Mot de passe et déconnexion : pastille de synchro en bas à droite.</p></div>
   ${can ? `<div class="box"><h2>Contrôleurs</h2><p class="note">La couleur du trigramme est reprise partout : PV, vacations, TDS.</p><div class="vacs" id="rost">${S.roster.map((r, i) => rosterRow(r, i)).join('')}</div>
   <div class="acts" style="margin-top:8px"><button type="button" id="addr">+ Ajouter un contrôleur</button></div>
   <h2 style="margin-top:14px">Compléments d'inspection</h2><label for="comps">Un par ligne</label><textarea id="comps" rows="3">${esc(S.comps.join('\n'))}</textarea>
@@ -1757,11 +1757,31 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-ndel
 function notify(to, text, link) { S.notifs.push({ id: uid(), at: stamp(), to, text, link: link || '', by: S.user, read: [] }); }
 const myNotifs = () => S.notifs.filter(n => (n.to === S.user || (n.to === 'chef' && isChef())) && !(n.hid || []).includes(S.user)).slice().reverse();
 const unread = () => myNotifs().filter(n => !n.read.includes(S.user)).length;
+// ---------- à faire : tout ce qui attend une action, calculé à chaque affichage
+function todos() {
+  const out = [], add = (n, txt, link) => { if (n) out.push({ n, txt, link }); }, chef = isChef(), me = S.user, today = todayISO();
+  if (chef && window.ORCA && ORCA.pendingAccts) add(ORCA.pendingAccts, `compte(s) à valider (pastille → Gérer les comptes)`, 'acct');
+  if (chef) add((S.requests || []).filter(q => q.status === 'chef').length, 'demande(s) de remplacement ou d\'échange à valider', 'gestion');
+  add((S.requests || []).filter(q => q.with === me && q.status === 'col').length, 'demande(s) d\'un collègue à accepter', 'demandes');
+  if (typeof prevAll === 'function') { if (chef) add(prevAll().filter(p => p.status === 'officielle').length, 'absence(s) à valider', 'absences'); add(prevAll().filter(p => p.who === me && p.status === 'a_revoir').length, 'absence(s) à revoir', 'absences'); }
+  if (licAll()) add(licTodo().filter(i => i.st === 'urg').length, 'échéance(s) de licence urgente(s)', 'licences');
+  else add(licItems(me).filter(i => i.st === 'urg' || i.st === 'prog').length, 'échéance(s) de ta licence à programmer', 'licences');
+  if (licAll()) { const pm = new Date(+today.slice(0, 4), +today.slice(5, 7) - 2, 1), ym = pm.getFullYear() + '-' + pad(pm.getMonth() + 1), s = (S.sent || {})[ym] || {}; add(['dca', 'ext', 'hdn'].filter(k => !s[k]).length, `envoi(s) mensuel(s) de ${pm.toLocaleDateString('fr-FR', { month: 'long' })} à faire (report DCA, extensions, heures de nuit)`, 'heures'); }
+  if (chef && typeof formCands === 'function') add(formCands().length, 'stage(s) ou mission(s) à relier dans Formations', 'formations');
+  const pw = typeof pvWeeks === 'function' ? pvWeeks().filter(w => !w.sent && w.due) : []; if (pw.length && (chef || dow(today) === 1)) add(pw.length, `PV de semaine à envoyer à la subdivision (${pw.map(w => w.num).join(', ')})`, chef ? 'exports' : 'pv');
+  if (me && typeof toSaisir === 'function') add(toSaisir(me).length, 'jour(s) d\'heures à saisir dans OLAFATCO', 'heures');
+  return out;
+}
+function todoHTML() {
+  const t = todos();
+  return `<div class="box todo-box"><h2>À faire</h2>${t.length ? `<ul class="todol">${t.map(x => `<li><a href="${x.link === 'acct' ? '#notifs' : '#' + x.link}" ${x.link === 'acct' ? 'data-oacct' : ''}><b>${x.n}</b> ${esc(x.txt)}</a></li>`).join('')}</ul>` : '<p class="note">Rien en attente. 👍</p>'}</div>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-oacct]') && window.ORCA && ORCA.accounts) { e.preventDefault(); ORCA.accounts(); } });
 function viewNOTIF() {
   const ns = myNotifs(); const html = ns.map(n => `<div class="nwrap"><a class="notif${n.read.includes(S.user) ? '' : ' new'}" href="#${esc(n.link || 'notifs')}" data-nread="${n.id}"><span class="note">${esc(n.at)} · ${esc(n.by || '')}</span><div>${esc(n.text)}</div></a><button type="button" class="ndel" data-ndel="${n.id}" aria-label="Supprimer cette notification" title="Supprimer">✕</button></div>`).join('');
   for (const n of ns) if (!n.read.includes(S.user)) n.read.push(S.user);
   save();
-  return `<div class="top"><h1>Notifications</h1>${S.user ? triTag(S.user) : ''}</div><p class="note" style="margin-top:-6px">Dans ce prototype, les notifications restent dans le site. L'envoi par e-mail ou sur le téléphone demandera le serveur de la version multi-utilisateurs.</p>${ns.length ? '<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><button type="button" data-ndel="all">Tout supprimer</button></div>' : ''}<div class="notifs">${html || '<div class="empty">Aucune notification.</div>'}</div>`;
+  return `<div class="top"><h1>Notifications</h1>${S.user ? triTag(S.user) : ''}</div>${todoHTML()}<h2 class="ntit">Messages</h2>${ns.length ? '<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><button type="button" data-ndel="all">Tout supprimer</button></div>' : ''}<div class="notifs">${html || '<div class="empty">Aucune notification.</div>'}</div>`;
 }
 
 
@@ -1855,6 +1875,7 @@ const dayVal = (tri, dt) => { if (dt < HH_CUT && !(PV_WINS[tri] || []).includes(
 function sumHours(tri, from, to) { let min = 0, night = 0, n = 0; for (let dt = from; dt <= to; dt = E.addDays(dt, 1)) { const d = dayVal(tri, dt); if (d) { min += d.min; night += d.night; n++; } } return { min, night, n }; }
 const dataStart = () => { const k = Object.values(HH).flatMap(o => Object.keys(o)).sort()[0]; if (k) return k; const ks = Object.keys(S.days || {}).filter(k => S.days[k] && (S.days[k].ats || S.days[k].events || S.days[k].med || S.days[k].insp)).sort(); return ks[0] || '2026-07-27'; };
 // saisie OLAFATCO : tout ce qui a plus de 40 jours est réputé saisi par tous les contrôleurs
+const toSaisir = (tri, ym) => { const t = todayISO(), out = []; for (let dt = (ym || t.slice(0, 7)) + '-01'; dt < t && dt.slice(0, 7) === (ym || t.slice(0, 7)); dt = E.addDays(dt, 1)) if (hoursOf(tri, dt) && !hRec(dt, tri).ok) out.push(dt); return out; };
 const hRec = (dt, tri) => { const h = (S.hours[dt] || {})[tri] || {}; return (dt <= E.addDays(todayISO(), -40) || dt <= ((S.saisiTo || {})[tri] || '')) && !h.ok ? Object.assign({}, h, { ok: true, auto: true }) : h; };
 function hoursOf(tri, dt) { const r = C(dt); if (r.empty) return null; const v = r.vac.find(x => x.tri === tri); return v ? v : null; }
 VIEWS.heures = () => viewHRS();
@@ -1900,7 +1921,7 @@ function viewHRS() {
     return { tri, tot, nOk, nW, list, ex, exMin, ev }; };
   const stats = people.map(stat), cur = stats.find(s => s.tri === hSel);
   const cards = stats.map(s => `<button type="button" class="hcard${s.tri === hSel ? ' on' : ''}" data-hsel="${s.tri}"><div class="hc-h">${triTag(s.tri)}<span>${esc((nameOf(s.tri) || '').split(' ')[0] || '')}</span></div>
-    <b class="hc-t">${s.tot.toFixed(2).replace('.', ',')} h</b><span class="hc-s">effectives à ce jour</span><span class="hc-s">${s.nOk}/${s.nW} jours saisis</span>
+    <b class="hc-t">${s.tot.toFixed(2).replace('.', ',')} h</b><span class="hc-s">effectives à ce jour</span>${(() => { const ts = toSaisir(s.tri, base); return ts.length ? `<span class="hc-s hc-todo">${ts.length} jour(s) passé(s) à saisir</span>${isChef() && s.tri !== S.user ? `<span class="hc-relance" role="button" tabindex="0" data-hrel="${s.tri}|${base}">Relancer</span>` : ''}` : `<span class="hc-s hc-ok">✓ jours passés saisis</span>`; })()}
     ${licAll() ? `<span class="hc-x">${s.ex.filter(x => x.motif !== 'EVAH').length ? `${s.ex.filter(x => x.motif !== 'EVAH').length} extension(s) · ${s.exMin}'` : 'Aucune extension'}${s.ev.length ? ` · <b class="ev">${s.ev.length} EVAH</b>` : ''}</span>` : ''}</button>`).join('');
   const cpt = !cur ? '' : (() => { const t = cur.tri, d0 = dow(today), mon = E.addDays(today, -((d0 + 6) % 7)), ds = dataStart(), q = ((S.lic || {})[t] || {}).mu ? S.lic[t].mu.anniv : null;
     const fmt = s => `<b>${DH(s.min)}</b><span class="nt">☾ ${DH(s.night)} de nuit</span>`;
@@ -1937,6 +1958,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-hm]'); if (b) { const base = hMonth || todayISO().slice(0, 7); const [y, m] = base.split('-').map(Number); const d0 = new Date(y, m - 1 + +b.dataset.hm, 1); hMonth = d0.getFullYear() + '-' + pad(d0.getMonth() + 1); return render(); }
   const ht = e.target.closest('[data-htab]'); if (ht) { hTab = ht.dataset.htab; return render(); }
   const ed = e.target.closest('[data-envd]'); if (ed) { const [k, ym] = ed.dataset.envd.split('|'); const same = envOpen === k && (hMonth || todayISO().slice(0, 7)) === ym; hMonth = ym; envOpen = same ? null : k; return render(); }
+  const hr = e.target.closest('[data-hrel]'); if (hr) { e.stopPropagation(); const [tri, ym] = hr.dataset.hrel.split('|'), ts = toSaisir(tri, ym); if (!ts.length) return;
+    notify(tri, `Heures à saisir dans OLAFATCO : ${ts.length} jour(s) (${ts.map(shortDate).join(', ')}). Coche-les dans Heures effectives une fois saisis.`, 'heures'); save(); return toast('Relance envoyée à ' + tri); }
   const es = e.target.closest('[data-envs]'); if (es) { const [ym, k] = es.dataset.envs.split('|'); S.sent ||= {}; S.sent[ym] ||= {}; if (S.sent[ym][k]) delete S.sent[ym][k]; else S.sent[ym][k] = todayISO(); save(); return render(); }
   const dm = e.target.closest('[data-dcam]'); if (dm) { const [f0, t0] = dm.dataset.dcam.split('|'), txt = dcaMail(f0, t0); const ok = () => toast('Texte du mail copié'); try { if (navigator.clipboard) navigator.clipboard.writeText(txt).then(ok, () => { const ta = document.createElement('textarea'); ta.value = txt; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok(); }); else { const ta = document.createElement('textarea'); ta.value = txt; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok(); } } catch (err) { toast('Copie impossible'); } return; }
   const hd = e.target.closest('[data-hdn]'); if (hd) { if (typeof exportHDN !== 'function') return toast('Export indisponible'); const ym = hd.dataset.hdn, [yy, mm] = ym.split('-').map(Number), nd2 = new Date(yy, mm, 0).getDate(), td = todayISO();
@@ -2734,6 +2757,32 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-fact]'); if (b) { const [k, id] = b.dataset.fact.split('|'), f = S.forms.find(x => x.id === id); if (!f || !formCan(f)) return;
     if (k === 'edit') return formEdit(f); if (k === 'done') return formDone(f);
     if (k === 'cancel') return ask('Annuler cette formation ?', `${f.titre || FTYPE[f.type]} · ${fDates(f)}`, 'Annuler la formation', () => { f.status = 'annulee'; save(); render(); }); }
+});
+
+// =====================================================================
+// ENVOIS AUX SUBDIVISIONS : PV de la semaine (envoyé le lundi suivant)
+// =====================================================================
+function pvWeeks(n = 10) {
+  const t = todayISO(), mon0 = E.addDays(t, -((dow(t) + 6) % 7)), out = [];
+  for (let k = 1; k <= n; k++) { const mon = E.addDays(mon0, -7 * k), next = E.addDays(mon, 7), d = S.days[next] || {};
+    out.push({ mon, next, num: `PV-${mon.slice(2, 4)}-${String(weekNo(mon)).padStart(3, '0')}`, sent: d.pvSent || null, due: next <= t }); }
+  return out;
+}
+function viewEXP() {
+  const ws = pvWeeks(), late = ws.filter(w => !w.sent);
+  return `<div class="top"><h1>Envois aux subdivisions</h1></div>
+  <div class="box"><h2>PV de la semaine</h2><p class="note">Chaque lundi, le PV de la semaine précédente part en Excel à la subdivision. Le contrôleur du lundi peut aussi l'envoyer depuis le PV du jour.</p>
+  <div class="expl">${ws.map(w => `<div class="expr ${w.sent ? 'ok' : 'todo'}"><div><b>${w.num}</b> <span class="note">semaine du ${shortDate(w.mon)} au ${shortDate(E.addDays(w.mon, 6))}</span></div>
+    <div class="note">${w.sent ? `✓ Envoyé le ${shortDate(w.next)}${w.sent.time ? ' à ' + esc(w.sent.time) : ''}${w.sent.by ? ' par ' + esc(w.sent.by) : ''}` : 'Pas encore envoyé'}</div>
+    <div class="acts"><button type="button" data-expx="${w.mon}">Télécharger (Excel)</button>${isChef() ? `<button type="button" class="${w.sent ? 'ghost' : 'pri'}" data-exps="${w.mon}">${w.sent ? 'Annuler l\'envoi' : 'Marquer envoyé'}</button>` : ''}</div></div>`).join('')}</div></div>
+  <div class="box"><h2>Envois mensuels à la DCA</h2><p class="note">Report DCA, extensions effectives et relevé des heures de nuit : dans <a href="#heures">Heures effectives</a>.</p></div>
+  ${late.length ? '' : ''}`;
+}
+document.addEventListener('click', e => {
+  const x = e.target.closest('[data-expx]'); if (x) { if (window.exportWeekXlsx) window.exportWeekXlsx(x.dataset.expx); return; }
+  const s = e.target.closest('[data-exps]'); if (s && isChef()) { const w = pvWeeks().find(v => v.mon === s.dataset.exps); if (!w) return; const d = day(w.next);
+    if (d.pvSent) { delete d.pvSent; log(d, 'lundi', 'PV S-1 envoyé', 'oui', 'annulé'); } else { d.pvSent = { time: nowHM(), by: S.user, file: w.num }; log(d, 'lundi', 'PV S-1 envoyé', '', w.num + ' (Envois subdivisions)'); }
+    save(); render(); }
 });
 
 // ---------- démarrage
