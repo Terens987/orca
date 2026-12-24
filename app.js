@@ -2911,6 +2911,12 @@ document.addEventListener('input', e => { const i = e.target.closest('[data-verb
 // heures : les deux points s'ajoutent tout seuls (1803 → 18:03)
 document.addEventListener('input', e => { const i = e.target; if (!i.matches || !i.matches('#vf_h, #vf_h2, .fc-real input')) return;
   const s = i.value.replace(/\D/g, '').slice(0, 4), f = s.length > 2 ? s.slice(0, 2) + ':' + s.slice(2) : s; if (i.value !== f) i.value = f; }, true);
+// date UTC réelle du vol, affichée sous l'heure : journée locale J = J de 10:00 à 23:59 UTC, puis J+1 de 00:00 à 09:59 UTC
+function vUtcHint() { const o = document.getElementById('vf_utc'), d = document.getElementById('vf_d'), h = document.getElementById('vf_h'); if (!o || !d || !h) return;
+  const t = /^\d\d:\d\d$/.test(h.value) ? h.value : ''; o.textContent = d.value && t ? `Soit le ${vUTCDate(d.value, t).split('-').reverse().join('/')} à ${t} UTC` : ''; }
+document.addEventListener('input', e => { if (e.target.matches && e.target.matches('#vf_h, #vf_d')) vUtcHint(); });
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('#vf_d')) vUtcHint(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-vnow="vf_h"]')) setTimeout(vUtcHint); });
 // résumé de « Plus de détails » mis à jour pendant la saisie
 document.addEventListener('input', e => { const r = document.getElementById('vf_res'); if (!r || !e.target.closest('.vmore')) return; const f = e.target.form;
   r.textContent = vResume(f.comp.value.toUpperCase().trim(), f.fr.value, f.com.value, f.tag.value); });
@@ -3013,7 +3019,7 @@ function volEdit(v, sens, tpl) {
     <div><label for="vf_d">Journée <small>(date locale)</small></label><input type="date" id="vf_d" name="d" value="${esc(tpl ? tpl.jour || vJour(tpl) : isNew ? vDate || vJour(v) : vJour(v))}"></div>
     <div id="vf_xw"${vSpec(v.sens).x ? '' : ' hidden'}><label for="vf_x" id="vf_xl">${vSpec(v.sens).x || ''}</label><input id="vf_x" name="ad" value="${esc(v.sens === 'D' ? v.to : v.from)}" placeholder="NTAA"></div>
     <div id="vf_yw"${vSpec(v.sens).y ? '' : ' hidden'}><label for="vf_y" id="vf_yl">${vSpec(v.sens).y || ''}</label><input id="vf_y" name="ad2" value="${esc('TVSR'.includes(v.sens) ? v.to : '')}" placeholder="NTTR"></div>
-    <div><label for="vf_h" id="vf_hl">${vSpec(v.sens).h} <small>UTC</small></label><div class="vtime"><input id="vf_h" name="h" value="${esc(isA(v.sens) ? v.ha : v.hd)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h">Maintenant</button></div></div>
+    <div><label for="vf_h" id="vf_hl">${vSpec(v.sens).h} <small>UTC</small></label><div class="vtime"><input id="vf_h" name="h" value="${esc(isA(v.sens) ? v.ha : v.hd)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h">Maintenant</button></div><span class="vhint" id="vf_utc"></span></div>
     <div id="vf_h2w"${vSpec(v.sens).h2 ? '' : ' hidden'}><label for="vf_h2" id="vf_h2l">${vSpec(v.sens).h2 || ''} <small>UTC</small></label><div class="vtime"><input id="vf_h2" name="h2" value="${esc(isA(v.sens) ? v.hd : v.ha)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h2">Maintenant</button></div></div>
   </div>
   <div class="fg vform" id="vf_new"${v.reg && !avion(v.reg) ? '' : ' hidden'}><div><label for="vf_t">Type (nouvel avion)</label><input id="vf_t" name="typ" value="${esc(v.typ)}"></div><div><label for="vf_m">Masse en tonnes (nouvel avion)</label><input id="vf_m" name="mtow" value="${esc(v.mtow)}" inputmode="decimal"></div></div>
@@ -3035,7 +3041,8 @@ function volEdit(v, sens, tpl) {
     if (isNew) n.ponct = 1; (S.vols[n.d] ||= []).push(n); learnAvion(n); save(); render(); toast(tpl ? 'Départ prévu enregistré' : isNew ? 'Vol enregistré' : 'Vol modifié');
     // arrivée ponctuelle : on propose tout de suite son départ, pré-rempli
     if (isNew && !tpl && sens === 'A') setTimeout(() => volEdit(null, 'D', { id: uid(), d: n.d, jour: vJour(n), sens: 'D', hd: '', ha: '', reg: n.reg, cs: n.cs, comp: n.comp, typ: n.typ, mtow: n.mtow, from: OACI, to: n.from, fr: n.fr, com: n.com, tag: 0, prev: 1 }), 350);
-  }, isNew ? '' : `<button type="button" class="danger" data-vdel="${v.d}|${v.id}">Supprimer</button>`, isNew ? 'Enregistrer' : 'Enregistrer');
+  }, isNew ? '' : `<button type="button" class="danger" data-vdel="${v.d}|${v.id}">Supprimer</button>`, 'Enregistrer');
+  vUtcHint();
 }
 // le sens change les libellés du formulaire
 document.addEventListener('change', e => {
