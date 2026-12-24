@@ -99,7 +99,7 @@
   const label = k => k.startsWith('day:') ? 'PV du ' + dmy(k.slice(4)) : k.startsWith('hours:') ? 'Heures du ' + dmy(k.slice(6)) : k.startsWith('lic:') ? 'Licences ' + k.slice(4) : LABEL[k] || k.replace(/^k:/, '');
 
   // ---------- synchronisation
-  let forceReload = false, shadow = jget(LS.shadow, {}), lastPull = localStorage.getItem(LS.last) || '', busy = false, again = false, status = 'idle', lastErr = '', timer = null;
+  let pendingAccts = 0, forceReload = false, shadow = jget(LS.shadow, {}), lastPull = localStorage.getItem(LS.last) || '', busy = false, again = false, status = 'idle', lastErr = '', timer = null;
   const site = () => profile && profile.site;
   const getS = () => (window.CABB && window.CABB.S) || jget(LS.state, {});
   const pending = () => { const enc = encode(getS()); let n = 0; for (const k in enc) { const h = hash(canon(enc[k])); if (h !== shadow[k] && shadow[k] !== 'refused:' + h) n++; } for (const k in shadow) if (!(k in enc) && !k.startsWith('ref:') && shadow[k] !== 'x') n++; return n; };
@@ -176,6 +176,9 @@
       }
       else if (JSON.stringify(S) !== before && window.CABB && window.CABB.replace) window.CABB.replace(S);
       if (status !== 'reload') status = 'ok'; lastErr = '';
+      if (['chef', 'interim', 'admin'].includes(profile.role) && profile.site !== 'DEMO') {
+        try { const r = await api('/rest/v1/profiles?status=eq.pending&select=email'); if (r.ok) { const n = (await r.json()).length; if (n > pendingAccts) toast(n + ' compte(s) en attente de validation : touche la pastille → Gérer les comptes', 7000); pendingAccts = n; } } catch (e) { }
+      }
       const t = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
       const inc = recv.filter(x => !x.conflict), conf = recv.filter(x => x.conflict);
       if (sent.length || inc.length || refused.length || conf.length || refs.length) {
@@ -208,7 +211,7 @@
     if (!el) { el = document.createElement('button'); el.id = 'orca-pill'; el.type = 'button'; el.onclick = panel; document.body.append(el); }
     const n = pending();
     const m = { idle: ['', 'Connecté'], ok: ['ok', n ? `${n} en attente` : 'Synchronisé'], sync: ['sync', 'Synchronisation…'], offline: ['off', n ? `Hors ligne · ${n} en attente` : 'Hors ligne'], err: ['err', 'Erreur de synchro'], auth: ['err', 'Reconnexion nécessaire'], reload: ['sync', 'Nouveautés reçues · toucher pour afficher'] }[navigator.onLine ? status : 'offline'] || ['', ''];
-    el.className = m[0]; el.innerHTML = `<i></i>${esc(m[1])}`;
+    el.className = m[0]; el.innerHTML = `<i></i>${esc(m[1])}${pendingAccts ? ` <b class="orca-badge">${pendingAccts} compte${pendingAccts > 1 ? 's' : ''} à valider</b>` : ''}`;
   }
   function panel() {
     if (status === 'reload') return location.reload();
@@ -217,7 +220,7 @@
     o.innerHTML = `<div class="orca-box"><h2>Compte et synchronisation <button type="button" data-ox>✕</button></h2>
       <p><b>${esc(profile && profile.tri || '')}</b> · ${esc(auth && auth.user && auth.user.email || '')}<br><span class="note">${esc({ ctrl: 'Contrôleur', chef: 'Chef CA', interim: 'Chef CA intérimaire', admin: 'Administrateur' }[profile && profile.role] || '')} · ${esc(profile && profile.site || '')}</span></p>
       <p class="note">${navigator.onLine ? 'En ligne.' : 'Hors ligne : tout est gardé sur cet appareil.'} ${pending() ? pending() + ' modification(s) en attente d\'envoi.' : 'Tout est envoyé.'}${lastErr && status === 'err' ? '<br>Dernière erreur : ' + esc(lastErr) : ''}</p>
-      <div class="orca-acts"><button type="button" data-osync class="pri">Synchroniser maintenant</button>${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-oaccts>Gérer les comptes</button>' : ''}${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-oimp>Importer (export ou fichier)</button>' : ''}${profile && profile.site === 'DEMO' ? '' : '<button type="button" data-opw>Changer de mot de passe</button>'}<button type="button" data-oout>Se déconnecter</button></div>
+      <div class="orca-acts"><button type="button" data-osync class="pri">Synchroniser maintenant</button>${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? `<button type="button" data-oaccts>Gérer les comptes${pendingAccts ? ' (' + pendingAccts + ' en attente)' : ''}</button>` : ''}${profile && ['chef', 'interim', 'admin'].includes(profile.role) ? '<button type="button" data-oimp>Importer (export ou fichier)</button>' : ''}${profile && profile.site === 'DEMO' ? '' : '<button type="button" data-opw>Changer de mot de passe</button>'}<button type="button" data-oout>Se déconnecter</button></div>
       <h3>Dernières synchronisations</h3>${l.length ? `<ul class="orca-log">${l.map(x => `<li><span>${new Date(x.t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>${esc(x.txt)}</li>`).join('')}</ul>` : '<p class="note">Rien pour l\'instant.</p>'}</div>`;
     document.body.append(o);
     o.addEventListener('click', async e => {
@@ -284,7 +287,7 @@
     const load = async () => {
       const r = await api('/rest/v1/profiles?select=user_id,email,site,tri,role,status,created_at&order=created_at.asc');
       if (!r.ok) { box.textContent = 'Impossible de charger les comptes (réseau ?)'; return; }
-      const list = await r.json(), pend = list.filter(p => p.status === 'pending'), act = list.filter(p => p.status !== 'pending');
+      const list = await r.json(), pend = list.filter(p => p.status === 'pending'), act = list.filter(p => p.status !== 'pending'); pendingAccts = pend.length; paint();
       const row = p => `<tr data-u="${p.user_id}"><td>${esc(p.email)}</td><td><select name="tri"><option value="">—</option>${tris.map(t => `<option ${t === p.tri ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></td>
         <td><select name="role">${[['ctrl', 'Contrôleur'], ['interim', 'Chef intérimaire'], ['chef', 'Chef CA']].concat(profile.role === 'admin' || p.role === 'admin' ? [['admin', 'Administrateur']] : []).map(([v, t]) => `<option value="${v}" ${v === p.role ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
         <td>${p.status === 'pending' ? '<button type="button" class="pri" data-ook>Valider</button>' : p.status === 'active' ? '<button type="button" data-osave>Enregistrer</button> <button type="button" data-ooff>Désactiver</button>' : '<button type="button" data-ook>Réactiver</button>'}</td></tr>`;
