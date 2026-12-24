@@ -2561,16 +2561,17 @@ const FLIC = { pps1: 'pcu', pps2: 'pcu', pps3: 'pcu', fh: 'pcu', isp: 'isp', exa
 let fTab = null;
 // une formation sur le site (NTTB) ne compte pas comme absence par défaut ; hors Bora, si. Réglable formation par formation.
 // licence concernée par une formation
-const FLAB = { ml: 'Mention linguistique (test)', pifa: 'PIFA (heures de formation)', isp: 'Mention ISP (stage FH)', exa: 'Mention EXA (e-learning)', he: 'Habilitation électrique', tra: 'Autorisation TRA-MAN', mu: "Mention d'unité NTTB", pps1: 'PPS - SAU 1 / 3', pps2: 'PPS - SAU 2 / 3', pps3: 'PPS - SAU 3 / 3', fh: 'Facteurs humains (PCU)' };
-const fLicGuess = (l, t) => /\becl\b|\btest\b/i.test(l) ? 'ml' : /angl|\boto\b|immersion|pifa/i.test(l) ? 'pifa' : /\bfh\b|facteurs humains/i.test(l) ? 'fh' : t === 'he' ? 'he' : t === 'exa' ? 'exa' : '';
-const formsFor = (tri, key) => (S.forms || []).filter(f => f.lic === key && f.status !== 'annulee' && f.who.includes(tri));
+const FLAB = { pps: 'PCU · session PPS-SAU (FPPS / FSAU)', ml: 'Mention linguistique (test)', pifa: 'PIFA (heures de formation)', isp: 'Mention ISP (stage FH)', exa: 'Mention EXA (e-learning)', he: 'Habilitation électrique', tra: 'Autorisation TRA-MAN', mu: "Mention d'unité NTTB", pps1: 'PPS - SAU 1 / 3', pps2: 'PPS - SAU 2 / 3', pps3: 'PPS - SAU 3 / 3', fh: 'Facteurs humains (PCU)' };
+const fLicGuess = (l, t) => /fsau|fpps|\bpps\b|\bsau\b/i.test(l) ? 'pps' : /\becl\b|\btest\b/i.test(l) ? 'ml' : /angl|\boto\b|immersion|pifa/i.test(l) ? 'pifa' : /\bfh\b|facteurs humains/i.test(l) ? 'fh' : t === 'he' ? 'he' : t === 'exa' ? 'exa' : '';
+const ppsNext = tri => { const p = ((S.lic || {})[tri] || {}).pps || []; const i = [0, 1, 2].find(k => !p[k]); return i == null ? 'pps3' : 'pps' + (i + 1); };
+const formsFor = (tri, key) => (S.forms || []).filter(f => (f.lic === key || (f.lic === 'pps' && key === ppsNext(tri))) && f.status !== 'annulee' && f.who.includes(tri));
 const fAbs = f => f.abs != null ? !!f.abs : f.lieu === 'hors';
 S.formIgn ||= [];
 function formLinked() { const s = new Set(); for (const f of S.forms || []) if (f.status !== 'annulee') for (const id of f.pids || []) s.add(id); return s; }
-const fGuess = l => /angl|oto\b|ecl\b|immersion|pifa|langu/i.test(l) ? 'ml' : /\bFH\b|facteurs humains/i.test(l) ? 'pcu' : /habilitation|électrique/i.test(l) ? 'he' : /exa\b|e-learning/i.test(l) ? 'exa' : 'autre';
+const fGuess = l => /angl|oto\b|ecl\b|immersion|pifa|langu/i.test(l) ? 'ml' : /\bFH\b|facteurs humains|fsau|fpps|\bpps\b|\bsau\b/i.test(l) ? 'pcu' : /habilitation|électrique/i.test(l) ? 'he' : /exa\b|e-learning/i.test(l) ? 'exa' : 'autre';
 // formations déjà présentes dans le TdS (stages) et les prévisions (missions, événements), pas encore reliées
 // reliement automatique : ce qui est clairement une formation devient une fiche formation (id stable : pas de doublon entre postes)
-const F_AUTO = /stage|enac|angl|\boto\b|\bfh\b|\becl\b|immersion|formation|pifa|habilitation|e-learning|\bexa\b|recyclage|icna|soutenance/i, F_NOT = /forum|spectacle|\bvm/i;
+const F_AUTO = /fsau|fpps|\bpps\b|\bsau\b|stage|enac|angl|\boto\b|\bfh\b|\becl\b|immersion|formation|pifa|habilitation|e-learning|\bexa\b|recyclage|icna|soutenance/i, F_NOT = /forum|spectacle|\bvm/i;
 const fHash = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return 'a' + (h >>> 0).toString(36); };
 function formAuto() {
   let n = 0; const today = todayISO();
@@ -2667,7 +2668,7 @@ function formDone(f) {
     if (lk === 'pifa' && !(+fd.h > 0)) return toast('Indique les heures PIFA'), false;
     f.status = 'effectuee'; f.done = fd.d; let upd = 0;
     if (lk) for (const w of f.who) { const a = S.lic && S.lic[w]; if (!a || !licCan(w)) continue;
-      if (lk === 'fh') (a.fh ||= {}).sched = fd.d; else if (/^pps\d$/.test(lk)) { a.pps ||= [null, null, null]; a.pps[+lk.slice(3) - 1] = fd.d; }
+      if (lk === 'fh') (a.fh ||= {}).sched = fd.d; else if (lk === 'pps') { a.pps ||= [null, null, null]; const i = [0, 1, 2].find(k => !a.pps[k]); if (i == null) continue; a.pps[i] = fd.d; } else if (/^pps\d$/.test(lk)) { a.pps ||= [null, null, null]; a.pps[+lk.slice(3) - 1] = fd.d; }
       else if (lk === 'isp' || lk === 'exa') { const m = a[lk] ||= {}; m.last = fd.d; m.sched = null; }
       else if (ANNIV.includes(lk)) { const it = licItems(w).find(i => i.key === lk) || {}, wn = licWin(lk, it.exp); LIC.recordDone(a[lk] ||= {}, fd.d, wn[0], wn[1]); }
       else if (lk === 'pifa') { if (+fd.h > 0) { (a.pifa ||= { volume: 0, ses: [] }).ses.push([fd.d, f.titre || 'Formation', +fd.h]); a.pifa.ses.sort((x, y) => x[0].localeCompare(y[0])); } else continue; }
