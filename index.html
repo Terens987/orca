@@ -681,6 +681,11 @@ main{padding:14px 12px 80px}
 @media(max-width:760px){.vft tr.todo td{background:transparent!important;box-shadow:none!important}.vft tbody tr.todo.arr{border-left:4px solid #2e8540}.vft tbody tr.todo.dep{border-left:4px solid #c62828}.vft tbody tr.todo.oth{border-left:4px solid #e08a00}}
 .fz-b.oth{background:#e08a00!important}.fz-b.ok.oth{background:#fff!important;color:#b36b00!important}.d-oth{background:#e08a00!important}.vk.oth{background:#ffe9cc;color:#7a4700}
 .fz-b.late{box-shadow:0 0 0 2px #101418!important}
+/* couleur de ligne pour tous les vols (à venir et réalisés), plus légère */
+.vft tbody tr.arr,.vft tr.arr td{background:#f0f9f2}.vft tbody tr.dep,.vft tr.dep td{background:#fdf1ef}.vft tbody tr.oth,.vft tr.oth td{background:#fff6ea}
+.vft tr.arr td:first-child{box-shadow:inset 4px 0 0 #2e8540}.vft tr.dep td:first-child{box-shadow:inset 4px 0 0 #c62828}.vft tr.oth td:first-child{box-shadow:inset 4px 0 0 #e08a00}
+.vft tr.todo.next.arr td{background:#e2f3e6}.vft tr.todo.next.dep td{background:#fbe4e0}.vft tr.todo.next.oth td{background:#ffecd2}
+@media(max-width:760px){.vft tr td{background:transparent!important;box-shadow:none!important}.vft tbody tr.arr{border-left:4px solid #2e8540}.vft tbody tr.dep{border-left:4px solid #c62828}.vft tbody tr.oth{border-left:4px solid #e08a00}}
 </style>
 <script>
 window.ORCA_CFG = {
