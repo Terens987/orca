@@ -1358,7 +1358,7 @@ function tdsCards() {
       <div class="tc-d">${shortDate(doc.from)} → ${shortDate(end)}${doc.maj ? ` · MAJ ${esc(doc.maj)}` : ''}</div>
       ${stepper(doc, isProp, st)}${isProp && st === 'draft' ? (() => { const due = v0Due(doc.from), l = daysBetween(todayISO(), due); return `<div class="tc-s ${l <= 14 ? 'todo' : ''}">⏰ V0 à envoyer avant le ${shortDate(due)}${l < 0 ? ' · en retard' : ` · dans ${l} j`}</div>`; })() : ''}${isProp && st === 'prop' ? (() => { const d7 = E.addDays(doc.v0At || todayISO(), 7), dm = valDue(doc.from), due = d7 < dm ? d7 : dm, l = daysBetween(todayISO(), due); return `<div class="tc-s ${l <= 2 ? 'todo' : ''}">⏰ À valider avant le ${shortDate(due)}${l < 0 ? ' · en retard' : ` · dans ${l} j`} (ou dès que tout le monde est d'accord)${doc.v0Rev ? ` · V0 modifiée ${doc.v0Rev} fois` : ''}</div>`; })() : ''}
       <div class="tc-r ${is.length ? 'ko' : 'ok'}">${is.length ? `✗ ${is.length} point(s) à revoir` : '✓ Règles respectées'}</div>
-      ${isProp && st === 'prop' ? `<div class="tc-a">Avis : ${AV(doc)}</div>` : ''}${sentLine(doc, isProp, st)}
+      ${isProp && st === 'prop' ? `<div class="tc-a">Avis : ${AV(doc)}</div>` : ''}${isProp && st === 'prop' ? (() => { const rq = reqsOf(doc), open = rq.filter(x => !x.done); return rq.length ? `<div class="tc-rq"><b>${open.length ? open.length + ' demande(s) de modification' : 'Demandes de modification traitées'}</b>${rq.map(x => `<div class="${x.done ? 'done' : ''}">${triTag(x.who)} ${esc(reqText(x.r))}${x.done ? ' <em class="rqok">traitée</em>' : ''}</div>`).join('')}${open.length ? `<button type="button" data-rqgo="${doc.id}|${Math.floor(daysBetween(doc.from, open[0].r.dt) / 7)}">Voir sur le TdS</button>` : ''}</div>` : ''; })() : ''}${sentLine(doc, isProp, st)}
       <div class="acts">${acts}</div></div>`;
   }).join('');
   const editor = (S.props || []).find(p => p.id === propEdit);
@@ -2288,8 +2288,10 @@ function propsBox() {
   ${editor ? propEditor(editor) : ''}</div>`;
 }
 function avisList(p) {
-  return `<ul class="avl">${S.roster.filter(r => r.tri !== p.by).map(r => { const a = p.avis[r.tri]; return `<li>${triTag(r.tri)} ${a ? `<b class="av-${a.v}">${AVIS[a.v]}</b>${a.c ? ' · ' + esc(a.c) : ''} <span class="note">${esc(a.at)}</span>` : '<span class="note">pas encore répondu</span>'}</li>`; }).join('')}</ul>`;
+  return `<ul class="avl">${S.roster.filter(r => r.tri !== p.by).map(r => { const a = p.avis[r.tri]; return `<li>${triTag(r.tri)} ${a ? `<b class="av-${a.v}">${AVIS[a.v]}</b>${a.req ? `<ul class="rql">${a.req.map(q => `<li>${esc(reqText(q))}${reqDone(p, r.tri, q) ? ' <em class="rqok">traitée</em>' : ''}</li>`).join('')}</ul>` : a.c ? ' · ' + esc(a.c) : ''} <span class="note">${esc(String(a.at).slice(8, 10) + '/' + String(a.at).slice(5, 7) + ' ' + String(a.at).slice(11, 16))}</span>` : '<span class="note">pas encore répondu</span>'}</li>`; }).join('')}</ul>`;
 }
+// créneaux visés par une demande non traitée (créneau du demandeur et, pour un échange, celui du collègue)
+const rqHit = (p, dt, k) => reqsOf(p).filter(x => !x.done && ((x.r.dt === dt && x.r.k === k) || (x.r.want === 'swap' && x.r.wdt === dt && x.r.wk === k))).map(x => reqText(x.r, x.who)).join('\n');
 function propEditor(p) {
   const opt = (v, empty) => `<option value="">${empty}</option>` + S.roster.map(r => `<option ${r.tri === v ? 'selected' : ''} style="background:${color(r.tri)};color:#fff;font-weight:700">${esc(r.tri)}</option>`).join('');
   const sst = v => v ? ` class="tsel" style="background-color:${color(v)};color:#fff;border-color:${color(v)}"` : ' class="tsel"';
@@ -2304,11 +2306,11 @@ function propEditor(p) {
   ${p.weeks.map((w, wi) => { const mon = E.addDays(p.from, wi * 7);
     const pills = key => w[key].map(t => `<button type="button" class="tri tx" data-pchip="${wi}|${key}|${t}" style="background:${color(t)}" title="Retirer ${t}">${esc(t)}<i>✕</i></button>`).join('');
     const adder = key => { const left = S.roster.filter(r => !w[key].includes(r.tri)); return left.length ? `<select class="padd2" data-padd="${wi}|${key}" aria-label="Ajouter"><option value="">+</option>${left.map(r => `<option value="${r.tri}" style="background:${color(r.tri)};color:#fff">${r.tri}</option>`).join('')}</select>` : ''; };
-    return `<div class="pgrid wkb ped"><div class="pcol wcol">${wHead(w, mon)}
+    return `<div class="pgrid wkb ped" id="pw_${wi}"><div class="pcol wcol">${wHead(w, mon)}
       <div class="wk">${wLab('chef', 'Chef')}<select class="tri tsel" data-pchef="${wi}"${sst(w.chef)}>${opt(w.chef, '—')}</select></div>
       <div class="wk">${wLab('abs', 'Absents')}${pills('absents')}${adder('absents')}</div>
       <div class="wk">${wLab('bur', 'Bureau')}${pills('bureau')}${adder('bureau')}</div></div>
-      ${w.days.map((pr, di) => { const dt = E.addDays(mon, di); return `<div class="pday"><span class="dn">${shortDate(dt)}</span><span class="pair">${[0, 1].map(k => `<span class="srow"><span class="sh">${k ? 'PM' : 'AM'}</span><select class="tri tsel" data-pday="${wi}|${di}|${k}"${sst(pr[k])}>${opt(pr[k], '—')}</select></span>`).join('')}</span></div>`; }).join('')}<div class="lane">${weekBanners(mon)}</div></div>`; }).join('')}
+      ${w.days.map((pr, di) => { const dt = E.addDays(mon, di); return `<div class="pday"><span class="dn">${shortDate(dt)}</span><span class="pair">${[0, 1].map(k => `<span class="srow"><span class="sh">${k ? 'PM' : 'AM'}</span><select class="tri tsel${rqHit(p, dt, k) ? ' rqhit' : ''}" data-pday="${wi}|${di}|${k}"${sst(pr[k])}${rqHit(p, dt, k) ? ` title="${esc(rqHit(p, dt, k))}"` : ''}>${opt(pr[k], '—')}</select></span>`).join('')}</span></div>`; }).join('')}<div class="lane">${weekBanners(mon)}</div></div>`; }).join('')}
   <label for="pobs">Observations (une par ligne)</label><textarea id="pobs" rows="3">${esc(p.obs.join('\n'))}</textarea>
   ${(() => { const m = []; for (let i = 0; i < p.weeks.length * 7; i++) { const dt = E.addDays(p.from, i), pair = p.weeks[Math.floor(i / 7)].days[i % 7] || []; for (const t of pair) if (t && prevAll().some(x => x.cat === 'off' && x.who === t && x.from <= dt && x.to >= dt)) m.push(`${t} le ${shortDate(dt)}`); } return m.length ? `<div class="warn">Off demandé non respecté : ${esc(m.join(', '))}. Modifie la vacation ou relance la génération.</div>` : ''; })()}
   <div class="rbox ${issues.length ? 'ko' : 'ok'}"><b>${issues.length ? issues.length + ' point(s) à revoir selon les règles' : 'Toutes les règles vérifiées sont respectées'}</b>${issues.length ? `<ul class="rules">${issues.slice(0, 40).map(x => `<li class="ko">✗ ${shortDate(x.dt)} · ${esc(x.msg)}</li>`).join('')}${issues.length > 40 ? `<li class="note">+${issues.length - 40} autres</li>` : ''}</ul>` : ''}</div></div>`;
@@ -2322,13 +2324,60 @@ function avisBox(doc) {
   // avis déjà donné : seulement la confirmation ; les boutons reviennent si le chef CA modifie la V0 (les avis sont alors remis à zéro)
   if (a) { const when = a.at ? ` le ${esc(String(a.at).slice(8, 10) + '/' + String(a.at).slice(5, 7))} à ${esc(String(a.at).slice(11, 16))}` : '';
     const t = { ok: 'Tu as validé cette proposition', modif: 'Tu as demandé une modification', ko: 'Tu as refusé cette proposition' }[a.v];
-    return `<div class="box avisb av-done avd-${a.v}">${head}<div class="avok"><span class="ck">${a.v === 'ok' ? '✓' : a.v === 'ko' ? '✕' : '!'}</span><div><b>${t}</b><span>${when}. Le chef CA a été prévenu.${a.c ? ' Ton commentaire : « ' + esc(a.c) + ' »' : ''}</span></div></div>
-      ${a.v !== 'modif' ? `<details class="avchg"><summary>Demander une modification</summary><label for="avc">Ce que tu souhaites changer</label><input id="avc" maxlength="300" placeholder="ex. je souhaite échanger mon PM du 03/03"><div class="acts" style="margin-top:8px"><button class="pri" data-avis="modif|${doc.id}">Envoyer la demande au chef CA</button></div></details>` : ''}
+    return `<div class="box avisb av-done avd-${a.v}">${head}<div class="avok"><span class="ck">${a.v === 'ok' ? '✓' : a.v === 'ko' ? '✕' : '!'}</span><div><b>${t}</b><span>${when}. Le chef CA a été prévenu.${a.req ? '' : a.c ? ' Ton commentaire : « ' + esc(a.c) + ' »' : ''}</span>${a.req ? `<ul class="rql">${a.req.map(r => `<li>${esc(reqText(r))}${reqDone(doc, me, r) ? ' <em class="rqok">traitée</em>' : ''}</li>`).join('')}</ul>` : ''}</div></div>
+      <div class="acts"><button type="button" data-rqopen="${doc.id}">${a.v === 'modif' ? 'Modifier ma demande' : 'Demander une modification'}</button></div>
       <p class="note">Si le chef CA modifie cette proposition, il te sera demandé de redonner ton avis.</p></div>`; }
   return `<div class="box avisb">${head}<p>Le chef CA propose ce tableau de service (horaires et astreintes de nuit). Donne ton avis :</p>
-  <label for="avc">Commentaire (obligatoire pour une modification ou un refus)</label><input id="avc" maxlength="300" placeholder="ex. je souhaite échanger mon PM du 03/03">
-  <div class="acts" style="margin-top:8px"><button class="pri" data-avis="ok|${doc.id}">Je valide</button><button data-avis="modif|${doc.id}">Demander une modification</button><button data-avis="ko|${doc.id}">Je refuse</button></div></div>`;
+  <div class="acts" style="margin-top:8px"><button class="pri" data-avis="ok|${doc.id}">Je valide</button><button type="button" data-rqopen="${doc.id}">Demander une modification</button></div>
+  <details class="avchg"><summary>Je refuse ce tableau</summary><label for="avc">Pourquoi ? (obligatoire)</label><input id="avc" maxlength="300"><div class="acts" style="margin-top:8px"><button data-avis="ko|${doc.id}">Envoyer mon refus</button></div></details></div>`;
 }
+// ---------- demandes de modification structurées : créneau (AM / PM, le PM fait la nuit) + souhait, plus de texte libre
+const SL = ['AM', 'PM'], WANT = { off: 'ne pas assurer ce créneau', swap: 'échanger', on: 'être de service', other: 'autre' };
+const pSlot = (p, dt, k) => { const i = daysBetween(p.from, dt); if (i < 0 || i >= p.weeks.length * 7) return ''; return ((p.weeks[Math.floor(i / 7)].days[i % 7]) || [])[k] || ''; };
+const pDays = p => Array.from({ length: p.weeks.length * 7 }, (_, i) => E.addDays(p.from, i));
+const reqText = (r, withWho) => { const s = `${SL[r.k]} du ${shortDate(r.dt)}`;
+  const w = r.want === 'swap' ? `échanger avec ${r.with} (son ${SL[r.wk]} du ${shortDate(r.wdt)})` : r.want === 'off' ? `ne pas assurer${r.cur ? ' (prévu : ' + r.cur + ')' : ''}` : r.want === 'on' ? `être de service${r.cur ? ' (prévu : ' + r.cur + ')' : ''}` : 'autre';
+  return (withWho ? withWho + ' · ' : '') + s + ' : ' + w + (r.note ? ', « ' + r.note + ' »' : ''); };
+// une demande est traitée quand le chef CA a changé le créneau concerné
+const reqDone = (p, who, r) => r.want === 'on' ? pSlot(p, r.dt, r.k) === who : r.want === 'swap' ? pSlot(p, r.dt, r.k) !== r.cur || pSlot(p, r.wdt, r.wk) !== r.wcur : r.want === 'off' ? pSlot(p, r.dt, r.k) !== r.cur : false;
+const reqsOf = p => { const out = []; for (const [who, a] of Object.entries(p.avis || {})) if (a.v === 'modif') for (const r of a.req || []) out.push({ who, r, done: reqDone(p, who, r) }); return out; };
+function reqModal(p) {
+  const me = S.user, days = pDays(p), dopt = sel => days.map(d => `<option value="${d}" ${d === sel ? 'selected' : ''}>${new Date(d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short' })} ${shortDate(d)}</option>`).join('');
+  const mine = days.flatMap(d => [0, 1].filter(k => pSlot(p, d, k) === me).map(k => ({ d, k })))[0] || { d: days[0], k: 0 };
+  let rows = [{ dt: mine.d, k: mine.k, want: 'off', with: '', wdt: mine.d, wk: 0, note: '' }];
+  const read = () => { rows = [...document.querySelectorAll('#dlg .rq')].map(el => { const g = n => (el.querySelector(`[data-f="${n}"]`) || {}).value || ''; const kk = el.querySelector('[data-f="k"]:checked'), wk = el.querySelector('[data-f="wk"]:checked');
+    return { dt: g('dt'), k: kk ? +kk.value : 0, want: g('want'), with: g('with'), wdt: g('wdt'), wk: wk ? +wk.value : 0, note: g('note').trim() }; }); };
+  const row = (r, i) => { const cur = pSlot(p, r.dt, r.k), wcur = r.with ? pSlot(p, r.wdt, r.wk) : '';
+    return `<fieldset class="rq" data-i="${i}"><legend>Créneau ${i + 1}${i ? ` <button type="button" class="ghost" data-rqdel="${i}">Retirer</button>` : ''}</legend>
+      <div class="fg"><div><label>Jour</label><select data-f="dt">${dopt(r.dt)}</select></div><div><label>Créneau</label><div class="vseg">${[0, 1].map(k => `<label><input type="radio" name="k${i}" data-f="k" value="${k}" ${r.k === k ? 'checked' : ''}><span>${SL[k]}${k ? ' (+ nuit)' : ''}</span></label>`).join('')}</div></div></div>
+      <p class="note">Prévu : ${cur ? triTag(cur) : '<i>personne</i>'}</p>
+      <label>Je souhaite</label><div class="vseg">${Object.entries(WANT).map(([k, l]) => `<label><input type="radio" name="w${i}" data-f="want" value="${k}" ${r.want === k ? 'checked' : ''}><span>${l[0].toUpperCase() + l.slice(1)}${k === 'swap' ? ' avec…' : ''}</span></label>`).join('')}</div>
+      ${r.want === 'swap' ? `<div class="fg"><div><label>Avec</label><select data-f="with"><option value="">— choisir —</option>${S.roster.filter(x => x.tri !== me).map(x => `<option ${x.tri === r.with ? 'selected' : ''}>${x.tri}</option>`).join('')}</select></div><div><label>Son jour</label><select data-f="wdt">${dopt(r.wdt)}</select></div><div><label>Son créneau</label><div class="vseg">${[0, 1].map(k => `<label><input type="radio" name="wk${i}" data-f="wk" value="${k}" ${r.wk === k ? 'checked' : ''}><span>${SL[k]}</span></label>`).join('')}</div></div></div>${r.with ? `<p class="note">Prévu ce jour-là : ${wcur ? triTag(wcur) : '<i>personne</i>'}${wcur && wcur !== r.with ? ` (pas ${esc(r.with)} : vérifie le jour ou le créneau)` : ''}</p>` : ''}` : ''}
+      <label>Précision <small>(facultatif)</small></label><input data-f="note" maxlength="200" value="${esc(r.note)}" placeholder="ex. rendez-vous médical"></fieldset>`; };
+  const body = () => `<p class="note">${esc(p.ref)} · indique chaque créneau à changer. Le PM comprend l'astreinte de nuit.</p><div id="rqs">${rows.map(row).join('')}</div><button type="button" data-rqadd>+ Ajouter un autre créneau</button>`;
+  // les radios « want » réutilisent le nom data-f : on lit la valeur cochée
+  const fixRead = () => { read(); document.querySelectorAll('#dlg .rq').forEach((el, i) => { const w = el.querySelector('[data-f="want"]:checked'); if (w) rows[i].want = w.value; }); };
+  const redraw = autoWith => { fixRead();
+    // collègue choisi : on se place sur son créneau le plus proche du jour demandé
+    if (autoWith) for (const r of rows) if (r.want === 'swap' && r.with && pSlot(p, r.wdt, r.wk) !== r.with) { const c = days.flatMap(d => [0, 1].filter(k => pSlot(p, d, k) === r.with).map(k => ({ d, k }))).sort((x, y) => Math.abs(daysBetween(r.dt, x.d)) - Math.abs(daysBetween(r.dt, y.d)))[0]; if (c) { r.wdt = c.d; r.wk = c.k; } }
+    document.getElementById('rqs').outerHTML = `<div id="rqs">${rows.map(row).join('')}</div>`; };
+  reqModal.redraw = redraw; reqModal.add = () => { fixRead(); rows.push({ dt: rows.at(-1).dt, k: 0, want: 'off', with: '', wdt: rows.at(-1).dt, wk: 0, note: '' }); document.getElementById('rqs').outerHTML = `<div id="rqs">${rows.map(row).join('')}</div>`; };
+  reqModal.del = i => { fixRead(); rows.splice(i, 1); document.getElementById('rqs').outerHTML = `<div id="rqs">${rows.map(row).join('')}</div>`; };
+  modal('Demander une modification', body(), () => {
+    fixRead();
+    for (const r of rows) { if (r.want === 'swap' && !r.with) return toast('Choisis avec qui échanger'), false; if (r.want === 'other' && !r.note) return toast('Pour « Autre », précise ta demande'), false; }
+    const req = rows.map(r => Object.assign(r, { cur: pSlot(p, r.dt, r.k), wcur: r.want === 'swap' ? pSlot(p, r.wdt, r.wk) : '' }));
+    const txt = req.map(r => reqText(r)).join(' ; ');
+    p.avis[me] = { v: 'modif', c: txt, at: stamp(), req };
+    notify('chef', `${me} · ${p.ref} : demande de modification. ${txt}`, 'gestion');
+    for (const t of new Set(req.filter(r => r.want === 'swap').map(r => r.with))) notify(t, `${me} demande au chef CA d'échanger avec toi sur la V0 ${p.ref} : ${req.filter(r => r.with === t).map(r => `son ${SL[r.k]} du ${shortDate(r.dt)} contre ton ${SL[r.wk]} du ${shortDate(r.wdt)}`).join(' ; ')}`, 'tds');
+    save(); toast('Demande envoyée au chef CA'); render();
+  }, '', 'Envoyer la demande');
+}
+document.addEventListener('change', e => { if (!e.target.closest('#dlg .rq')) return; if (e.target.matches('[data-f="want"], [data-f="with"], [data-f="dt"], [data-f="k"], [data-f="wdt"], [data-f="wk"]')) reqModal.redraw && reqModal.redraw(e.target.matches('[data-f="with"]')); });
+document.addEventListener('click', e => { const a = e.target.closest('[data-rqadd]'); if (a) return reqModal.add(); const d = e.target.closest('[data-rqdel]'); if (d) return reqModal.del(+d.dataset.rqdel);
+  const go = e.target.closest('[data-rqgo]'); if (go) { const [id, wi] = go.dataset.rqgo.split('|'); propEdit = id; render(); setTimeout(() => { const w = document.getElementById('pw_' + wi); if (w) w.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50); return; }
+  const o = e.target.closest('[data-rqopen]'); if (o) { const p = propById(o.dataset.rqopen); if (p) reqModal(p); } });
 const propById = id => (S.props || []).find(p => p.id === id);
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-prop]');
