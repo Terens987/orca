@@ -2961,7 +2961,7 @@ function volEdit(v, sens) {
   const isA = s => s === 'A' || s === 'R';
   if (isNew && vDate === todayISO()) { if (isA(v.sens)) v.ha = nu.t; else v.hd = nu.t; }
   const regs = Object.keys(S.avions).sort(), oth = isNew ? '' : (isA(v.sens) ? v.from : v.to);
-  modal(isNew ? 'Nouveau mouvement' : `${v.cs || v.reg}`, `<datalist id="vregs">${regs.map(r => `<option value="${esc(r)}">${esc((S.usagers[S.avions[r].comp] || S.avions[r].comp || '') + ' ' + (S.avions[r].typ || ''))}</option>`).join('')}</datalist>
+  modal(isNew ? 'Vol ponctuel' : `${v.cs || v.reg}`, `<datalist id="vregs">${regs.map(r => `<option value="${esc(r)}">${esc((S.usagers[S.avions[r].comp] || S.avions[r].comp || '') + ' ' + (S.avions[r].typ || ''))}</option>`).join('')}</datalist>
   <div class="vseg" role="radiogroup" aria-label="Sens">${[['A', 'Arrivée'], ['D', 'Départ'], ['L', 'Local'], ['T', 'Transit']].map(([k, l]) => `<label><input type="radio" name="sens" value="${k}" ${v.sens === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}
     <select name="sensx" aria-label="Autre sens"><option value="">Autre…</option>${['S', 'R', 'V'].map(k => `<option value="${k}" ${v.sens === k ? 'selected' : ''}>${VSENS[k]}</option>`).join('')}</select></div>
   <div class="vmain">
