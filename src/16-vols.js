@@ -62,44 +62,50 @@ function viewVOLS() {
   const turn = x => L.find(y => (y.sens === 'D' || y.sens === 'S') && y.reg && y.reg === x.reg && abs(y) >= abs(x));
   const ecart = v => { if (!v.hp || v.prev) return ''; let m = vMin(vKey(v)) - vMin(v.hp); if (m > 720) m -= 1440; if (m < -720) m += 1440; return m ? `<em class="${m > 0 ? 'lt' : 'ad'}">${m > 0 ? '+' : ''}${m} min</em>` : '<em>à l\'heure</em>'; };
   const verb = v => isA(v) ? 'Atterri' : v.sens === 'D' || v.sens === 'S' ? 'Décollé' : 'Terminé';
-  const card = v => { const a = avion(v.reg), k = kind(v), t = vKey(v), hp = v.prev ? t : v.hp, nx = v.sens === 'A' ? turn(v) : null;
+  const dirAD = v => v.sens === 'A' || v.sens === 'R' ? '← ' + (vAD(v.from) || '?') : v.sens === 'D' ? '→ ' + (vAD(v.to) || '?') : v.sens === 'L' ? 'local' : (vAD(v.from) || '?') + ' → ' + (vAD(v.to) || '?');
+  const row = v => { const a = avion(v.reg), t = vKey(v), hp = v.prev ? t : v.hp, k = kind(v);
     const typ = v.typ || (a && a.typ) || '', usg = S.usagers[v.comp || (a && a.comp)] || v.comp || '';
-    const from = vAD(v.from) || (isA(v) ? '?' : OACI), to = vAD(v.to) || (isA(v) ? OACI : '?');
-    return `<article class="fc ${k}${v.prev ? ' todo' : ' done'}${late(v) ? ' late' : ''}${v === next ? ' next' : ''}" data-vedit="${v.d}|${v.id}">
-      <header><span class="fc-k">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span>${hp ? `<span class="fc-p">prévu <b>${hp}</b></span>` : v.ponct ? '<span class="fc-p fc-pc">vol ponctuel</span>' : ''}</header>
-      <div class="fc-cs">${esc(v.cs || v.reg || '—')}</div>
-      <div class="fc-ac">${esc([v.cs ? v.reg : '', typ, usg].filter(Boolean).join(', '))}</div>
-      <div class="fc-rt"><b>${esc(from)}</b><i></i><b>${esc(to)}</b></div>
-      <footer>${v.prev
-        ? `<form class="fc-real" data-vreal="${v.d}|${v.id}"><label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5"><button type="button" class="fc-now" data-vfill="r_${v.id}">Maintenant</button><button type="submit">${verb(v)}</button></form>${late(v) ? '<p class="fc-w">Heure prévue dépassée</p>' : ''}`
-        : `<p class="fc-ok"><span>${verb(v)} à</span> <b>${t || '--:--'}</b> ${ecart(v)}</p>`}${nx ? `<p class="fc-nx">Repart à ${esc(vKey(nx) || '')}${nx.to ? ' vers ' + esc(vAD(nx.to)) : ''}</p>` : ''}</footer></article>`; };
-  // à venir en haut (le prochain d'abord), puis réalisés (le plus récent d'abord), par heure UTC
-  const sorted = [...todo.slice().sort((x, y) => abs(x) - abs(y)), ...done.slice().sort((x, y) => abs(y) - abs(x))], shown = sorted.filter(v => vShow === 'todo' ? v.prev : vShow === 'done' ? !v.prev : true), groups = [];
-  for (const v of shown) { const h = (vKey(v) || '--').slice(0, 2), g = groups.at(-1), p = !!v.prev; if (g && g.h === h && g.d === v.d && g.p === p) g.l.push(v); else groups.push({ h, d: v.d, p, l: [v], first: !g || g.p !== p }); }
-  const mins = v => Math.round((abs(v) - now) / 60000), rel = m => m >= 60 ? `dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : m > 0 ? `dans ${m} min` : m === 0 ? 'maintenant' : `prévu il y a ${-m} min`;
-  const hero = next ? (() => { const v = next, a = avion(v.reg), m = mins(v); return `<section class="vnext ${kind(v)}${m < -15 ? ' late' : ''}" aria-label="Prochain mouvement">
-    <div class="vn-l"><p class="vn-k"><span>${isA(v) ? 'Prochaine arrivée' : v.sens === 'D' ? 'Prochain départ' : 'Prochain mouvement'}</span> ${rel(m)}</p>
-      <p class="vn-cs">${esc(v.cs || v.reg)}</p><p class="vn-ac">${esc([v.cs ? v.reg : '', v.typ || (a && a.typ) || ''].filter(Boolean).join(', '))}</p></div>
-    <div class="vn-m"><p class="vn-rt"><b>${esc(vAD(v.from) || (isA(v) ? '?' : OACI))}</b><i></i><b>${esc(vAD(v.to) || (isA(v) ? OACI : '?'))}</b></p><p class="vn-t">prévu <b>${vKey(v) || '--:--'}</b> UTC</p></div>
-    <form class="vn-f fc-real" data-vreal="${v.d}|${v.id}"><label for="vn_in">Heure réelle UTC</label><div><input id="vn_in" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5"><button type="button" class="fc-now" data-vfill="vn_in">Maintenant</button><button type="submit">${verb(v)}</button></div><small>Maintenant met l'heure UTC actuelle, puis valide</small></form></section>`; })() : '';
+    return `<tr class="${v.prev ? 'todo' : 'done'}${late(v) ? ' late' : ''}${v === next ? ' next' : ''}" id="vr_${v.id}" data-vedit="${v.d}|${v.id}">
+      <td class="t">${hp || '<span class="mut">—</span>'}</td>
+      <td><span class="vk ${k}">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span></td>
+      <td><b>${esc(v.cs || v.reg || '—')}</b>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}</td>
+      <td>${esc(v.cs ? v.reg : '')} <span class="mut">${esc(typ)}</span></td>
+      <td>${esc(dirAD(v))}</td>
+      <td class="mut c-usg">${esc(usg)}</td>
+      <td class="c-real">${v.prev
+        ? `<form class="fc-real" data-vreal="${v.d}|${v.id}"><label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5"><button type="button" class="fc-now" data-vfill="r_${v.id}">Maintenant</button><button type="submit">${verb(v)}</button></form>${late(v) ? '<span class="late-t">en retard</span>' : ''}`
+        : `<span class="fc-ok"><b>${t || '--:--'}</b> ${ecart(v)}</span>`}</td></tr>`; };
+  // à venir en haut (le prochain d'abord), puis réalisés (le plus récent d'abord)
+  const up = todo.slice().sort((x, y) => abs(x) - abs(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
+  const head = '<thead><tr><th>Prévu</th><th>Type</th><th>Vol</th><th>Avion</th><th>De / vers</th><th class="c-usg">Exploitant</th><th>Heure réelle UTC</th></tr></thead>';
+  const table = (title, list) => list.length ? `<h2 class="vsec">${title} <span>${list.length}</span></h2><div class="vtbl"><table class="vft">${head}<tbody>${list.map(row).join('')}</tbody></table></div>` : '';
+  // frise de la journée : ouverture ATS (élargie aux vols hors horaires), une piste arrivées, une piste départs
+  const frise = (() => { if (!L.length) return '';
+    const ats = SITE.ats && SITE.ats.utc && SITE.ats.utc[dow(vDate)], at = h => { const d = h >= '1000' ? vDate : E.addDays(vDate, 1); return Date.parse(d + 'T' + h.slice(0, 2) + ':' + h.slice(2) + ':00Z'); };
+    const ts = L.map(x => abs(x)).filter(x => !isNaN(x)); let t0 = Math.min(...ts), t1 = Math.max(...ts);
+    if (ats) { t0 = Math.min(t0, at(ats[0])); t1 = Math.max(t1, at(ats[1])); }
+    t0 = Math.floor(t0 / 3600000) * 3600000; t1 = Math.ceil(t1 / 3600000 + .6) * 3600000; if (t1 - t0 < 3 * 3600000) t1 = t0 + 3 * 3600000;
+    const X = t => ((t - t0) / (t1 - t0) * 100), W = 5.2, lanes = { arr: [], dep: [], oth: [] }, blocks = [];
+    for (const x of L.slice().sort((p, q) => abs(p) - abs(q))) { const k = kind(x), p = X(abs(x)), ln = lanes[k]; let i = ln.findIndex(e => e <= p); if (i < 0) { i = ln.length; ln.push(0); } ln[i] = p + W + .4; blocks.push({ x, k, p, i }); }
+    const base = { arr: 0, oth: lanes.arr.length, dep: lanes.arr.length + lanes.oth.length }, nl = base.dep + lanes.dep.length, LH = 26;
+    let hrs = ''; for (let t = t0; t <= t1; t += 3600000) hrs += `<span class="fz-h" style="left:${X(t)}%"><i>${new Date(t).toISOString().slice(11, 13)}</i></span>`;
+    const atsBand = ats ? `<span class="fz-ats" style="left:${X(at(ats[0]))}%;width:${X(at(ats[1])) - X(at(ats[0]))}%"></span>` : '';
+    const nowL = now > t0 && now < t1 ? `<span class="fz-now" style="left:${X(now)}%"><b>${new Date(now).toISOString().slice(11, 16)}</b></span>` : '';
+    return `<section class="frise" aria-label="Frise de la journée"><div class="fz-leg"><span><i class="d-arr"></i>Arrivées</span><span><i class="d-dep"></i>Départs</span>${lanes.oth.length ? '<span><i class="d-oth"></i>Autres</span>' : ''}<span><i class="fz-done"></i>Réalisé</span><span class="mut">Bande claire : tour ouverte. Touche un vol pour aller à sa ligne.</span></div>
+      <div class="fz-scroll"><div class="fz" style="height:${nl * LH + 34}px">${atsBand}${hrs}${blocks.map(b => `<button type="button" class="fz-b ${b.k}${b.x.prev ? '' : ' ok'}${late(b.x) ? ' late' : ''}" style="left:${b.p}%;top:${24 + (base[b.k] + b.i) * LH}px" data-vgo="${b.x.id}" title="${esc((b.x.cs || b.x.reg) + ' ' + (vKey(b.x) || ''))}">${esc(b.x.cs || b.x.reg)}</button>`).join('')}${nowL}</div></div></section>`; })();
   const pct = L.length ? Math.round(100 * done.length / L.length) : 0;
   const dl = new Date(vDate + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const src = L.find(x => x.src === 'J-7');
-  const chip = (k, l, n) => `<button type="button" class="vchip" aria-pressed="${vShow === k}" data-vshow="${k}">${l} <span>${n}</span></button>`;
   return `<div class="vhead"><div><h1>Vols</h1><p class="vdate">${isToday ? 'Aujourd\'hui, ' : ''}${dl} <span class="vrange">${volsAtsUTC(vDate)}</span></p></div>
     <div class="vnav"><button data-vd="-1" aria-label="Jour précédent">‹</button><input type="date" id="vpick" value="${vDate}" aria-label="Choisir le jour"><button data-vd="1" aria-label="Jour suivant">›</button>${isToday ? '' : '<button data-vd="0">Aujourd\'hui</button>'}</div></div>
   ${nav}
   <section class="vsum">
-    <div class="vs-l"><p><b>${done.length}</b> réalisés sur ${L.length}${todo.length ? `, <b>${todo.length}</b> à faire` : ''}</p><div class="vbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
-      <p class="vsplit"><span class="d-arr"></span>${L.filter(x => kind(x) === 'arr').length} arrivées <span class="d-dep"></span>${L.filter(x => kind(x) === 'dep').length} départs${L.some(x => kind(x) === 'oth') ? ` <span class="d-oth"></span>${L.filter(x => kind(x) === 'oth').length} autres` : ''}</p></div>
+    <div class="vs-l"><p><b>${done.length}</b> réalisés sur ${L.length}${todo.length ? `, <b>${todo.length}</b> à venir` : ''}</p><div class="vbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div></div>
     <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Vol ponctuel</button><button type="button" data-vprog>Importer le programme</button><button type="button" data-vcopy title="Recopie les vols de la semaine dernière comme prévus">Reprendre la semaine dernière</button></div>
   </section>
-  ${hero}
   ${src ? `<p class="vinfo">Programme pré-rempli avec les vols réguliers du ${new Date(E.addDays(vDate, -7) + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' })}. Importe le programme du BRIA pour mettre à jour les heures et immatriculations.</p>` : ''}
-  ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol ponctuel.</p></div>`
-    : `<div class="vchips">${chip('all', 'Tous', L.length)}${chip('todo', 'À faire', todo.length)}${chip('done', 'Réalisés', done.length)}</div>
-    ${groups.length ? groups.map(g => `${g.first ? `<h2 class="vsec">${g.p ? 'À venir' : 'Réalisés'} <span>${g.p ? todo.length : done.length}</span></h2>` : ''}<section class="vhour"><h2><b>${g.h}:00</b> UTC</h2><div class="fcs">${g.l.map(card).join('')}</div></section>`).join('') : '<p class="vempty">Rien dans ce filtre.</p>'}`}
-  <p class="vfoot">Heures en UTC. Tape l'heure réelle (1803 ou 18:03) ou appuie sur Maintenant, puis valide. Touche une carte pour tout modifier.</p>`;
+  ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol ponctuel.</p></div>` : frise + table('À venir', up) + table('Réalisés', past)}
+  <p class="vfoot">Heures en UTC. Maintenant enregistre l'heure actuelle d'un seul geste. Pour une autre heure, tape-la (1803 ou 18:03) et valide. Touche une ligne pour tout modifier.</p>`;
 }
 // horaires ATS du jour, en UTC (semaine type du NOTAM, corrigée par une ouverture anticipée ou une extension saisie)
 function volsAtsUTC(dLoc) {
@@ -289,7 +295,9 @@ document.addEventListener('change', e => {
     for (const l of t.split(/\r?\n/)) { const [c, ...nm] = l.split(';'); if (c && c.trim() && nm.join(';').trim()) { S.usagers[c.trim()] = nm.join(';').trim(); n++; } } save(); render(); toast(n + ' usagers importés'); });
 });
 document.addEventListener('click', e => {
-  const fl = e.target.closest('[data-vfill]'); if (fl) { const i = document.getElementById(fl.dataset.vfill); if (i) { i.value = vNowUTC().t; i.focus(); } return; }
+  const go = e.target.closest('[data-vgo]'); if (go) { const r = document.getElementById('vr_' + go.dataset.vgo); if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1600); } return; }
+  // Maintenant : enregistre directement l'heure UTC actuelle comme heure réelle
+  const fl = e.target.closest('[data-vfill]'); if (fl) { const f = fl.closest('[data-vreal]'); if (f) { const [d, id] = f.dataset.vreal.split('|'); volsSetReal(d, id, ''); } return; }
   if (e.target.closest('.fc-real')) return;
   const sh = e.target.closest('[data-vshow]'); if (sh) { vShow = sh.dataset.vshow; return render(); }
   const t = e.target.closest('[data-vtab]'); if (t) { vTab = t.dataset.vtab; return render(); }
