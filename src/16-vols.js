@@ -36,6 +36,15 @@ const avion = reg => S.avions[(reg || '').toUpperCase()] || null;
 // fiche avion affichée dans le formulaire : type et masse viennent du parc, pas du vol
 const vMasse = m => { m = String(m || '').replace(',', '.'); return m && !isNaN(+m) ? String(+(+m).toFixed(1)).replace('.', ',') + ' t' : ''; };
 const vFiche = a => a ? [a.typ, vMasse(a.mtow), S.usagers[a.comp] || a.comp].filter(Boolean).join(', ') : '';
+// champs demandés selon le type de vol
+const vSpec = s => ({
+  A: { x: 'Provenance', h: 'Heure d\'arrivée' }, D: { x: 'Destination', h: 'Heure de départ' },
+  // hors AD : un lieu de la CTR autre que l'aéroport (hélistation, hélisurface…)
+  S: { x: 'Lieu de départ dans la CTR', xs: 1, y: 'Destination hors CTR', h: 'Heure de départ' },
+  R: { x: 'Provenance hors CTR', y: 'Lieu d\'arrivée dans la CTR', ys: 1, h: 'Heure d\'arrivée' },
+  L: { h: 'Heure de décollage', h2: 'Heure d\'atterrissage' },
+  T: { x: 'Provenance', y: 'Destination', h: 'Heure d\'entrée dans l\'espace', h2: 'Heure de sortie' },
+  V: { x: 'Lieu de départ dans la CTR', xs: 1, y: 'Lieu d\'arrivée dans la CTR', ys: 1, h: 'Heure de début', h2: 'Heure de fin' } })[s] || { x: 'Destination', h: 'Heure de départ' };
 function learnAvion(v) { if (!v.reg) return; const a = S.avions[v.reg] ||= {}; for (const k of ['comp', 'typ', 'mtow', 'fr']) if (v[k]) a[k] = v[k]; a.com = v.com ? 1 : 0; }
 
 function viewVOLS() {
@@ -203,12 +212,13 @@ function volEdit(v, sens) {
   <div class="vmain">
     <div class="f-reg"><label for="vf_r">Immatriculation</label><input id="vf_r" name="reg" list="vregs" value="${esc(v.reg)}" placeholder="FORVX, ou juste VX" autocomplete="off"><span class="vhint" id="vf_un">${avion(v.reg) ? esc(vFiche(avion(v.reg))) : v.reg ? 'Avion inconnu : indique son type et sa masse' : 'Les 2 dernières lettres suffisent'}</span></div>
     <div><label for="vf_c">N° de vol</label><input id="vf_c" name="cs" value="${esc(v.cs)}"></div>
-    <div><label for="vf_x" id="vf_xl">${isA(v.sens) ? 'Provenance' : v.sens === 'L' ? 'Terrain' : 'Destination'}</label><input id="vf_x" name="ad" value="${esc(oth)}" placeholder="NTAA"></div>
-    <div><label for="vf_h" id="vf_hl">${isA(v.sens) ? 'Heure d\'arrivée' : v.sens === 'L' ? 'Heure de début' : 'Heure de départ'} <small>UTC</small></label><div class="vtime"><input id="vf_h" name="h" value="${esc(isA(v.sens) ? v.ha : v.hd)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h">Maintenant</button></div></div>
+    <div id="vf_xw"${vSpec(v.sens).x ? '' : ' hidden'}><label for="vf_x" id="vf_xl">${vSpec(v.sens).x || ''}</label><input id="vf_x" name="ad" value="${esc(v.sens === 'D' ? v.to : v.from)}" placeholder="NTAA"></div>
+    <div id="vf_yw"${vSpec(v.sens).y ? '' : ' hidden'}><label for="vf_y" id="vf_yl">${vSpec(v.sens).y || ''}</label><input id="vf_y" name="ad2" value="${esc('TVSR'.includes(v.sens) ? v.to : '')}" placeholder="NTTR"></div>
+    <div><label for="vf_h" id="vf_hl">${vSpec(v.sens).h} <small>UTC</small></label><div class="vtime"><input id="vf_h" name="h" value="${esc(isA(v.sens) ? v.ha : v.hd)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h">Maintenant</button></div></div>
+    <div id="vf_h2w"${vSpec(v.sens).h2 ? '' : ' hidden'}><label for="vf_h2" id="vf_h2l">${vSpec(v.sens).h2 || ''} <small>UTC</small></label><div class="vtime"><input id="vf_h2" name="h2" value="${esc(isA(v.sens) ? v.hd : v.ha)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h2">Maintenant</button></div></div>
   </div>
   <div class="fg vform" id="vf_new"${v.reg && !avion(v.reg) ? '' : ' hidden'}><div><label for="vf_t">Type (nouvel avion)</label><input id="vf_t" name="typ" value="${esc(v.typ)}"></div><div><label for="vf_m">Masse en tonnes (nouvel avion)</label><input id="vf_m" name="mtow" value="${esc(v.mtow)}" inputmode="decimal"></div></div>
   <details class="vmore"${isNew ? '' : ' open'}><summary>Plus de détails</summary><div class="fg vform">
-    <div id="vf_h2w"${'AD'.includes(v.sens) ? ' hidden' : ''}><label for="vf_h2">${isA(v.sens) ? 'Heure de départ (origine)' : v.sens === 'L' ? 'Heure de fin' : 'Heure d\'arrivée (destination)'} UTC</label><input id="vf_h2" name="h2" value="${esc(isA(v.sens) ? v.hd : v.ha)}" placeholder="HH:MM"></div>
     <div><label for="vf_d">Date UTC</label><input type="date" id="vf_d" name="d" value="${esc(v.d)}"></div>
     <div><label for="vf_u">Usager</label><input id="vf_u" name="comp" value="${esc(v.comp)}"></div>
     <div><label for="vf_f">Règles</label><select id="vf_f" name="fr">${[['I', 'IFR'], ['V', 'VFR'], ['Y', 'Y'], ['Z', 'Z']].map(([k, l]) => `<option value="${k}" ${v.fr === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -218,10 +228,10 @@ function volEdit(v, sens) {
     const T = s => { s = (s || '').trim().replace(/[h.]/, ':'); if (!s) return ''; if (/^\d{3,4}$/.test(s)) s = s.padStart(4, '0').replace(/(\d\d)(\d\d)/, '$1:$2'); return /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : null; };
     const sens = fd.sensx || fd.sens || 'A', h = T(fd.h), h2 = T(fd.h2); if (h === null || h2 === null) return toast('Heure au format HH:MM, par exemple 18:05'), false;
     const reg = (fd.reg || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!reg && !fd.cs.trim()) return toast('Indique l\'immatriculation ou le n° de vol'), false;
-    const ad = vAD(fd.ad), A = sens === 'A' || sens === 'R';
+    const sp = vSpec(sens), ad = sp.xs ? (fd.ad || '').toUpperCase().trim() : vAD(fd.ad), ad2 = sp.ys ? (fd.ad2 || '').toUpperCase().trim() : vAD(fd.ad2), A = sens === 'A' || sens === 'R';
     const n = Object.assign({}, v, { d: fd.d || v.d, sens, reg, cs: (fd.cs || reg).toUpperCase().trim(), comp: (fd.comp || '').toUpperCase().trim(), typ: (avion(reg) || {}).typ || (fd.typ || '').toUpperCase().trim(), mtow: (avion(reg) || {}).mtow || (fd.mtow || '').trim().replace('.', ','),
       fr: fd.fr, com: fd.com === '1' ? 1 : 0, tag: Math.max(0, parseInt(fd.tag) || 0), by: S.user, at: stamp(),
-      hd: A ? h2 : h, ha: A ? h : h2, from: A ? ad : (sens === 'L' ? ad || OACI : OACI), to: A ? OACI : (sens === 'L' ? ad || OACI : ad) });
+      hd: A ? h2 : h, ha: A ? h : h2, from: sens === 'D' || sens === 'L' ? OACI : ad, to: sens === 'A' || sens === 'L' ? OACI : sens === 'D' ? ad : ad2 });   // local = décolle et atterrit sur le terrain ; transit = traverse l'espace sans se poser
     if (!fd.prev) delete n.prev;
     if (!isNew) S.vols[v.d] = (S.vols[v.d] || []).filter(x => x.id !== v.id);
     if (isNew) n.ponct = 1; (S.vols[n.d] ||= []).push(n); learnAvion(n); save(); render(); toast(isNew ? 'Vol enregistré' : 'Vol modifié');
@@ -233,10 +243,9 @@ document.addEventListener('change', e => {
   const f = e.target.form, s = f.querySelector('[name="sensx"]').value || (f.querySelector('[name="sens"]:checked') || {}).value, A = s === 'A' || s === 'R';
   if (e.target.name === 'sens') f.querySelector('[name="sensx"]').value = '';
   if (e.target.name === 'sensx' && e.target.value) f.querySelectorAll('[name="sens"]').forEach(r => r.checked = false);
-  const xl = document.getElementById('vf_xl'), hl = document.getElementById('vf_hl');
-  if (xl) xl.textContent = A ? 'Provenance' : s === 'L' ? 'Terrain' : 'Destination';
-  const h2w = document.getElementById('vf_h2w'); if (h2w) h2w.hidden = s === 'A' || s === 'D';
-  if (hl) hl.innerHTML = (A ? 'Heure d\'arrivée' : s === 'L' ? 'Heure de début' : 'Heure de départ') + ' <small>UTC</small>';
+  const sp = vSpec(s), show = (id, lab, lid) => { const w = document.getElementById(id), l = document.getElementById(lid); if (w) w.hidden = !lab; if (l && lab) l.innerHTML = lab + (lid.startsWith('vf_h') ? ' <small>UTC</small>' : ''); };
+  show('vf_xw', sp.x, 'vf_xl'); show('vf_yw', sp.y, 'vf_yl'); show('vf_h2w', sp.h2, 'vf_h2l');
+  const hl = document.getElementById('vf_hl'); if (hl) hl.innerHTML = sp.h + ' <small>UTC</small>';
 });
 // immatriculation saisie (ou 2 dernières lettres) → complète le reste comme STATADS
 document.addEventListener('change', e => {
