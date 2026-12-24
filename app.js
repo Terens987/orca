@@ -2828,8 +2828,8 @@ function viewVOLS() {
       <footer>${v.prev
         ? `<form class="fc-real" data-vreal="${v.d}|${v.id}"><label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="${isToday ? 'maintenant' : 'hh:mm'}" maxlength="5"><button type="submit">${verb(v)}</button></form>${late(v) ? '<p class="fc-w">Heure prévue dépassée</p>' : ''}`
         : `<p class="fc-ok"><span>${verb(v)} à</span> <b>${t || '--:--'}</b> ${ecart(v)}</p>`}${nx ? `<p class="fc-nx">Repart à ${esc(vKey(nx) || '')}${nx.to ? ' vers ' + esc(vAD(nx.to)) : ''}</p>` : ''}</footer></article>`; };
-  // regroupement par heure UTC
-  const sorted = L.slice().sort((x, y) => abs(x) - abs(y)), shown = sorted.filter(v => vShow === 'todo' ? v.prev : vShow === 'done' ? !v.prev : true), groups = [];
+  // regroupement par heure UTC, plus récents en haut
+  const sorted = L.slice().sort((x, y) => abs(y) - abs(x)), shown = sorted.filter(v => vShow === 'todo' ? v.prev : vShow === 'done' ? !v.prev : true), groups = [];
   for (const v of shown) { const h = (vKey(v) || '--').slice(0, 2), g = groups.at(-1); if (g && g.h === h && g.d === v.d) g.l.push(v); else groups.push({ h, d: v.d, l: [v] }); }
   const mins = v => Math.round((abs(v) - now) / 60000), rel = m => m >= 60 ? `dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : m > 0 ? `dans ${m} min` : m === 0 ? 'maintenant' : `prévu il y a ${-m} min`;
   const hero = next ? (() => { const v = next, a = avion(v.reg), m = mins(v); return `<section class="vnext ${kind(v)}${m < -15 ? ' late' : ''}" aria-label="Prochain mouvement">
