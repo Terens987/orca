@@ -266,6 +266,7 @@ body.orca-gate>*:not(.orca-login):not(.orca-ov):not(#orca-toast){display:none!im
 .expl{display:flex;flex-direction:column;gap:8px;margin-top:8px}.expr{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;border:1px solid var(--line);border-left:5px solid #2e7d32;border-radius:10px;padding:8px 12px}.expr.todo{border-left-color:#e39a00}.expr .acts{display:flex;gap:6px}
 @media (max-width:760px){.expr{grid-template-columns:1fr}}
 [hidden]{display:none!important}
+.pvvols{border:1px solid var(--line);border-left:5px solid #1e4fa3;border-radius:10px;padding:8px 12px;margin:0 0 10px;background:#fff}.pvvols a{color:inherit;text-decoration:none}.pvvols.warn{border-left-color:#d33}.pvvw{color:#b42318;font-weight:600;font-size:13px;margin-top:6px}.pvvw button{min-height:0;padding:2px 8px;margin-left:6px}
 </style>
 </head>
 <body>
@@ -530,6 +531,18 @@ main{padding:14px 12px 80px}
 .vbils{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.vbil tr.tot td{font-weight:700;background:#f3f5f8}.vgt{font-size:16px;margin:12px 0}
 .vform{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))!important}.btnlike{display:inline-flex;align-items:center;padding:9px 14px;border:1px solid var(--line);border-radius:10px;font-weight:600;cursor:pointer;background:#fff}
 @media(max-width:700px){.vrow{grid-template-columns:54px 44px 1fr;}.vrow>:last-child{grid-column:1/-1}}
+
+.vsum{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.vsum>div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 14px;display:flex;flex-direction:column;min-width:92px}.vsum b{font-size:22px}.vsum span{font-size:12px;color:#5b6675}.vsum .w b{color:#b45309}.vsum .r{border-color:#f3b4ae}.vsum .r b{color:#b42318}.vsum .g b{color:#2e7d32}.vsum .nx{flex:1;min-width:220px;border-left:5px solid #1e4fa3}.vsum .nx b{font-size:15px}
+.tabs.small button{font-size:13px;padding:6px 10px}
+.ehead{display:grid;grid-template-columns:200px 1fr 1fr;gap:8px;font-size:12px;font-weight:700;color:#5b6675;padding:0 4px 4px;text-transform:uppercase;letter-spacing:.04em}
+.elist{display:flex;flex-direction:column;gap:6px}.erow{display:grid;grid-template-columns:200px 1fr 1fr;gap:8px;align-items:stretch}.eav{display:flex;flex-direction:column;justify-content:center;padding:6px 10px;background:#f3f5f8;border-radius:10px}.eav b{font-size:15px}
+.ecell{position:relative;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;border:1px solid var(--line);border-left:5px solid #2e7d32;border-radius:10px;padding:6px 10px;background:#fff;cursor:pointer}
+.ecell.prev{background:#fffbea;border-style:dashed;border-left-style:solid;border-left-color:#e39a00}.ecell.late{border-left-color:#d33;background:#fff3f2}.ecell.next{box-shadow:0 0 0 2px #1e4fa3}.ecell.empty{border:1px dashed var(--line);background:transparent;color:#9aa3ad;display:flex;justify-content:center;cursor:default}
+.ecell .el{grid-row:1/3;font-size:10px;font-weight:700;text-transform:uppercase;color:#5b6675;writing-mode:vertical-rl;transform:rotate(180deg)}.ecell b{font-size:17px}.ecell .ec{grid-column:2;font-size:12px;color:#33465c}.ecell .note{grid-column:2}.ecell>button,.ecell>.vdone{grid-column:3;grid-row:1/3}.ecell .elate{position:absolute;top:4px;right:8px;font-size:10px;font-weight:700;color:#b42318;text-transform:uppercase}
+.vrow.late{border-left:5px solid #d33}.vrow.next{box-shadow:0 0 0 2px #1e4fa3}
+.vcharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:10px 0 14px}.vchart{border:1px solid var(--line);border-radius:12px;padding:10px 14px}.vchart h3{margin:0 0 8px;font-size:14px}.vpie{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.vleg{display:flex;flex-direction:column;gap:3px;font-size:13px}.vleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.vpg{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0 8px}.vpg button{min-height:0;padding:2px 8px}th.srt{cursor:pointer;user-select:none}
+@media(max-width:760px){.ehead{display:none}.erow{grid-template-columns:1fr 1fr}.eav{grid-column:1/-1;flex-direction:row;gap:8px;align-items:baseline}.erow.other .ecell{grid-column:1/-1!important}}
 </style>
 <script>
 window.ORCA_CFG = {
