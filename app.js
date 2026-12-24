@@ -222,12 +222,12 @@ function viewPV() {
     <div class="quick"><span class="note">Ajout rapide :</span>${myQuick().map(q => `<button type="button" class="qk" data-quick="${esc(q)}">${esc(q.replace(/ : $/, ''))}</button>`).join('')}<span class="note" style="margin-left:4px">${myQuick().length ? '' : 'vide · '}ajoute les tiens avec ☆ dans « + Événement »</span></div>`;
   let nightShown = false;
   const lunF = (keep) => !r.monday ? '' : S.lundi.map((l, i) => !keep(l) ? '' : (() => { const x = (d.lundiDone || {})[l] || {}; const ge = x.ge || d.lundiGE || 'GE1', isGE = /GE1/.test(l), lab = isGE ? l.replace('GE1', ge) : l; return x.time
-    ? `<div class="ti k-lundi"><div class="tt">${esc(x.time)}</div><div class="td"></div><div class="tc"><div class="tcm" data-lundi="${i}"><span class="lb">${esc(lab)} ${esc(x.res || 'RAS')}</span><div class="det">${esc(x.by || '')} · toucher pour modifier</div></div><div><button type="button" class="qk" data-lundidel="${i}">↺ Annuler</button></div></div></div>`
+    ? `<div class="ti k-lundi"><div class="tt">${esc(x.time)}</div><div class="td"></div><div class="tc"><div class="tcm" data-lundi="${i}"><span class="lb">${esc(lab)} ${esc(x.res || 'RAS')}</span><div class="det">toucher pour modifier</div></div><div><button type="button" class="qk" data-lundidel="${i}">↺ Annuler</button></div></div></div>`
     : `<div class="ti k-lundi todo"><div class="tt">—</div><div class="td"></div><div class="tc lclick" data-lundiok="${i}" title="Toucher quand l'essai est fait (RAS)"><span class="lb">${esc(lab)} à faire</span>${isGE ? `<div class="gesel">Groupe électrogène de la semaine : ${['GE1', 'GE2'].map(g => `<button type="button" class="qk${g === ge ? ' on' : ''}" data-ge="${g}">${g}</button>`).join('')}</div>` : ''}<div class="det todo">Toucher quand c'est fait : RAS, avec l'heure</div></div></div>`; })()).join('');
   const isEnd = l => /PCL/i.test(l);
   const prevMon = E.addDays(date, -7), pvNum = `PV-${prevMon.slice(2, 4)}-${String(weekNo(prevMon)).padStart(3, '0')}`;
   const sent = d.pvSent, pvCard = !r.monday ? '' : sent
-    ? `<div class="ti k-lundi"><div class="tt">${esc(sent.time)}</div><div class="td"></div><div class="tc"><div class="tcm"><span class="lb">${pvNum} (S-1) envoyé à la subdivision</span><div class="det">${esc(sent.by || '')} · fichier ${esc(sent.file || '')}</div></div><div class="xbtns"><button type="button" class="qk" data-pvs="again">⤓ Retélécharger le fichier</button><button type="button" class="qk" data-pvs="undo">↺ Annuler</button></div></div></div>`
+    ? `<div class="ti k-lundi"><div class="tt">${esc(sent.time)}</div><div class="td"></div><div class="tc"><div class="tcm"><span class="lb">${pvNum} (S-1) envoyé à la subdivision</span><div class="det">fichier ${esc(sent.file || '')}</div></div><div class="xbtns"><button type="button" class="qk" data-pvs="again">⤓ Retélécharger le fichier</button><button type="button" class="qk" data-pvs="undo">↺ Annuler</button></div></div></div>`
     : `<div class="ti k-lundi todo"><div class="tt">—</div><div class="td"></div><div class="tc lclick" data-pvs="go"><span class="lb">Envoyer le ${pvNum} (semaine dernière) à la subdivision</span><div class="det todo">Toucher : le fichier Excel de la semaine dernière se télécharge, puis envoie-le par mail à la subdivision</div></div></div>`;
   const lun = pvCard + lunF(l => !isEnd(l)), lunEnd = lunF(isEnd);
   const items = r.rows.map((x, k) => {
@@ -295,10 +295,10 @@ function rowHTML(x, d, r) {
       const veg = ['Piste', 'TWY', 'PKG'].filter(k => i['veg' + k]); parts.push('Végétation dense : <b>' + (veg.length ? veg.join(', ') : 'non') + '</b>');
       if (i.avi) parts.push('Présence aviaire : <b>' + esc(i.avi) + '</b>');
       (i.comps || []).forEach(c => parts.push('<b>' + esc(c) + '</b>'));
-      det = `<div class="det">${parts.join(' · ')}${i.comment ? '<br>' + esc(i.comment) : ''}${i.by ? ` · ${esc(i.by)}` : ''}</div>`;
+      det = `<div class="det">${parts.join(' · ')}${i.comment ? '<br>' + esc(i.comment) : ''}</div>`;
     } else det = `<div class="det todo">À faire · toucher pour renseigner</div>`;
   } else if (x.kind === 'ev') {
-    det = `<div class="det">${esc(x.ev.author || '?')}</div>`; lb = esc(x.ev.text);
+    det = ''; lb = esc(x.ev.text);
   } else if (x.kind === 'fin') {
     cls += ' fin';
     if (x.ext) {
@@ -337,7 +337,7 @@ function lundiHTML(d) {
   const L = d.lundiDone || {};
   return `<div class="box" style="margin-top:14px"><h2>Essais du lundi</h2><div class="cards">${S.lundi.map((l, i) => {
     const x = L[l] || {};
-    return `<div class="card"><h3>${esc(l)}<span class="chip ${x.time ? 'c' : ''}">${x.time ? 'Fait ' + esc(x.time) : 'À faire'}</span></h3>${x.time ? `<div class="note">${esc(x.res || '')} · ${esc(x.by || '')}</div>` : ''}<button data-lundi="${i}" style="margin-top:6px">${x.time ? 'Modifier' : 'Renseigner'}</button></div>`;
+    return `<div class="card"><h3>${esc(l)}<span class="chip ${x.time ? 'c' : ''}">${x.time ? 'Fait ' + esc(x.time) : 'À faire'}</span></h3>${x.time ? `<div class="note">${esc(x.res || '')}</div>` : ''}<button data-lundi="${i}" style="margin-top:6px">${x.time ? 'Modifier' : 'Renseigner'}</button></div>`;
   }).join('')}</div></div>`;
 }
 
@@ -403,7 +403,7 @@ document.addEventListener('click', e => {
 
 function showHist(key) {
   const h = (day().hist || []).filter(x => x.key === key).slice().reverse();
-  modal('Historique des modifications', `<div class="hist">${h.map(x => `<div><b>${esc(x.at)}</b> · ${esc(x.by)} · ${esc(x.what)}<br><span class="note">${esc(x.from || '∅')} → ${esc(x.to || '∅')}</span></div>`).join('') || 'Aucune modification.'}</div>`, null);
+  modal('Historique des modifications', `<div class="hist">${h.map(x => `<div><b>${esc(x.at)}</b>${key.startsWith('med:') ? ' · ' + esc(x.by) : ''} · ${esc(x.what)}<br><span class="note">${esc(x.from || '∅')} → ${esc(x.to || '∅')}</span></div>`).join('') || 'Aucune modification.'}</div>`, null);
 }
 
 function editPrise() {
@@ -452,7 +452,7 @@ function editInsp(id) {
 function editEvent(id, pre) {
   if (locked()) return;
   const d = day(), ev = id ? (d.events || []).find(e => e.id === id) : null;
-  modal(ev ? 'Modifier l\'événement' : 'Ajouter un événement', `<div class="fg">${timeField('time', 'Heure LT', ev ? ev.time : nowHM(), true)}<div><label>Auteur</label><input value="${esc(ev ? ev.author : (S.user || '?'))}" disabled></div></div>
+  modal(ev ? 'Modifier l\'événement' : 'Ajouter un événement', `<div class="fg">${timeField('time', 'Heure LT', ev ? ev.time : nowHM(), true)}</div>
   ${ev ? '' : `<div class="sugs"><label>Propositions <span class="note">· touche pour remplir · ☆ = l'ajouter à tes ajouts rapides</span></label><div class="sugl">${S.evCat.length ? '' : `<span class="note">${isChef() ? 'Aucune proposition pour l\'instant : écris l\'événement, puis coche « Ajouter aux propositions » pour qu\'il apparaisse ici.' : 'Aucune proposition pour l\'instant. Le chef CA peut en ajouter.'}</span>`}${S.evCat.map((q, i) => { const on = myQuick().includes(q); return `<span class="sug${on ? ' on' : ''}"><button type="button" class="sgt" data-sug="${i}">${esc(q.replace(/ : $/, ''))}</button><button type="button" class="sgs" data-star="${i}" title="${on ? 'Retirer de' : 'Ajouter à'} mes ajouts rapides">${on ? '★' : '☆'}</button>${isChef() ? `<button type="button" class="sgs sgx" data-sugdel="${i}" title="Retirer des propositions (chef CA)">✕</button>` : ''}</span>`; }).join('')}</div></div>`}
   <div><label for="text">Événement</label><textarea id="text" name="text" rows="4" maxlength="500" required>${esc(ev ? ev.text : (pre || ''))}</textarea><div class="note" id="cnt">${(ev ? ev.text.length : 0)}/500</div></div>
   ${ev ? '' : `${isChef() ? '<label class="chk"><input type="checkbox" name="addcat"> Ajouter ce texte aux propositions (pour tous)</label>' : ''}<label class="chk"><input type="checkbox" name="addquick"> Ajouter à mes ajouts rapides</label>`}`, f => {
