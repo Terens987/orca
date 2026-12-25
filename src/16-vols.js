@@ -175,6 +175,7 @@ function viewVOLS() {
     <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Ajouter un vol</button><button type="button" data-vprog title="Programme des vols, planning des postes ou fichier STATADS (PDF ou CSV)">Importer un document</button><button type="button" data-vcopy title="Recopie comme prévus les vols Air Tahiti et Air Moana du même jour la semaine dernière (montre la liste avant)">Recopier les vols de J-7</button></div>
   </section>
   ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol.</p></div>` : frise + selBar + table('À venir', up) + table('Réalisés', past) + selBot}
+  ${(() => { const n = vCorbDay(vDate).length; return n ? `<p class="vcorbl"><button type="button" class="qk" data-vcorb>🗑 Vols supprimés ce jour (${n}) · restaurer</button></p>` : ''; })()}
   <p class="vfoot">Heures en UTC. Case vide : le bouton enregistre l'heure UTC actuelle. Pour une autre heure, tape-la (1803 ou 18:03) puis appuie sur le bouton. Touche une ligne pour tout modifier.</p>`;
 }
 // horaires ATS du jour, en UTC (semaine type du NOTAM, corrigée par une ouverture anticipée ou une extension saisie)
@@ -472,7 +473,7 @@ document.addEventListener('click', e => {
     if (nu.d !== d) { S.vols[d] = S.vols[d].filter(x => x !== v); v.d = nu.d; (S.vols[nu.d] ||= []).push(v); }
     learnAvion(v); save(); render(); return toast(`${v.cs || v.reg} : ${v.sens === 'A' ? 'arrivé' : 'parti'} à ${nu.t} UTC`); }
   const ed = e.target.closest('[data-vedit]'); if (ed) { const [d, id] = ed.dataset.vedit.split('|'), v = (S.vols[d] || []).find(x => x.id === id); if (v) volEdit(v); return; }
-  const dl = e.target.closest('[data-vdel]'); if (dl) { const [d, id] = dl.dataset.vdel.split('|'); return ask('Supprimer ce mouvement ?', 'Il disparaît aussi des statistiques.', 'Supprimer', () => { S.vols[d] = (S.vols[d] || []).filter(x => x.id !== id); if (!S.vols[d].length) delete S.vols[d]; save(); close(); render(); }); }
+  const dl = e.target.closest('[data-vdel]'); if (dl) { const [d, id] = dl.dataset.vdel.split('|'); return ask('Supprimer ce mouvement ?', 'Il disparaît aussi des statistiques.', 'Supprimer', () => { const v = (S.vols[d] || []).find(x => x.id === id); S.vols[d] = (S.vols[d] || []).filter(x => x.id !== id); if (!S.vols[d].length) delete S.vols[d]; const lot = v ? vTrash([v]) : null; save(); close(); render(); if (lot) vUndoToast(`${v.cs || v.reg} supprimé`, lot); }); }
   const vn = e.target.closest('[data-vnow]'); if (vn) { const i = document.getElementById(vn.dataset.vnow); if (i) i.value = vNowUTC().t; return; }
   if (e.target.closest('[data-vprog]')) { let i = document.getElementById('vprogf'); if (!i) { i = document.createElement('input'); i.type = 'file'; i.id = 'vprogf'; i.accept = '.pdf,.csv'; i.multiple = true; i.hidden = true; document.body.append(i); } i.value = ''; return i.click(); }
   if (e.target.closest('[data-vcopy]')) return vCopyModal();
@@ -571,7 +572,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-vsdel]')) { e.stopPropagation(); const D = volsOfDay(vDate).filter(v => vSel.has(v.id)); if (!D.length) return;
     return modal(`Supprimer ${D.length} vol${D.length > 1 ? 's' : ''} ?`, `<ul class="vdl">${D.map(v => `<li><b>${esc(v.cs || v.reg)}</b> <span>${v.sens === 'A' ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span> <span class="mut">${vKey(v) || ''} UTC</span></li>`).join('')}</ul><p class="note">Ils disparaissent aussi des statistiques.</p>`, () => {
       for (const v of D) { S.vols[v.d] = (S.vols[v.d] || []).filter(x => x.id !== v.id); if (!S.vols[v.d].length) delete S.vols[v.d]; }
-      vSel = null; save(); close(); render(); toast(D.length + ' vol(s) supprimé(s)'); return false; }, '', 'Supprimer'); }
+      const lot = vTrash(D); vSel = null; save(); close(); render(); vUndoToast(`${D.length} vol${D.length > 1 ? 's' : ''} supprimé${D.length > 1 ? 's' : ''}`, lot); return false; }, '', 'Supprimer'); }
   const tr = e.target.closest('tr[data-vedit]'); if (tr && !e.target.closest('.fc-real')) { e.stopImmediatePropagation(); e.preventDefault();
     const id = tr.id.slice(3); vSel.has(id) ? vSel.delete(id) : vSel.add(id); render(); }
 }, true);
@@ -771,3 +772,22 @@ function vLocCount(a) {
       save(); render(); toast(n ? `${n} vol${n > 1 ? 's' : ''} loca${n > 1 ? 'ux' : 'l'} et le départ préparés` : 'Départ préparé'); }, '', 'Préparer les vols');
   document.querySelectorAll('.vlocn input').forEach(i => i.addEventListener('change', () => { document.getElementById('vlocp').innerHTML = prev(+i.value); }));
 }
+
+// ---------- corbeille des vols supprimés (7 jours, partagée) + « Annuler » juste après une suppression
+function vTrash(list) { const lot = uid(), t = Date.now(), lim = t - 7 * 864e5;
+  S.vcorb = (S.vcorb || []).filter(x => x.t > lim).concat(list.map(v => ({ id: uid(), lot, t, at: stamp(), by: S.user, v: JSON.parse(JSON.stringify(v)) }))); return lot; }
+function vRestore(pred) { const back = (S.vcorb || []).filter(pred); let n = 0;
+  for (const x of back) { const L = S.vols[x.v.d] ||= []; if (!L.some(y => y.id === x.v.id)) { L.push(x.v); n++; } }
+  S.vcorb = (S.vcorb || []).filter(x => !pred(x)); save(); render(); return n; }
+function vCorbDay(dLoc) { const off = -SITE.utcOff * 60, d1 = E.addDays(dLoc, 1);
+  return (S.vcorb || []).filter(x => { const v = x.v, m = vMin(vKey(v)); return v.d === dLoc ? (m == null || m >= off) : v.d === d1 && m != null && m < off; }); }
+function vUndoToast(msg, lot) { document.querySelectorAll('.toast.undo').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast undo'; t.innerHTML = `<span>${esc(msg)}</span><button type="button">Annuler</button>`; document.body.append(t);
+  t.querySelector('button').onclick = () => { const n = vRestore(x => x.lot === lot); t.remove(); toast(n ? `${n} vol${n > 1 ? 's' : ''} restauré${n > 1 ? 's' : ''}` : 'Déjà restauré'); };
+  setTimeout(() => t.remove(), 15000); }
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-vcorb]')) { const C = vCorbDay(vDate).sort((a, b) => b.t - a.t);
+    return modal('Vols supprimés ce jour', `<p class="note">Gardés 7 jours après leur suppression, pour tous les postes. Restaurer remet le vol exactement comme il était.</p><ul class="vdl vcorbt">${C.map(x => { const v = x.v; return `<li><b>${esc(v.cs || v.reg)}</b> <span>${esc(VSENS[v.sens] || v.sens)}</span> <span class="mut">${vKey(v) ? vKey(v) + ' UTC' : 'sans heure'}${v.prev ? ' · prévu' : ''}</span> <span class="mut">supprimé par ${esc(x.by || '?')} le ${esc(x.at || '')}</span> <button type="button" class="qk" data-vrest="${x.id}">Restaurer</button></li>`; }).join('')}</ul>`, null, C.length > 1 ? `<button type="button" data-vrestall>Tout restaurer (${C.length})</button>` : '', ''); }
+  const r = e.target.closest('[data-vrest]'); if (r) { const n = vRestore(x => x.id === r.dataset.vrest); toast(n ? 'Vol restauré' : 'Ce vol est déjà dans la journée'); const li = r.closest('li'); if (li) li.remove(); if (!document.querySelector('.vcorbt li')) close(); return; }
+  if (e.target.closest('[data-vrestall]')) { const ids = new Set(vCorbDay(vDate).map(x => x.id)); const n = vRestore(x => ids.has(x.id)); close(); toast(`${n} vol${n > 1 ? 's' : ''} restauré${n > 1 ? 's' : ''}`); }
+});
