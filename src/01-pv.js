@@ -323,11 +323,11 @@ function rwyNow() { const d = day(), l = [];
   for (const k in d.insp || {}) { const i = d.insp[k]; if (i && i.time && i.rwycc) l.push({ t: i.time, v: i.rwycc }); }
   for (const e of d.events || []) if (e.rwycc) l.push({ t: e.time, v: e.rwycc });
   return l.sort((a, b) => a.t.localeCompare(b.t)).at(-1) || null; }
-// mise à jour du RWYCC en dehors des inspections : enregistrée comme un événement du PV (heure LT, 3 tiers, motif)
+// mise à jour du RWYCC en dehors des inspections : enregistrée comme un événement du PV (heure LT, 3 tiers 6/5/3 comme l'inspection de piste, motif)
 function editRwycc(id) {
   if (locked()) return;
   const d = day(), ev = id ? (d.events || []).find(e => e.id === id) : null, cur = ev ? ev.rwycc : (rwyNow() || {}).v || '6/6/6', rw = cur.split('/');
-  const tier = (n, val) => `<div><label>Tiers ${n}</label><div class="seg">${['6', '5', '4', '3', '2', '1', '0'].map(c => `<label><input type="radio" name="rw${n}" value="${c}" ${val === c ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div></div>`;
+  const tier = (n, val) => `<div><label>Tiers ${n}</label><div class="seg">${['6', '5', '3'].map(c => `<label><input type="radio" name="rw${n}" value="${c}" ${val === c ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div></div>`;
   modal(ev ? 'Modifier la mise à jour RWYCC' : 'Mettre à jour le RWYCC', `${rwyNow() && !ev ? `<p class="note">En vigueur : <b>${esc(rwyNow().v)}</b> depuis ${esc(rwyNow().t)} LT</p>` : ''}<div class="fg">${timeField('time', 'Heure LT', ev ? ev.time : nowHM(), true)}</div>
   ${tier(1, rw[0])}${tier(2, rw[1])}${tier(3, rw[2])}
   <div><label for="rwc">Motif <small>(facultatif)</small></label><input id="rwc" name="note" maxlength="200" value="${esc(ev ? ev.note || '' : '')}" placeholder="ex. averse, piste mouillée"></div>`, f => {
