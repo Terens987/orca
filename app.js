@@ -2983,16 +2983,16 @@ function viewVOLS() {
       <td class="dt mut c-dt">${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</td>
       <td class="c-ty"><span class="vk ${k}">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span></td>
       <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}</td>
-      <td class="c-po">${vSurPlateforme(v) ? (posteOf(v) ? `<span class="vpo">${esc(posteOf(v))}</span>` : '<span class="mut">—</span>') : `<span class="vpo-x">${v.sens === 'T' ? 'transit' : 'hors plateforme'}</span>`}</td>
       <td class="c-av">${esc(v.cs ? v.reg : '')} <span class="mut">${esc(typ)}</span></td>
       <td class="c-tr">${trajet(v)}</td>
       <td class="mut c-usg">${esc(usg)}</td>
       <td class="c-real">${v.prev
         ? `<form class="fc-real" data-vreal="${v.d}|${v.id}"><label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5" data-verb="${verb(v)}"><button type="submit">${verb(v)} maintenant</button></form>${late(v) ? '<span class="late-t">en retard</span>' : ''}`
-        : `<span class="fc-ok">✓ ${isA(v) ? 'atterri' : v.sens === 'D' ? 'décollé' : 'fait'} ${ecart(v)}</span>`}</td></tr>`; };
+        : `<span class="fc-ok">✓ ${isA(v) ? 'atterri' : v.sens === 'D' ? 'décollé' : 'fait'} ${ecart(v)}</span>`}</td>
+      <td class="c-pz">${vSurPlateforme(v) && posteOf(v) ? `poste <b>${esc(posteOf(v))}</b>` : ''}</td></tr>`; };
   // à venir en haut (le prochain d'abord), puis réalisés (le plus récent d'abord)
   const up = todo.slice().sort((x, y) => abs(x) - abs(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
-  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Poste</th><th>Avion</th><th>Trajet</th><th class="c-usg">Exploitant</th><th>Heure réelle</th></tr></thead>';
+  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Avion</th><th>Trajet</th><th class="c-usg">Exploitant</th><th>Heure réelle</th><th></th></tr></thead>';
   const table = (title, list) => list.length ? `<h2 class="vsec">${title} <span>${list.length}</span></h2><div class="vtbl"><table class="vft">${head}<tbody>${list.map(row).join('')}</tbody></table></div>` : '';
   // frise de la journée : ouverture ATS (élargie aux vols hors horaires), une piste arrivées, une piste départs
   // frise : une pastille par avion. Arrivée + départ du même avion = une barre (temps au sol), point vert à gauche, rouge à droite.
@@ -3047,7 +3047,8 @@ function viewVOLS() {
     <div class="vnav"><button data-vd="-1" aria-label="Jour précédent">‹</button><input type="date" id="vpick" value="${vDate}" aria-label="Choisir le jour"><button data-vd="1" aria-label="Jour suivant">›</button>${isToday ? '' : '<button data-vd="0">Aujourd\'hui</button>'}</div></div>
   ${nav}
   <section class="vsum">
-    <div class="vs-l"><p><b>${done.length}</b> réalisés sur ${L.length}${todo.length ? `, <b>${todo.length}</b> à venir` : ''}</p><div class="vbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div></div>
+    <div class="vs-l"><p><b>${done.length}</b> mouvement${done.length > 1 ? 's' : ''} réalisé${done.length > 1 ? 's' : ''} sur <b>${L.length}</b> prévu${L.length > 1 ? 's' : ''} ce jour${todo.length ? ` · <b>${todo.length}</b> encore à venir` : ''}</p><div class="vbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+      <div class="vcnt">${[['arr', 'Arrivées'], ['dep', 'Départs'], ['oth', 'Autres']].map(([k, l]) => { const all = L.filter(x => kind(x) === k); return k === 'oth' && !all.length ? '' : `<span><i class="d-${k}"></i>${l} <b>${all.filter(x => !x.prev).length}</b> / ${all.length}</span>`; }).join('')}</div></div>
     <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Vol ponctuel</button><button type="button" data-vprog>Importer le programme</button><button type="button" data-vpost title="Planning d'affectation des postes de stationnement (PDF), facultatif">Importer les postes</button><button type="button" data-vcopy title="Recopie les vols de la semaine dernière comme prévus">Reprendre la semaine dernière</button></div>
   </section>
   ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol ponctuel.</p></div>` : frise + table('À venir', up) + table('Réalisés', past)}
