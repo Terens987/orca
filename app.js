@@ -3408,9 +3408,14 @@ function vStripsHTML() {
   const chip = (k, l, n) => `<button type="button" class="chip${vStripF === k ? ' on' : ''}" data-vstripf="${k}">${l}${n != null ? ' (' + n + ')' : ''}</button>`;
   const all = volsOfDay(vDate).filter(v => v.sens === 'A' || v.sens === 'D');
   return `<div class="sp-f">${chip('all', 'Tous les vols de la journée', all.length)}${vSel && vSel.size ? chip('sel', 'Vols cochés', vSel.size) : ''}${chip('VTA', 'Air Tahiti')}${chip('NTR', 'Air Moana')}</div>
-    <div class="sp-cols"><div><p class="sp-h"><i class="sp-dot a"></i>Arrivées · ${arr.length}</p>${arr.map(v => strip(v, 1)).join('') || '<p class="note">Aucune</p>'}</div><div><p class="sp-h"><i class="sp-dot d"></i>Départs · ${dep.length}</p>${dep.map(v => strip(v, 0)).join('') || '<p class="note">Aucun</p>'}</div></div>
-    <p class="note">Du plus récent au plus ancien. Heures prévues en UTC. Sur les départs, la date n'est écrite que si elle diffère de l'arrivée du même avion.</p>`;
+    <div class="sp-pairs"><div class="sp-ph"><p class="sp-h"><i class="sp-dot a"></i>Recto · arrivée</p><p class="sp-h"><i class="sp-dot d"></i>Verso · départ</p></div>${vStripPairs(arr, dep, prevArr, at).map(([a, d]) => `<div class="sp-pair">${a ? strip(a, 1) : '<div class="sp sp-none">pas d\'arrivée ce jour</div>'}${d ? strip(d, 0) : '<div class="sp sp-none">pas de départ ce jour</div>'}</div>`).join('') || '<p class="note">Aucun vol</p>'}</div>
+    <p class="note">Une ligne par strip recto verso : l'arrivée et le départ du même avion côte à côte, du plus récent au plus ancien. Heures prévues en UTC. Sur le départ, la date n'est écrite que si elle diffère de l'arrivée.</p>`;
 }
+// strips recto verso : chaque arrivée avec le départ suivant du même avion
+function vStripPairs(arr, dep, prevArr, at) { const used = new Set(), out = [];
+  for (const a of arr) { const d = dep.filter(x => !used.has(x) && x.reg && x.reg === a.reg && at(x) >= at(a)).sort((x, y) => at(x) - at(y))[0]; if (d) used.add(d); out.push([a, d || null, at(a)]); }
+  for (const d of dep) if (!used.has(d)) out.push([null, d, at(d)]);
+  return out.sort((x, y) => y[2] - x[2]); }
 const STRIP_CSS_OLD = `.sp-f{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.sp-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}.sp-h{font-weight:800;margin:0 0 8px;display:flex;gap:8px;align-items:center}.sp-dot{width:12px;height:12px;border-radius:3px;display:inline-block}.sp-dot.a{background:#2f7d55}.sp-dot.d{background:#b0442f}
 .sp{display:grid;grid-template-columns:30px 84px 1fr 64px;background:#fbd9bd;border-radius:4px;margin-bottom:7px;min-height:56px;overflow:hidden;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .sp-b{display:flex;flex-direction:column;justify-content:space-between;align-items:center;color:#fff;font-weight:800;font-size:12px;padding:3px 0}.sp-a .sp-b{background:#2f7d55}.sp-d .sp-b{background:#b0442f}
@@ -3421,7 +3426,9 @@ const STRIP_CSS = `.sp-f{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.sp
 .sp-b{flex:0 0 26px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;color:#fff;font-weight:800;font-size:11px;padding:3px 0;background:var(--l)}
 .sp-id{flex:0 0 190px;position:relative;border-right:1px solid var(--l)}.sp-r{position:absolute;left:6px;top:3px;font-weight:700;font-size:12px;color:#1f2a6b}.sp-cs{position:absolute;left:34px;top:20px;font-size:20px;font-weight:800;color:#1f2a6b}.sp-ad{position:absolute;right:6px;bottom:3px;font-weight:700;font-size:13px;color:#1f2a6b}
 .sp-c{display:flex;flex-direction:column;border-right:1px solid var(--l);flex:0 0 70px}.sp-c i{flex:1;font-style:normal;display:flex;align-items:center;justify-content:center}.sp-2 i:first-child{border-bottom:1px solid var(--l)}.sp-w{flex-basis:150px}.sp-tw{flex-basis:130px}.sp-1{flex-basis:120px}
-.sp-t{font-size:17px;font-weight:800;color:#1f2a6b;font-variant-numeric:tabular-nums}.sp-c:last-child{flex:1;border-right:0}`;
+.sp-t{font-size:17px;font-weight:800;color:#1f2a6b;font-variant-numeric:tabular-nums}.sp-c:last-child{flex:1;border-right:0}
+.sp-ph,.sp-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sp-pair{margin-bottom:2px}.sp-none{align-items:center;justify-content:center;color:#a07a62;font-size:12px;background:#f6eadf}
+.sp-pair .sp-id{flex-basis:150px}.sp-pair .sp-c{flex-basis:46px}.sp-pair .sp-w{flex-basis:96px}.sp-pair .sp-tw{flex-basis:80px}.sp-pair .sp-1{flex-basis:80px}.sp-pair .sp-cs{font-size:18px;left:24px}`;
 function vStripsOpen() { if (!document.getElementById('spcss')) document.head.insertAdjacentHTML('beforeend', `<style id="spcss">${STRIP_CSS}#dlg.dlg-wide{max-width:980px;width:96vw}</style>`);
   const dl = new Date(vDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   modal('Strips du ' + dl, `<div id="spbox">${vStripsHTML()}</div>`, null, '<button type="button" data-vstripp>Imprimer</button>', 'Fermer'); const d = document.getElementById('dlg'); if (d) d.classList.add('dlg-wide'); }
