@@ -85,21 +85,20 @@ function viewVOLS() {
     return `<tr class="${k} ${v.prev ? 'todo' : 'done'}${late(v) ? ' late' : ''}${v === next ? ' next' : ''}${ck ? ' sel' : ''}" id="vr_${v.id}" data-vedit="${v.d}|${v.id}">
       <td class="dt mut c-dt">${vSel ? `<span class="vck${ck ? ' on' : ''}" aria-hidden="true">${ck ? '✓' : ''}</span>` : ''}${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</td>
       <td class="c-ty"><span class="vk ${k}">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span></td>
-      <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}${v.src === 'copie' && v.prev ? '<span class="vrec">recopié</span>' : ''}</td>
-      <td class="c-av">${esc(v.cs ? v.reg : '')} <span class="mut">${esc(typ)}</span></td>
+      <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.cs && v.reg ? ` <span class="vreg">(${esc(v.reg)})</span>` : ''} <span class="vtyp">${esc(typ)}</span>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}${v.src === 'copie' && v.prev ? '<span class="vrec">recopié</span>' : ''}</td>
       <td class="c-tr">${trajet(v)}</td>
-      <td class="mut c-usg">${esc(usg)}</td>
+      <td class="mut c-usg" title="${esc(usg)}">${esc(v.comp || (a && a.comp) || '')}</td>
       <td class="c-real">${v.prev
-        ? `<form class="fc-real" data-vreal="${v.d}|${v.id}"><label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5" data-verb="${verb(v)}"><button type="submit">${verb(v)} maintenant</button></form>${late(v) ? '<span class="late-t">en retard</span>' : ''}`
+        ? `<form class="fc-real" data-vreal="${v.d}|${v.id}"><label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5" data-verb="${verb(v)}"><button type="submit" title="${verb(v)} : sans heure tapée, c'est l'heure actuelle UTC">Maintenant</button></form>${late(v) ? '<span class="late-t">en retard</span>' : ''}`
         : `<span class="fc-ok">✓ ${isA(v) ? 'atterri' : v.sens === 'D' ? 'décollé' : 'fait'} ${ecart(v)}</span>`}</td>
       <td class="c-pz">${vSurPlateforme(v) && posteOf(v) ? `poste <b>${esc(posteOf(v))}</b>` : ''}</td></tr>`; };
   // à venir en haut (le prochain d'abord), puis réalisés (le plus récent d'abord)
   const up = todo.slice().sort((x, y) => abs(x) - abs(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
   if (vSel && vSelDay !== vDate) vSel = null;
-  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Avion</th><th>Trajet</th><th class="c-usg">Exploitant</th><th>Heure réelle</th><th></th></tr></thead>';
+  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Trajet</th><th class="c-usg">Expl.</th><th>Heure réelle</th><th></th></tr></thead>';
   const nRec = L.filter(v => v.src === 'copie' && v.prev).length, nPrev = L.filter(v => v.prev).length;
   const selBar = !L.length ? '' : vSel ? `<div class="vselt"><span class="chip" data-vsall="all">Tout cocher</span>${nRec ? `<span class="chip" data-vsall="rec">Vols recopiés (${nRec})</span>` : ''}${nPrev ? `<span class="chip" data-vsall="prev">Vols prévus sans heure réelle (${nPrev})</span>` : ''}<span class="chip" data-vsall="none">Aucun</span></div>`
-    : '';
+    : `<div class="vselt"><button type="button" data-vson class="vsel-btn">☑ Sélectionner des vols</button></div>`;
   const selBot = !L.length || !vSel ? '' : `<div class="vselb"><b>${vSel.size} vol${vSel.size > 1 ? 's' : ''} sélectionné${vSel.size > 1 ? 's' : ''}</b><span class="sp"></span><button type="button" data-vsoff>Annuler</button><button type="button" class="danger" data-vsdel${vSel.size ? '' : ' disabled'}>Supprimer${vSel.size ? ' les ' + vSel.size + ' vol' + (vSel.size > 1 ? 's' : '') : ''}</button></div>`;
   const table = (title, list) => list.length ? `<h2 class="vsec">${title} <span>${list.length}</span></h2><div class="vtbl"><table class="vft">${head}<tbody>${list.map(row).join('')}</tbody></table></div>` : '';
   // frise de la journée : ouverture ATS (élargie aux vols hors horaires), une piste arrivées, une piste départs
@@ -157,7 +156,7 @@ function viewVOLS() {
   <section class="vsum">
     <div class="vs-l"><p><b>${done.length}</b> mouvement${done.length > 1 ? 's' : ''} réalisé${done.length > 1 ? 's' : ''} sur <b>${L.length}</b> prévu${L.length > 1 ? 's' : ''} ce jour${todo.length ? ` · <b>${todo.length}</b> encore à venir` : ''}</p><div class="vbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
       <div class="vcnt">${[['arr', 'Arrivées'], ['dep', 'Départs'], ['oth', 'Autres']].map(([k, l]) => { const all = L.filter(x => kind(x) === k); return k === 'oth' && !all.length ? '' : `<span><i class="d-${k}"></i>${l} <b>${all.filter(x => !x.prev).length}</b> / ${all.length}</span>`; }).join('')}</div></div>
-    <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Vol ponctuel</button><button type="button" data-vprog title="Programme des vols, planning des postes ou fichier STATADS (PDF ou CSV)">Importer un document</button>${L.length ? `<button type="button" data-vson${vSel ? ' class="on"' : ''}>☑ Sélectionner des vols</button>` : ''}<button type="button" data-vcopy title="Recopie comme prévus les vols Air Tahiti et Air Moana du même jour la semaine dernière (montre la liste avant)">Recopier les vols de J-7</button></div>
+    <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Vol ponctuel</button><button type="button" data-vprog title="Programme des vols, planning des postes ou fichier STATADS (PDF ou CSV)">Importer un document</button><button type="button" data-vcopy title="Recopie comme prévus les vols Air Tahiti et Air Moana du même jour la semaine dernière (montre la liste avant)">Recopier les vols de J-7</button></div>
   </section>
   ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol ponctuel.</p></div>` : frise + selBar + table('À venir', up) + table('Réalisés', past) + selBot}
   <p class="vfoot">Heures en UTC. Case vide : le bouton enregistre l'heure UTC actuelle. Pour une autre heure, tape-la (1803 ou 18:03) puis appuie sur le bouton. Touche une ligne pour tout modifier.</p>`;
@@ -192,7 +191,7 @@ function volsSetReal(dk, id, raw) {
 }
 // le bouton dit ce qu'il va enregistrer : « Atterri maintenant » ou « Atterri à 18:03 »
 document.addEventListener('input', e => { const i = e.target.closest('[data-verb]'); if (!i) return; const s = i.value.replace(/\D/g, ''), b = i.form.querySelector('[type=submit]');
-  b.textContent = i.dataset.verb + (s.length >= 3 ? ' à ' + s.padStart(4, '0').replace(/(\d\d)(\d\d)/, '$1:$2') : s ? '' : ' maintenant'); });
+  b.textContent = s.length >= 3 ? '✓ ' + s.padStart(4, '0').replace(/(\d\d)(\d\d)/, '$1:$2') : s ? '✓' : 'Maintenant'; });
 // heures : les deux points s'ajoutent tout seuls (1803 → 18:03)
 document.addEventListener('input', e => { const i = e.target; if (!i.matches || !i.matches('#vf_h, #vf_h2, .fc-real input')) return;
   const s = i.value.replace(/\D/g, '').slice(0, 4), f = s.length > 2 ? s.slice(0, 2) + ':' + s.slice(2) : s; if (i.value !== f) i.value = f; }, true);

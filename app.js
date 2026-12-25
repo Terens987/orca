@@ -196,7 +196,7 @@ const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="${lo
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-d]'); if (!b) return;
   if (b.dataset.d !== '0' && location.hash === '#tds' && typeof tdsStarts === 'function') { const st = tdsStarts(), cur = st.filter(s => s <= date).pop();
-    const to = +b.dataset.d > 0 ? st.find(s => s > date) : st.filter(s => s < (cur || date)).pop(); if (!to) return toast(+b.dataset.d > 0 ? 'Pas de TdS suivant enregistré' : 'Pas de TdS précédent enregistré'); date = to; return render(); }
+    const to = +b.dataset.d > 0 ? st.find(s => s > date) : st.filter(s => s < (cur || date)).pop(); if (!to) return toast(+b.dataset.d > 0 ? 'Pas de TdS suivant enregistré' : 'Pas de TdS précédent enregistré'); const td = todayISO(); date = to === st.filter(s => s <= td).pop() ? td : to; return render(); }
   date = b.dataset.d === '0' ? todayISO() : E.addDays(date, +b.dataset.d); render();
 });
 document.addEventListener('change', e => {
@@ -244,7 +244,7 @@ function viewPV() {
     <div class="pvh-team">${r.vac.map(v => { const ws = v.work.filter(w => w.e != null), amp = ws.length ? Math.max(...ws.map(w => w.e)) - Math.min(...ws.map(w => w.s)) : 0;
       return `<div class="tm tm2"><div class="tm-h">${triTag(v.tri)}<b>${esc(nameOf(v.tri) || v.tri)}</b>${v.role ? `<span class="tm-r">${esc(v.role)}</span>` : ''}</div>
       <div class="tm-hrs">${ws.map(w => `<span>${F(w.s)}–${F(w.e)}</span>`).join('<i>pause</i>')}</div>
-      ${ws.length ? `<div class="tm-k"><div><span>Service</span><b>${D(amp)}</b></div><div><span>Pause</span><b>${D(Math.max(0, amp - v.effective))}</b></div><div class="tm-eff"><span>Effectif</span><b>${D(v.effective)}</b><small>${DH(v.effective)}</small></div></div>` : ''}</div>`; }).join('')}</div></div>`;
+      ${ws.length ? `<div class="tm-k"><div><span>Durée de service</span><b>${D(amp)}</b></div><div><span>dont pause</span><b>${D(Math.max(0, amp - v.effective))}</b></div><div class="tm-eff" style="--c:${color(v.tri)}"><span>Travail effectif</span><b>${D(v.effective)}</b><small>soit ${DH(v.effective)}</small></div></div>` : ''}</div>`; }).join('')}</div></div>`;
   const over10 = r.vac.filter(v => v.effective > 600).map(v => `${v.tri} : ${D(v.effective)} de travail effectif sur la journée, au-delà du plafond de 10 h.`);
   const medMiss = (r.meds || []).map(m => { const l = []; if (m.infoMin == null) l.push('heure des infos transmises'); if (!m.sslia) l.push('niveau SSLIA'); if (!m.lastInsp) l.push('dernière inspection de piste'); if (m.totMin == null) l.push('TOT'); return l.length ? `MEDEVAC ${m.ind || '?'} à compléter : ${l.join(', ')}. Touche la ligne dans le PV pour renseigner.` : ''; }).filter(Boolean);
   const prevMiss = (day().ats || []).filter(f => needPrev(date, f) && f.prev !== 'oui').map(f => `${f.type === 'ouv' ? 'Ouverture anticipée' : 'Extension'} (vol ${f.vol}) : ${atsTarget(date, f.type)} n'a pas encore été prévenu.`);
@@ -747,14 +747,14 @@ function viewTDS() {
   // jour sélectionné
   let dayBox = `<div class="box dsel"><div class="dselh"><h2>${longDate(date)}${d.tds ? ' <span class="chip">modifié</span>' : ''}</h2><div class="acts"><a href="#demandes"><button type="button">Demander un remplacement ou un switch</button></a>${isChef() ? '<a href="#gestion"><button type="button">Gérer ce jour</button></a>' : ''}<a href="#pv"><button class="pri" type="button">Ouvrir le PV</button></a></div></div>`;
   const offToday = S.roster.map(r => [r.tri, prevOn(r.tri, date).filter(p => p.cat !== 'pas_conge')]).filter(x => x[1].length);
-  const offHTML = offToday.length ? `<div class="dsec"><span class="lbl">Absences et événements du jour</span><div class="abl">${offToday.map(([t, ps]) => `<div class="abr"><span class="av" style="background:${color(t)}">${esc(t)}</span><b>${esc(nameOf(t) || t)}</b><span class="abc">${ps.map(p => `<span class="chip2" style="${chipStyle(p)}">${esc(PCAT[p.cat].s || PCAT[p.cat].l)}${p.note && p.cat !== 'conge' ? ' · ' + esc(p.note) : ''}</span>`).join('')}</span></div>`).join('')}</div></div>` : '';
+  const offHTML = `<div class="dcol"><span class="lbl">Absents et événements</span>${offToday.length ? offToday.map(([t, ps]) => `<div class="drow"><span class="av" style="background:${color(t)}">${esc(t)}</span><span class="dnm">${esc((nameOf(t) || t).split(' ')[0])}</span><span class="abc">${ps.map(p => `<span class="chip2" style="${chipStyle(p)}">${esc(PCAT[p.cat].s || PCAT[p.cat].l)}${p.note && p.cat !== 'conge' ? ' · ' + esc(p.note) : ''}</span>`).join('')}</span></div>`).join('') : '<p class="note">Personne</p>'}</div>`;
   if (!et) dayBox += `<p class="note">Aucun TDS pour ce jour.</p>`;
-  else if (true) dayBox += `<div class="dctrls">${et.ctrls.map(c => `<div class="dctrl" style="--c:${color(c.tri)}"><span class="av" style="background:${color(c.tri)}">${esc(c.tri)}</span><div><b>${c.role === 'J2' ? 'PM' : 'AM'} (${esc(c.role)}) · ${esc(nameOf(c.tri) || c.tri)}</b><div class="note">${c.segs.map(s => s.s + '–' + s.e).join(' · ')}${c.bonus ? ` · pause ${D(c.bonus)}` : ''}</div></div></div>`).join('')}</div>`;
+  else if (true) dayBox += `<div class="dgrid"><div class="dcol"><span class="lbl">En service</span>${et.ctrls.map(c => `<div class="drow"><span class="dsl">${c.role === 'J2' ? 'PM' : 'AM'}</span><span class="av" style="background:${color(c.tri)}">${esc(c.tri)}</span><span class="dnm">${esc((nameOf(c.tri) || c.tri).split(' ')[0])}</span><span class="dhr">${c.segs.map(s => `<span>${s.s}–${s.e}</span>`).join('')}</span></div>`).join('')}</div>`;
   else dayBox += `<div class="vacs">${et.ctrls.map((c, i) => `<div class="card"><div class="fg" style="margin:0"><div><label for="tri${i}">Contrôleur ${esc(c.role || '')}</label><select id="tri${i}" data-tri="${i}" ${can ? '' : 'disabled'}><option value="">—</option>${S.roster.map(x => `<option ${x.tri === c.tri ? 'selected' : ''}>${esc(x.tri)}</option>`).join('')}</select></div>
     <div style="grid-column:span 2"><label for="seg${i}">Plages (ex. 07:00-12:30, 14:00-15:15)</label><input id="seg${i}" data-seg="${i}" value="${esc((c.segs || []).map(s => s.s + '-' + s.e).join(', '))}" ${can ? '' : 'disabled'}></div></div>
     ${can ? `<button class="ghost" data-delctrl="${i}" style="margin-top:6px">Retirer</button>` : ''}</div>`).join('')}</div>`;
-  { const a2 = astreinte(date), ov2 = astOv(date); if (a2) dayBox += (`<div class="dsec"><span class="lbl">Astreinte de nuit</span><div class="dctrl ast" style="--c:${color(a2)}">${isChef() ? `<span class="selwrap av-w"><span class="av" style="background:${color(a2)}">${esc(a2)}</span><select data-astov="${date}" aria-label="Changer l'astreinte de nuit"><option value="">${esc(astDefault(date))} · contrôleur de l'après-midi (par défaut)</option>${S.roster.map(r => `<option value="${esc(r.tri)}" ${ov2 === r.tri ? 'selected' : ''}>${esc(r.tri)}${r.first ? ' · ' + esc(r.first) : ''}</option>`).join('')}</select></span>` : `<span class="av" style="background:${color(a2)}">${esc(a2)}</span>`}<div><b>${esc(nameOf(a2) || a2)}</b><div class="note">Fermeture ATS → ouverture du lendemain · ${ov2 ? 'désigné par le chef CA' : 'contrôleur de l\'après-midi'}${isChef() ? ' · touche le trigramme pour changer' : ''}</div></div></div></div>`); }
-  dayBox += offHTML;
+  { const a2 = astreinte(date), ov2 = astOv(date); if (a2) dayBox += (`<div class="dcol"><span class="lbl">Astreinte de nuit</span><div class="drow dast">${isChef() ? `<span class="selwrap av-w"><span class="av" style="background:${color(a2)}">${esc(a2)}</span><select data-astov="${date}" aria-label="Changer l'astreinte de nuit"><option value="">${esc(astDefault(date))} · contrôleur de l'après-midi (par défaut)</option>${S.roster.map(r => `<option value="${esc(r.tri)}" ${ov2 === r.tri ? 'selected' : ''}>${esc(r.tri)}${r.first ? ' · ' + esc(r.first) : ''}</option>`).join('')}</select></span>` : `<span class="av" style="background:${color(a2)}">${esc(a2)}</span>`}<span class="dnm">${esc((nameOf(a2) || a2).split(' ')[0])}</span></div><p class="note">De la fermeture ATS à l'ouverture du lendemain · ${ov2 ? 'désigné par le chef CA' : 'contrôleur de l\'après-midi'}${isChef() ? '. Touche le trigramme pour changer.' : ''}</p></div>`); }
+  if (et) dayBox += offHTML + '</div>'; else dayBox += offHTML;
   if (can && false) dayBox += `<div class="acts" style="margin-top:10px">${et && !d.tds ? '<button data-a="override">Modifier ce jour (échange, remplacement)</button>' : ''}${d.tds ? '<button data-a="addctrl">+ Contrôleur</button>' : ''}${d.tds && t ? '<button data-a="official">Revenir au TDS officiel</button>' : ''}${!t ? '<button data-a="copytds">Copier le TDS de la veille</button><button data-a="ref">Charger le scénario de test</button>' : ''}</div>`;
   dayBox += '</div>';
 
@@ -2996,21 +2996,20 @@ function viewVOLS() {
     return `<tr class="${k} ${v.prev ? 'todo' : 'done'}${late(v) ? ' late' : ''}${v === next ? ' next' : ''}${ck ? ' sel' : ''}" id="vr_${v.id}" data-vedit="${v.d}|${v.id}">
       <td class="dt mut c-dt">${vSel ? `<span class="vck${ck ? ' on' : ''}" aria-hidden="true">${ck ? '✓' : ''}</span>` : ''}${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</td>
       <td class="c-ty"><span class="vk ${k}">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span></td>
-      <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}${v.src === 'copie' && v.prev ? '<span class="vrec">recopié</span>' : ''}</td>
-      <td class="c-av">${esc(v.cs ? v.reg : '')} <span class="mut">${esc(typ)}</span></td>
+      <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.cs && v.reg ? ` <span class="vreg">(${esc(v.reg)})</span>` : ''} <span class="vtyp">${esc(typ)}</span>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}${v.src === 'copie' && v.prev ? '<span class="vrec">recopié</span>' : ''}</td>
       <td class="c-tr">${trajet(v)}</td>
-      <td class="mut c-usg">${esc(usg)}</td>
+      <td class="mut c-usg" title="${esc(usg)}">${esc(v.comp || (a && a.comp) || '')}</td>
       <td class="c-real">${v.prev
-        ? `<form class="fc-real" data-vreal="${v.d}|${v.id}"><label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5" data-verb="${verb(v)}"><button type="submit">${verb(v)} maintenant</button></form>${late(v) ? '<span class="late-t">en retard</span>' : ''}`
+        ? `<form class="fc-real" data-vreal="${v.d}|${v.id}"><label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5" data-verb="${verb(v)}"><button type="submit" title="${verb(v)} : sans heure tapée, c'est l'heure actuelle UTC">Maintenant</button></form>${late(v) ? '<span class="late-t">en retard</span>' : ''}`
         : `<span class="fc-ok">✓ ${isA(v) ? 'atterri' : v.sens === 'D' ? 'décollé' : 'fait'} ${ecart(v)}</span>`}</td>
       <td class="c-pz">${vSurPlateforme(v) && posteOf(v) ? `poste <b>${esc(posteOf(v))}</b>` : ''}</td></tr>`; };
   // à venir en haut (le prochain d'abord), puis réalisés (le plus récent d'abord)
   const up = todo.slice().sort((x, y) => abs(x) - abs(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
   if (vSel && vSelDay !== vDate) vSel = null;
-  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Avion</th><th>Trajet</th><th class="c-usg">Exploitant</th><th>Heure réelle</th><th></th></tr></thead>';
+  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Trajet</th><th class="c-usg">Expl.</th><th>Heure réelle</th><th></th></tr></thead>';
   const nRec = L.filter(v => v.src === 'copie' && v.prev).length, nPrev = L.filter(v => v.prev).length;
   const selBar = !L.length ? '' : vSel ? `<div class="vselt"><span class="chip" data-vsall="all">Tout cocher</span>${nRec ? `<span class="chip" data-vsall="rec">Vols recopiés (${nRec})</span>` : ''}${nPrev ? `<span class="chip" data-vsall="prev">Vols prévus sans heure réelle (${nPrev})</span>` : ''}<span class="chip" data-vsall="none">Aucun</span></div>`
-    : '';
+    : `<div class="vselt"><button type="button" data-vson class="vsel-btn">☑ Sélectionner des vols</button></div>`;
   const selBot = !L.length || !vSel ? '' : `<div class="vselb"><b>${vSel.size} vol${vSel.size > 1 ? 's' : ''} sélectionné${vSel.size > 1 ? 's' : ''}</b><span class="sp"></span><button type="button" data-vsoff>Annuler</button><button type="button" class="danger" data-vsdel${vSel.size ? '' : ' disabled'}>Supprimer${vSel.size ? ' les ' + vSel.size + ' vol' + (vSel.size > 1 ? 's' : '') : ''}</button></div>`;
   const table = (title, list) => list.length ? `<h2 class="vsec">${title} <span>${list.length}</span></h2><div class="vtbl"><table class="vft">${head}<tbody>${list.map(row).join('')}</tbody></table></div>` : '';
   // frise de la journée : ouverture ATS (élargie aux vols hors horaires), une piste arrivées, une piste départs
@@ -3068,7 +3067,7 @@ function viewVOLS() {
   <section class="vsum">
     <div class="vs-l"><p><b>${done.length}</b> mouvement${done.length > 1 ? 's' : ''} réalisé${done.length > 1 ? 's' : ''} sur <b>${L.length}</b> prévu${L.length > 1 ? 's' : ''} ce jour${todo.length ? ` · <b>${todo.length}</b> encore à venir` : ''}</p><div class="vbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
       <div class="vcnt">${[['arr', 'Arrivées'], ['dep', 'Départs'], ['oth', 'Autres']].map(([k, l]) => { const all = L.filter(x => kind(x) === k); return k === 'oth' && !all.length ? '' : `<span><i class="d-${k}"></i>${l} <b>${all.filter(x => !x.prev).length}</b> / ${all.length}</span>`; }).join('')}</div></div>
-    <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Vol ponctuel</button><button type="button" data-vprog title="Programme des vols, planning des postes ou fichier STATADS (PDF ou CSV)">Importer un document</button>${L.length ? `<button type="button" data-vson${vSel ? ' class="on"' : ''}>☑ Sélectionner des vols</button>` : ''}<button type="button" data-vcopy title="Recopie comme prévus les vols Air Tahiti et Air Moana du même jour la semaine dernière (montre la liste avant)">Recopier les vols de J-7</button></div>
+    <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Vol ponctuel</button><button type="button" data-vprog title="Programme des vols, planning des postes ou fichier STATADS (PDF ou CSV)">Importer un document</button><button type="button" data-vcopy title="Recopie comme prévus les vols Air Tahiti et Air Moana du même jour la semaine dernière (montre la liste avant)">Recopier les vols de J-7</button></div>
   </section>
   ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol ponctuel.</p></div>` : frise + selBar + table('À venir', up) + table('Réalisés', past) + selBot}
   <p class="vfoot">Heures en UTC. Case vide : le bouton enregistre l'heure UTC actuelle. Pour une autre heure, tape-la (1803 ou 18:03) puis appuie sur le bouton. Touche une ligne pour tout modifier.</p>`;
@@ -3103,7 +3102,7 @@ function volsSetReal(dk, id, raw) {
 }
 // le bouton dit ce qu'il va enregistrer : « Atterri maintenant » ou « Atterri à 18:03 »
 document.addEventListener('input', e => { const i = e.target.closest('[data-verb]'); if (!i) return; const s = i.value.replace(/\D/g, ''), b = i.form.querySelector('[type=submit]');
-  b.textContent = i.dataset.verb + (s.length >= 3 ? ' à ' + s.padStart(4, '0').replace(/(\d\d)(\d\d)/, '$1:$2') : s ? '' : ' maintenant'); });
+  b.textContent = s.length >= 3 ? '✓ ' + s.padStart(4, '0').replace(/(\d\d)(\d\d)/, '$1:$2') : s ? '✓' : 'Maintenant'; });
 // heures : les deux points s'ajoutent tout seuls (1803 → 18:03)
 document.addEventListener('input', e => { const i = e.target; if (!i.matches || !i.matches('#vf_h, #vf_h2, .fc-real input')) return;
   const s = i.value.replace(/\D/g, '').slice(0, 4), f = s.length > 2 ? s.slice(0, 2) + ':' + s.slice(2) : s; if (i.value !== f) i.value = f; }, true);
@@ -3531,4 +3530,17 @@ window.CABB = { replace(n) { S = n; try { localStorage.setItem(KEY, JSON.stringi
     if (todayISO() === day && Date.now() - away < 30 * 60000) return;
     day = todayISO(); date = day; vDate = null; vMonth = null; hMonth = null; pMonth = null; vSel = null;
     if (document.getElementById('dlg')) pendingRender = true; else render(); }); })();
+// ---------- toute l'appli est une zone de dépôt : PV Excel → PV ; programme, planning des postes, STATADS (PDF/CSV) → vérification puis intégration
+(() => { let n = 0; const ov = () => document.getElementById('dropov') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'dropov', innerHTML: '<div><b>Dépose le document ici</b><span>Programme des vols, planning des postes, fichier STATADS ou PV Excel : ORCA le reconnaît et te montre ce qui sera intégré.</span></div>' });
+  const isFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  document.addEventListener('dragenter', e => { if (!isFiles(e) || (e.target.closest && e.target.closest('#pvdrop'))) return; n++; ov().classList.add('on'); });
+  document.addEventListener('dragover', e => { if (isFiles(e)) e.preventDefault(); });
+  document.addEventListener('dragleave', e => { if (!isFiles(e)) return; n = Math.max(0, n - 1); if (!n) ov().classList.remove('on'); });
+  document.addEventListener('drop', e => { if (!isFiles(e)) return; n = 0; ov().classList.remove('on'); if (e.target.closest && e.target.closest('#pvdrop')) return; e.preventDefault();
+    const fs = [...e.dataTransfer.files], xl = fs.filter(f => /\.xlsx$/i.test(f.name)), docs = fs.filter(f => !/\.xlsx$/i.test(f.name));
+    if (xl.length) { if (window.parsePVxlsx) pvImportFiles(xl); else toast('Lecture des PV Excel indisponible ici'); }
+    if (docs.length) { if ((location.hash || '') !== '#vols') location.hash = '#vols'; setTimeout(() => volsImportDocs(docs), 150); } }); })();
+// ---------- menu de gauche : réduit aux icônes (déplié au survol), ou épinglé déplié
+(() => { const pin = () => { let p = false; try { p = localStorage.getItem('orca.navpin') === '1'; } catch (e) { } document.body.classList.toggle('nav-mini', !p); const b = document.getElementById('navpin'); if (b) { b.classList.toggle('on', p); b.title = b.ariaLabel = p ? 'Réduire le menu aux icônes' : 'Garder le menu déplié'; } };
+  pin(); document.addEventListener('click', e => { if (!e.target.closest('#navpin')) return; e.preventDefault(); e.stopPropagation(); let p = false; try { p = localStorage.getItem('orca.navpin') === '1'; localStorage.setItem('orca.navpin', p ? '0' : '1'); } catch (err) { } pin(); }, true); })();
 }

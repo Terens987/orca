@@ -193,7 +193,7 @@ const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="${lo
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-d]'); if (!b) return;
   if (b.dataset.d !== '0' && location.hash === '#tds' && typeof tdsStarts === 'function') { const st = tdsStarts(), cur = st.filter(s => s <= date).pop();
-    const to = +b.dataset.d > 0 ? st.find(s => s > date) : st.filter(s => s < (cur || date)).pop(); if (!to) return toast(+b.dataset.d > 0 ? 'Pas de TdS suivant enregistré' : 'Pas de TdS précédent enregistré'); date = to; return render(); }
+    const to = +b.dataset.d > 0 ? st.find(s => s > date) : st.filter(s => s < (cur || date)).pop(); if (!to) return toast(+b.dataset.d > 0 ? 'Pas de TdS suivant enregistré' : 'Pas de TdS précédent enregistré'); const td = todayISO(); date = to === st.filter(s => s <= td).pop() ? td : to; return render(); }
   date = b.dataset.d === '0' ? todayISO() : E.addDays(date, +b.dataset.d); render();
 });
 document.addEventListener('change', e => {

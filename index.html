@@ -286,9 +286,9 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:8px;gap:2px;z-index:5}.brand{padding:6px 10px;font-size:14px;white-space:nowrap;flex:none}.brand small{display:none}.side a{white-space:nowrap;flex:none}.side a i{display:none}.side .who{display:none}}
 </style>
 <div class="app">
-<script>window.ORCA_V = 78;</script>
+<script>window.ORCA_V = 79;</script>
 <nav class="side" id="nav">
-  <div class="brand">ORCA<small>NTTB · Bora Bora</small><small class="ver" id="orca-ver"></small><span class="mcur"></span><button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
+  <div class="brand">ORCA<small>NTTB · Bora Bora</small><small class="ver" id="orca-ver"></small><span class="mcur"></span><button type="button" class="navpin" id="navpin" aria-label="Garder le menu déplié" title="Garder le menu déplié">📌</button><button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
   <a href="#notifs" data-v="notifs"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications</span> <i class="cnt"></i></a>
   <div class="navg">Au quotidien</div>
   <a href="#pv" data-v="pv"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>PV journalier</span></a>
@@ -823,6 +823,31 @@ select.tsel.rqhit{outline:3px solid #e08a00;outline-offset:1px}
 .tm-k .tm-eff{background:#14202b;border-color:#14202b;color:#fff}.tm-k .tm-eff span,.tm-k .tm-eff small{color:#c9d1da}.tm-k .tm-eff small{font-size:11px}
 .plc.past{background:light-dark(rgba(110,120,132,.13),rgba(255,255,255,.05))!important}.plh.past{opacity:.4}.plf.past{background:light-dark(#e6e9ed,#2a2e33)!important}.plbar.past{opacity:.45;filter:grayscale(.6)}
 .tjg{grid-template-columns:52px 46px 26px 46px 52px!important}.tjg .tj-t:first-child{text-align:right;padding-right:6px}
+.dgrid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:12px;margin-top:12px}.dcol{background:light-dark(#f6f8fa,#1b1f24);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}.dcol .lbl{font-size:12px;font-weight:700;color:#6b7684;letter-spacing:.2px}
+.drow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.drow .av{font-size:12px;padding:3px 7px;border-radius:7px;font-weight:700}.dnm{font-weight:600}.dsl{font-size:11px;font-weight:700;color:#6b7684;width:22px}.dhr{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}.dhr span{background:#fff;border:1px solid #dde3ea;border-radius:7px;padding:2px 8px;font-size:13px;font-variant-numeric:tabular-nums}
+.dcol .note{margin:0;font-size:12px}.dcol .abc{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+@media(max-width:900px){.dgrid{grid-template-columns:1fr}}
+.top{flex-wrap:wrap;row-gap:10px}.datenav{flex-wrap:wrap;justify-content:flex-end;min-width:0}.datenav button,.datenav .btnlike{white-space:nowrap}
+.vhead{flex-wrap:wrap;row-gap:10px}.vnav{flex-wrap:wrap;min-width:0}.vnav button{white-space:nowrap}
+#dropov{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(20,32,43,.45);pointer-events:none}#dropov.on{display:flex}#dropov>div{background:#fff;border:3px dashed #14202b;border-radius:16px;padding:28px 34px;max-width:460px;display:flex;flex-direction:column;gap:8px;text-align:center}#dropov b{font-size:20px}#dropov span{color:#5b6774}
+.tm-k .tm-eff{background:color-mix(in srgb,var(--c) 45%,#fff)!important;border-color:var(--c)!important;color:#14202b!important}.tm-k .tm-eff span,.tm-k .tm-eff small{color:#33465c!important}
+.vreg{color:#5b6774;font-weight:500;font-size:13px}.vtyp{color:#8a94a0;font-size:12px;margin-left:2px}.vft td.c-usg{font-size:12px;letter-spacing:.3px}.fc-real button{white-space:nowrap;min-width:104px}
+.vsel-btn{border:2px solid #14202b!important;font-weight:700;background:#fff}
+@media(min-width:861px){
+.navpin{display:none;position:absolute;right:8px;top:14px;background:transparent!important;border:0!important;font-size:15px;opacity:.5;cursor:pointer;min-height:0;padding:4px}.navpin.on{opacity:1}.side:hover .navpin,body:not(.nav-mini) .navpin{display:block}
+.side .brand{position:relative}
+body.nav-mini .app{grid-template-columns:64px minmax(0,1fr)}
+body.nav-mini .side{width:64px;padding-left:8px;padding-right:8px;transition:width .15s ease;z-index:40;overflow-x:hidden}
+body.nav-mini .side:not(:hover) .nl{font-size:0;gap:0}body.nav-mini .side:not(:hover) a{justify-content:center;position:relative;padding:9px 0}
+body.nav-mini .side:not(:hover) .navg,body.nav-mini .side:not(:hover) .brand small,body.nav-mini .side:not(:hover) .who{display:none}
+body.nav-mini .side:not(:hover) .brand{font-size:13px;text-align:center;padding:4px 0 10px}
+body.nav-mini .side:not(:hover) a i.cnt{position:absolute;top:3px;right:6px;font-size:10px;padding:0 5px;line-height:15px}
+body.nav-mini .side:not(:hover) a i:not(.cnt){display:none}
+body.nav-mini .side:hover{width:230px;box-shadow:6px 0 24px rgba(0,0,0,.25)}
+}
+.tjg{grid-template-columns:58px 58px 30px 58px 58px!important}.tjg .tj-ad{text-align:center}.tjg .tj-ar{text-align:center}.tjg .tj-t{text-align:left}.tjg .tj-t:first-child{text-align:right;padding-right:4px}
+.tm-k .tm-eff{background:light-dark(#dfe4ea,#2c3238)!important;border-color:#c5ccd4!important}.tm-k .tm-eff b{font-size:20px}
+@media(min-width:761px){.vtbl .vft{table-layout:fixed;width:100%}.vtbl .vft th:nth-child(1){width:84px}.vtbl .vft th:nth-child(2){width:96px}.vtbl .vft th:nth-child(3){width:24%}.vtbl .vft th:nth-child(4){width:300px}.vtbl .vft th:nth-child(5){width:64px}.vtbl .vft th:nth-child(6){width:220px}.vtbl .vft th:nth-child(7){width:80px}.vtbl .vft td{overflow:hidden;text-overflow:ellipsis}}
 </style>
 <script>
 window.ORCA_CFG = {

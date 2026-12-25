@@ -37,3 +37,16 @@ window.CABB = { replace(n) { S = n; try { localStorage.setItem(KEY, JSON.stringi
     if (todayISO() === day && Date.now() - away < 30 * 60000) return;
     day = todayISO(); date = day; vDate = null; vMonth = null; hMonth = null; pMonth = null; vSel = null;
     if (document.getElementById('dlg')) pendingRender = true; else render(); }); })();
+// ---------- toute l'appli est une zone de dépôt : PV Excel → PV ; programme, planning des postes, STATADS (PDF/CSV) → vérification puis intégration
+(() => { let n = 0; const ov = () => document.getElementById('dropov') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'dropov', innerHTML: '<div><b>Dépose le document ici</b><span>Programme des vols, planning des postes, fichier STATADS ou PV Excel : ORCA le reconnaît et te montre ce qui sera intégré.</span></div>' });
+  const isFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  document.addEventListener('dragenter', e => { if (!isFiles(e) || (e.target.closest && e.target.closest('#pvdrop'))) return; n++; ov().classList.add('on'); });
+  document.addEventListener('dragover', e => { if (isFiles(e)) e.preventDefault(); });
+  document.addEventListener('dragleave', e => { if (!isFiles(e)) return; n = Math.max(0, n - 1); if (!n) ov().classList.remove('on'); });
+  document.addEventListener('drop', e => { if (!isFiles(e)) return; n = 0; ov().classList.remove('on'); if (e.target.closest && e.target.closest('#pvdrop')) return; e.preventDefault();
+    const fs = [...e.dataTransfer.files], xl = fs.filter(f => /\.xlsx$/i.test(f.name)), docs = fs.filter(f => !/\.xlsx$/i.test(f.name));
+    if (xl.length) { if (window.parsePVxlsx) pvImportFiles(xl); else toast('Lecture des PV Excel indisponible ici'); }
+    if (docs.length) { if ((location.hash || '') !== '#vols') location.hash = '#vols'; setTimeout(() => volsImportDocs(docs), 150); } }); })();
+// ---------- menu de gauche : réduit aux icônes (déplié au survol), ou épinglé déplié
+(() => { const pin = () => { let p = false; try { p = localStorage.getItem('orca.navpin') === '1'; } catch (e) { } document.body.classList.toggle('nav-mini', !p); const b = document.getElementById('navpin'); if (b) { b.classList.toggle('on', p); b.title = b.ariaLabel = p ? 'Réduire le menu aux icônes' : 'Garder le menu déplié'; } };
+  pin(); document.addEventListener('click', e => { if (!e.target.closest('#navpin')) return; e.preventDefault(); e.stopPropagation(); let p = false; try { p = localStorage.getItem('orca.navpin') === '1'; localStorage.setItem('orca.navpin', p ? '0' : '1'); } catch (err) { } pin(); }, true); })();
