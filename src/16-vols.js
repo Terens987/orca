@@ -369,6 +369,8 @@ function volEdit(v, sens, tpl) {
   { const x = document.getElementById('vf_x'); if (x && tpl && x.value) { x.dataset.auto = 1; x.dataset.why = 'Repris de l\'arrivée (venait de ' + x.value + ') · modifiable'; } vTerrainAuto(); }
   // modification d'un vol : curseur sur l'heure du mouvement, tout sélectionné pour la retaper d'un coup
   if (!isNew) setTimeout(() => { const i = document.getElementById((v.sens === 'L' || v.sens === 'T') && v.rd ? 'vf_h2' : 'vf_h'); if (i) { i.focus(); i.select(); } }, 30);
+  // nouveau vol : le curseur est déjà dans l'immatriculation (sauf vol préparé à partir d'une arrivée : immat déjà remplie, on va à l'heure)
+  else setTimeout(() => { const i = document.getElementById(tpl ? 'vf_h' : 'vf_r'); if (i) { i.focus(); if (i.select) i.select(); } }, 30);
 }
 // vol local : date d'atterrissage automatique (lendemain si l'heure est plus petite) et durée du vol
 function vLocalCalc(e) { const mn = document.getElementById('vf_main'); if (!mn || !(mn.classList.contains('s-L') || mn.classList.contains('s-T') || mn.classList.contains('s-H'))) { const du = document.getElementById('vf_dur'); if (du) du.textContent = ''; return; }
