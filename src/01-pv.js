@@ -84,9 +84,10 @@ function sinceBox() {
   let last = null; for (let k = 1; k <= 45; k++) { const dt = E.addDays(date, -k), tt = effTds(dt); if (tt && tt.ctrls.some(c => c.tri === me)) { last = dt; break; } }
   if (!last) return '';
   const items = [];
-  for (let dt = E.addDays(last, 1); dt <= date; dt = E.addDays(dt, 1)) {
+  // jours entre ta dernière vacation et aujourd'hui (pas aujourd'hui : le PV du jour est déjà sous tes yeux)
+  for (let dt = E.addDays(last, 1); dt < date; dt = E.addDays(dt, 1)) {
     const d = S.days[dt] || {};
-    for (const ev of d.events || []) if (dt < date || ev.author !== me) items.push({ dt, t: ev.time, txt: ev.text, who: ev.author });
+    for (const ev of d.events || []) items.push({ dt, t: ev.time, txt: ev.text, who: ev.author });
     for (const m of d.med || []) items.push({ dt, t: m.bria, txt: `MEDEVAC ${m.ind || ''}${m.tot ? ' · TOT ' + m.tot : ''}`, who: m.ctrl, med: 1 });
     for (const [k, o] of Object.entries(d.obs || {})) if (o && !/^\s*RAS\.?\s*$/i.test(o)) items.push({ dt, t: '', txt: o, who: '', obs: 1 });
   }

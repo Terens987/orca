@@ -291,9 +291,10 @@ function sinceBox() {
   let last = null; for (let k = 1; k <= 45; k++) { const dt = E.addDays(date, -k), tt = effTds(dt); if (tt && tt.ctrls.some(c => c.tri === me)) { last = dt; break; } }
   if (!last) return '';
   const items = [];
-  for (let dt = E.addDays(last, 1); dt <= date; dt = E.addDays(dt, 1)) {
+  // jours entre ta dernière vacation et aujourd'hui (pas aujourd'hui : le PV du jour est déjà sous tes yeux)
+  for (let dt = E.addDays(last, 1); dt < date; dt = E.addDays(dt, 1)) {
     const d = S.days[dt] || {};
-    for (const ev of d.events || []) if (dt < date || ev.author !== me) items.push({ dt, t: ev.time, txt: ev.text, who: ev.author });
+    for (const ev of d.events || []) items.push({ dt, t: ev.time, txt: ev.text, who: ev.author });
     for (const m of d.med || []) items.push({ dt, t: m.bria, txt: `MEDEVAC ${m.ind || ''}${m.tot ? ' · TOT ' + m.tot : ''}`, who: m.ctrl, med: 1 });
     for (const [k, o] of Object.entries(d.obs || {})) if (o && !/^\s*RAS\.?\s*$/i.test(o)) items.push({ dt, t: '', txt: o, who: '', obs: 1 });
   }
@@ -3009,7 +3010,10 @@ function viewVOLS() {
         : `<span class="fc-ok">✓ ${isA(v) || v.sens === 'L' ? 'atterri' : v.sens === 'T' ? 'sorti' : v.sens === 'D' ? 'décollé' : 'fait'} ${ecart(v)}</span>`}</td>
       <td class="c-pz">${vSurPlateforme(v) && posteOf(v) ? `poste <b>${esc(posteOf(v))}</b>` : ''}</td></tr>`; };
   // à venir en haut (le prochain d'abord), puis réalisés (le plus récent d'abord)
-  const up = todo.slice().sort((x, y) => abs(x) - abs(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
+  // vols sans heure (vols locaux / départ préparés) : juste après le dernier mouvement horodaté du même avion, vols locaux avant le départ
+  const lastOf = {}; for (const v of L) if (vKey(v) && v.reg) lastOf[v.reg] = Math.max(lastOf[v.reg] || 0, abs(v));
+  const upK = v => vKey(v) ? abs(v) : (lastOf[v.reg] || 8.64e15) + (v.sens === 'D' ? 2 : 1);
+  const up = todo.slice().sort((x, y) => upK(x) - upK(y) || L.indexOf(x) - L.indexOf(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
   if (vSel && vSelDay !== vDate) vSel = null;
   const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Trajet</th><th class="c-usg">Expl.</th><th>Heure réelle</th><th></th></tr></thead>';
   const nRec = L.filter(v => v.src === 'copie' && v.prev).length, nPrev = L.filter(v => v.prev).length;
@@ -3039,7 +3043,7 @@ function viewVOLS() {
       for (const x of l) { if (x.sens === 'A') { if (pend) items.push({ kind: 'rot', a: pend, s: ab(pend), e: null }); pend = x; }
         else { if (pend) { let e = ab(x), est = 0; if (isNaN(e) && !isNaN(ab(pend))) { const se = solEnd(pend); if (se) { e = se; est = 1; } } items.push({ kind: 'rot', a: pend, d: x, s: ab(pend), e: isNaN(e) ? null : e, est }); pend = null; } else if (!isNaN(ab(x))) items.push({ kind: 'rot', d: x, s: null, e: ab(x) }); } }
       if (pend) { const se = isNaN(ab(pend)) ? null : solEnd(pend); items.push({ kind: 'rot', a: pend, s: ab(pend), e: se, est: se ? 1 : 0 }); } }
-    for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it.kind !== 'rot') continue; if (isNaN(it.s)) it.s = null; if (isNaN(it.e)) it.e = null; if (it.s == null && it.e == null) items.splice(i, 1); }
+    for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it.kind === 'oth' && (it.s == null || isNaN(it.s))) { items.splice(i, 1); continue; } if (it.kind !== 'rot') continue; if (isNaN(it.s)) it.s = null; if (isNaN(it.e)) it.e = null; if (it.s == null && it.e == null) items.splice(i, 1); }
     // vols locaux faits pendant le temps au sol d'un avion (ULM…) : dessinés dans sa barre, sur la même ligne
     for (const it of items.filter(x => x.kind === 'rot' && x.a && x.s != null)) { const rg = it.a.reg; if (!rg) continue;
       const end = it.e == null ? Infinity : it.e;
@@ -3255,6 +3259,7 @@ function volEdit(v, sens, tpl) {
     </div><div class="vdur" id="vf_dur"></div><label class="fchk" id="vf_shipw" hidden><input type="checkbox" name="ship" id="vf_ship"${v.ship ? ' checked' : ''}> Le navire (SHIP) est dans la CTR</label><div class="vdet" id="vf_det" hidden></div><span class="vhint" id="vf_utc"></span>
   </div>
   <div class="fg vform vnew" id="vf_new"${v.reg && !avion(v.reg) ? '' : ' hidden'}><p class="vnew-h">Nouvel avion</p><div><label for="vf_t">Type d'avion</label><input id="vf_t" name="typ" value="${esc(v.typ)}" list="vtypes" autocomplete="off" style="text-transform:uppercase" placeholder="ex. AT76"><datalist id="vtypes">${Object.entries(vTypes()).map(([t, x]) => `<option value="${esc(t)}">${x.m ? esc(x.m) + ' t · ' : ''}${x.n} avion${x.n > 1 ? 's' : ''} du parc</option>`).join('')}</datalist></div><div><label for="vf_m">Masse (tonnes)</label><input id="vf_m" name="mtow" value="${esc(v.mtow)}" inputmode="decimal"><p class="note" id="vf_mh"></p></div></div>
+  ${isNew && !tpl ? `<label class="fchk vlocopt" id="vf_locw"${v.sens === 'A' ? '' : ' hidden'}><input type="checkbox" name="locs" id="vf_loc"> ✈ Il fera des vols locaux <small>· tu choisis combien après « Enregistrer »</small></label>` : ''}
   <details class="vmore"><summary>Plus de détails <span class="vres" id="vf_res">${esc(vResume(v.comp, v.fr, v.com, v.tag))}</span></summary><div class="fg vform">
     <div><label for="vf_u">Usager</label><input id="vf_u" name="comp" value="${esc(v.comp)}"></div>
     <div><label for="vf_f">Règles</label><select id="vf_f" name="fr">${[['I', 'IFR'], ['V', 'VFR'], ['Y', 'Y'], ['Z', 'Z']].map(([k, l]) => `<option value="${k}" ${v.fr === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -3276,8 +3281,7 @@ function volEdit(v, sens, tpl) {
     if (!isNew) S.vols[v.d] = (S.vols[v.d] || []).filter(x => x.id !== v.id);
     if (isNew) n.ponct = 1; (S.vols[n.d] ||= []).push(n); learnAvion(n); save(); render(); toast(fd._hors ? `Enregistré comme ${VSENS[sens].charAt(0).toLowerCase() + VSENS[sens].slice(1)}` : tpl && tpl.apL ? 'Vol local enregistré' : tpl ? 'Départ prévu enregistré' : isNew ? 'Vol enregistré' : 'Vol modifié');
     // arrivée ponctuelle : on propose tout de suite son départ, pré-rempli
-    const apL = isNew && !tpl && sens === 'A' && (vRegle(n.reg, n.comp, n.typ) || {}).apres === 'L';   // règle : après l'arrivée de cet avion, on enchaîne d'habitude sur un vol local
-    if (apL) setTimeout(() => volEdit(null, 'L', { id: uid(), d: n.d, sens: 'L', hd: '', ha: '', reg: n.reg, cs: n.cs, comp: n.comp, typ: n.typ, mtow: n.mtow, from: OACI, to: OACI, fr: n.fr, com: n.com, tag: 0, apL: 1 }), 350);
+    if (isNew && !tpl && sens === 'A' && fd.locs) setTimeout(() => vLocCount(n), 350);
     else if (isNew && !tpl && sens === 'A') setTimeout(() => volEdit(null, 'D', { id: uid(), d: n.d, jour: vJour(n), sens: 'D', hd: '', ha: '', reg: n.reg, cs: n.cs, comp: n.comp, typ: n.typ, mtow: n.mtow, from: OACI, to: n.from, fr: n.fr, com: n.com, tag: 0, prev: 1 }), 350);
   }, isNew ? '' : `<button type="button" class="danger" data-vdel="${v.d}|${v.id}">Supprimer</button>`, 'Enregistrer');
   vUtcHint(); vSaveLabel(v.sens); vLocalCalc(); vHorsCalc();
@@ -3641,7 +3645,8 @@ function vTerrainAuto() { const mn = document.getElementById('vf_main'), f = mn 
   const chips = (id, fld) => { const i = document.getElementById(id), h = document.getElementById(id + 'h'); if (!i || !h) return; let c = document.getElementById(id + 's'); if (!c) { h.insertAdjacentHTML('afterend', `<div class="vsouv" id="${id}s"></div>`); c = document.getElementById(id + 's'); }
     if (!fld || s === 'H' || s === 'L') { c.innerHTML = ''; return; } const top = vSouvent(comp, reg, s, fld);
     c.innerHTML = top.length ? '<span>Souvent :</span>' + top.map(t => `<button type="button" data-vsouv="${id}|${esc(t)}" aria-pressed="${i.value.toUpperCase().trim() === t}">${esc(t)}</button>`).join('') : ''; };
-  chips('vf_x', s === 'A' || s === 'T' ? 'from' : s === 'D' ? 'to' : ''); chips('vf_y', s === 'T' ? 'to' : ''); }
+  chips('vf_x', s === 'A' || s === 'T' ? 'from' : s === 'D' ? 'to' : ''); chips('vf_y', s === 'T' ? 'to' : '');
+  const lw = document.getElementById('vf_locw'), lc = document.getElementById('vf_loc'); if (lw) { lw.hidden = s !== 'A'; if (lc && !lc.dataset.touched) lc.checked = !!(r && r.apres === 'L'); } }
 function vSouvent(comp, reg, sens, fld) { const n = {}, rg = (reg || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   for (const d in S.vols) for (const x of S.vols[d]) { if (x.sens !== sens || !(comp ? x.comp === comp : rg && x.reg === rg)) continue; const t = vAD(x[fld]); if (t && t !== OACI) n[t] = (n[t] || 0) + 1; }
   return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]); }
@@ -3666,6 +3671,22 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => { const d = e.target.closest('[data-vrgdel]'); if (!d || !isChef()) return; S.vregles = (S.vregles || []).filter((_, k) => k !== +d.dataset.vrgdel); save(); close(); render(); toast("Règle supprimée"); });
 
 document.addEventListener('click', e => { const t = e.target.closest('[data-vrgtri]'); if (!t) return; vRgTri = t.dataset.vrgtri; render(); });
+
+document.addEventListener('change', e => { if (e.target.id === 'vf_loc') e.target.dataset.touched = 1; });
+// après une arrivée « avec vols locaux » : combien ? on prépare d'un coup les vols locaux (prévus, sans heure) et le départ
+function vLocCount(a) {
+  const rg = vRegle(a.reg, a.comp, a.typ) || {}, dest = rg.d || a.from || '';
+  const prev = n => `<b>Sera préparé dans la liste :</b>${Array.from({ length: n }, (_, k) => `<br>· Vol local L${k + 1} · prévu`).join('')}<br>· Départ${dest ? ' vers ' + esc(vAD(dest)) : ''} · prévu`;
+  modal(`${esc(a.reg || a.cs)} est arrivé${a.ha ? ' à ' + esc(a.ha) : ''}`, `<p style="font-size:16px;margin:4px 0 12px">Combien de vols locaux a-t-il prévus ?</p>
+    <div class="vchips vlocn">${[0, 1, 2, 3, 4, 5].map(k => `<label class="vchip"><input type="radio" name="n" value="${k}"${k === 1 ? ' checked' : ''} hidden><span>${k}</span></label>`).join('')}</div>
+    <div class="vlocp" id="vlocp">${prev(1)}</div><p class="note">Ensuite, touche « Maintenant » sur chaque vol local au décollage puis à l'atterrissage, et sur le départ quand il part.</p>`, fd => {
+      const n = Math.max(0, Math.min(9, +fd.n || 0)), base = { d: a.d, reg: a.reg, cs: a.cs, comp: a.comp, typ: a.typ, mtow: a.mtow, fr: a.fr, com: a.com, tag: 0, prev: 1, hd: '', ha: '', by: S.user, at: stamp() };
+      const L = S.vols[a.d] ||= [];
+      for (let k = 0; k < n; k++) L.push(Object.assign({}, base, { id: uid(), sens: 'L', from: OACI, to: OACI }));
+      L.push(Object.assign({}, base, { id: uid(), sens: 'D', jour: vJour(a), from: OACI, to: vAD(dest) || '' }));
+      save(); render(); toast(n ? `${n} vol${n > 1 ? 's' : ''} loca${n > 1 ? 'ux' : 'l'} et le départ préparés` : 'Départ préparé'); }, '', 'Préparer les vols');
+  document.querySelectorAll('.vlocn input').forEach(i => i.addEventListener('change', () => { document.getElementById('vlocp').innerHTML = prev(+i.value); }));
+}
 // =====================================================================
 // ENVOIS AUX SUBDIVISIONS : PV de la semaine (envoyé le lundi suivant)
 // =====================================================================
