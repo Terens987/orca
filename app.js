@@ -519,7 +519,7 @@ function pvMerge(x, d) {
   if (d.insp) { x.insp ||= {}; for (const k in d.insp) if (!x.insp[k] || !x.insp[k].time) x.insp[k] = d.insp[k]; }
   if (d.events) { x.events ||= []; const have = new Set(x.events.map(e => (e.text || '').trim().toLowerCase())); const tm = v => { const m = /^(\d\d):(\d\d)$/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : null; }, near = (a, b) => { a = tm(a); b = tm(b); return a == null || b == null || Math.abs(a - b) <= 60; };
     const rw = [...x.events.filter(e => e.rwycc).map(e => ({ v: e.rwycc, t: e.time })), ...Object.values(x.insp || {}).filter(i => i && i.rwycc).map(i => ({ v: i.rwycc, t: i.time }))];
-    for (const e of d.events) { if (have.has(e.text.trim().toLowerCase())) continue; if (e.rwycc && rw.some(r => r.v === e.rwycc && near(r.t, e.time))) continue; x.events.push(e); } }
+    for (const e of d.events) { if (have.has(e.text.trim().toLowerCase())) continue; if (e.rwycc && rw.some(r => r.v === e.rwycc && (e.notime || near(r.t, e.time)))) continue; x.events.push(e); } }
   if (d.ats && !(x.ats || []).length) x.ats = d.ats;
   if (d.lundiDone) { x.lundiDone ||= {}; for (const k in d.lundiDone) if (!x.lundiDone[k]) x.lundiDone[k] = d.lundiDone[k]; }
   if (d.pvSent && !x.pvSent) x.pvSent = d.pvSent;

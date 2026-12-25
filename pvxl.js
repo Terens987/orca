@@ -95,7 +95,7 @@
       const ev = { id: pre + day.events.length, time: t || lastT || priseT || '', text: txt, author: '(PV)', at: 'import' };
       // RCC = RWYCC (Runway Condition Code) : reconnu comme une mise à jour du RWYCC
       const rc = txt.match(/^\s*(?:RCC|RWYCC)\b\s*:?\s*(\d)(?:\s*\/\s*(\d)\s*\/\s*(\d))?\s*(.*)$/i);
-      if (rc) { ev.rwycc = rc[2] ? [rc[1], rc[2], rc[3]].join('/') : [rc[1], rc[1], rc[1]].join('/'); ev.note = rc[4].replace(/^[:\-–\s]+/, ''); ev.text = 'RWYCC ' + ev.rwycc + (ev.note ? ' : ' + ev.note : ''); }
+      if (rc) { if (!t) ev.notime = 1; ev.rwycc = rc[2] ? [rc[1], rc[2], rc[3]].join('/') : [rc[1], rc[1], rc[1]].join('/'); ev.note = rc[4].replace(/^[:\-–\s]+/, ''); ev.text = 'RWYCC ' + ev.rwycc + (ev.note ? ' : ' + ev.note : ''); }
       day.events.push(ev);
     }
     for (const c of ctrls) {
