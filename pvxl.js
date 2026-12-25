@@ -92,7 +92,11 @@
       }
       let txt = b; if (typeof a === 'string' && /^\d{3,4}-\d{3,4}$/.test(a.trim())) txt = a.trim() + ' ' + b;
       if (t) lastT = t;
-      day.events.push({ id: pre + day.events.length, time: t || lastT || priseT || '', text: txt, author: '(PV)', at: 'import' });
+      const ev = { id: pre + day.events.length, time: t || lastT || priseT || '', text: txt, author: '(PV)', at: 'import' };
+      // RCC = RWYCC (Runway Condition Code) : reconnu comme une mise à jour du RWYCC
+      const rc = txt.match(/^\s*(?:RCC|RWYCC)\b\s*:?\s*(\d)(?:\s*\/\s*(\d)\s*\/\s*(\d))?\s*(.*)$/i);
+      if (rc) { ev.rwycc = rc[2] ? [rc[1], rc[2], rc[3]].join('/') : [rc[1], rc[1], rc[1]].join('/'); ev.note = rc[4].replace(/^[:\-–\s]+/, ''); ev.text = 'RWYCC ' + ev.rwycc + (ev.note ? ' : ' + ev.note : ''); }
+      day.events.push(ev);
     }
     for (const c of ctrls) {
       const s = c.segs;
