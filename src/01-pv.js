@@ -293,21 +293,22 @@ async function pvImportFiles(files) {
     if (r.iso > today) st = 'later';
     else if (!r.filled) st = 'blank';
     else if (empty) st = 'new';
-    else { const m = pvMerge(JSON.parse(JSON.stringify(x)), r.day); st = JSON.stringify(m) === JSON.stringify(x) ? 'same' : 'merge'; }
+    else { const m = pvMerge(Object.assign(JSON.parse(JSON.stringify(x)), { iso: r.iso }), r.day); delete m.iso; st = JSON.stringify(m) === JSON.stringify(x) ? 'same' : 'merge'; }
     plan.push({ r, st });
   }
   const L = { new: ['Ajouté', 'ok'], merge: ['Complété (ce qui est déjà saisi dans ORCA est gardé)', 'ok'], same: ['Déjà à jour', ''], later: ['Ignoré : jour à venir', ''], blank: ['Ignoré : feuille vide', ''] };
   const todo = plan.filter(p => p.st === 'new' || p.st === 'merge');
   modal('Intégrer le PV Excel', `<table class="ltab"><tbody>${plan.map(p => `<tr><td><b>${DJ[dow(p.r.iso)]} ${shortDate(p.r.iso)}</b></td><td>${p.r.ctrls.map(t => triTag(t)).join(' ')}</td><td class="${L[p.st][1] ? 'okc' : 'note'}">${L[p.st][0]}</td></tr>`).join('')}</tbody></table>
     <p class="note">${todo.length ? todo.length + ' jour(s) seront mis à jour, puis envoyés à la base.' : 'Rien de nouveau à intégrer.'}</p>`, todo.length ? () => {
-      for (const p of todo) { const x = S.days[p.r.iso]; S.days[p.r.iso] = p.st === 'new' ? Object.assign(p.r.day, x && x.hist ? { hist: x.hist } : {}) : pvMerge(x, p.r.day); log(S.days[p.r.iso], 'import', 'PV Excel intégré', '', xs.map(f => f.name).join(', ')); }
+      for (const p of todo) { const x = S.days[p.r.iso]; if (p.st === 'new' && tdsFor(p.r.iso)) delete p.r.day.tds; S.days[p.r.iso] = p.st === 'new' ? Object.assign(p.r.day, x && x.hist ? { hist: x.hist } : {}) : pvMerge(Object.assign(x, { iso: p.r.iso }), p.r.day); delete S.days[p.r.iso].iso; log(S.days[p.r.iso], 'import', 'PV Excel intégré', '', xs.map(f => f.name).join(', ')); }
       save(); render(); toast(todo.length + ' jour(s) de PV intégré(s)');
     } : null, '', 'Intégrer');
 }
 // fusion : ce qui est saisi dans ORCA prime, le PV Excel complète
 function pvMerge(x, d) {
   x.imported = 1;
-  if (!x.tds && d.tds) x.tds = d.tds;
+  // le TdS du PV Excel ne remplace jamais le TdS officiel d'ORCA (sinon l'ISO, l'extension et le MEDEVAC sont faussés)
+  if (!x.tds && d.tds && !(x.iso && tdsFor(x.iso))) x.tds = d.tds;
   if (d.prise && !(x.prise && (x.prise.controle || x.prise.situation))) x.prise = d.prise;
   if (d.insp) { x.insp ||= {}; for (const k in d.insp) if (!x.insp[k] || !x.insp[k].time) x.insp[k] = d.insp[k]; }
   if (d.events) { x.events ||= []; const have = new Set(x.events.map(e => (e.text || '').trim().toLowerCase())); const tm = v => { const m = /^(\d\d):(\d\d)$/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : null; }, near = (a, b) => { a = tm(a); b = tm(b); return a == null || b == null || Math.abs(a - b) <= 60; };
