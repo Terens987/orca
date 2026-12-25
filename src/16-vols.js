@@ -519,7 +519,7 @@ const STRIP_CSS = `.sp-f{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.sp
 .sp-pair .sp-id{flex-basis:150px}.sp-pair .sp-c{flex-basis:46px}.sp-pair .sp-w{flex-basis:96px}.sp-pair .sp-tw{flex-basis:80px}.sp-pair .sp-1{flex-basis:80px}.sp-pair .sp-cs{font-size:18px;left:24px}`;
 function vStripsOpen() { if (!document.getElementById('spcss')) document.head.insertAdjacentHTML('beforeend', `<style id="spcss">${STRIP_CSS}#dlg.dlg-wide{max-width:980px;width:96vw}</style>`);
   const dl = new Date(vDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  modal('Strips du ' + dl, `<div id="spbox">${vStripsHTML()}</div>`, null, '<button type="button" data-vstripp>Imprimer</button>', 'Fermer'); const d = document.getElementById('dlg'); if (d) d.classList.add('dlg-wide'); }
+  modal('Strips du ' + dl, `<div id="spbox">${vStripsHTML()}</div>`, null, '', 'Fermer'); const d = document.getElementById('dlg'); if (d) d.classList.add('dlg-wide'); }
 document.addEventListener('click', e => {
   if (e.target.closest('[data-vstrips]')) { e.stopPropagation(); if (e.target.closest('.vselt .chip') && vSel && vSel.size) vStripF = 'sel'; else if (vStripF === 'sel') vStripF = 'all'; return vStripsOpen(); }
   const f = e.target.closest('[data-vstripf]'); if (f) { e.stopPropagation(); vStripF = f.dataset.vstripf; const b = document.getElementById('spbox'); if (b) b.innerHTML = vStripsHTML(); return; }
