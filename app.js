@@ -2917,21 +2917,27 @@ function viewVOLS() {
   const verb = v => isA(v) ? 'Atterri' : v.sens === 'D' || v.sens === 'S' ? 'Décollé' : 'Terminé';
   // arrivée / départ : la couleur dit déjà le sens, pas de flèche ; les autres vols gardent provenance → destination
   const dirAD = v => v.sens === 'A' ? (vAD(v.from) || '?') : v.sens === 'D' ? (vAD(v.to) || '?') : v.sens === 'L' ? 'local' : (vAD(v.from) || '?') + ' → ' + (vAD(v.to) || '?');
+  // trajet : l'heure collée au terrain concerné (NTTB pour une arrivée ou un départ, les deux terrains sinon) ; heure réelle si faite, sinon prévue
+  const trajet = v => { const ad = x => `<span class="tj-ad${x === OACI ? ' me' : ''}">${esc(x || '?')}</span>`, h = x => x ? `<span class="tj-t">${x}</span>` : '', ar = '<span class="tj-ar">→</span>';
+    if (v.sens === 'A') return `${ad(vAD(v.from))}${ar}${ad(OACI)} ${h(v.ha)}`;
+    if (v.sens === 'D') return `${ad(OACI)} ${h(v.hd)}${ar}${ad(vAD(v.to))}`;
+    if (v.sens === 'L') return `${ad(OACI)} ${h(v.hd)}${ar}${ad(OACI)} ${h(v.ha)}`;
+    return `${h(v.hd)} ${ad(vAD(v.from))}${ar}${ad(vAD(v.to))} ${h(v.ha)}`; };
   const row = v => { const a = avion(v.reg), t = vKey(v), hp = v.prev ? t : v.hp, k = kind(v);
     const typ = v.typ || (a && a.typ) || '', usg = S.usagers[v.comp || (a && a.comp)] || v.comp || '';
     return `<tr class="${k} ${v.prev ? 'todo' : 'done'}${late(v) ? ' late' : ''}${v === next ? ' next' : ''}" id="vr_${v.id}" data-vedit="${v.d}|${v.id}">
-      <td class="dt mut">${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</td><td class="t">${hp || '<span class="mut">—</span>'}</td>
-      <td><span class="vk ${k}">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span></td>
-      <td><b>${esc(v.cs || v.reg || '—')}</b>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}</td>
-      <td>${esc(v.cs ? v.reg : '')} <span class="mut">${esc(typ)}</span></td>
-      <td>${esc(dirAD(v))}</td>
+      <td class="dt mut c-dt">${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</td>
+      <td class="c-ty"><span class="vk ${k}">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span></td>
+      <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}</td>
+      <td class="c-av">${esc(v.cs ? v.reg : '')} <span class="mut">${esc(typ)}</span></td>
+      <td class="c-tr">${trajet(v)}</td>
       <td class="mut c-usg">${esc(usg)}</td>
       <td class="c-real">${v.prev
         ? `<form class="fc-real" data-vreal="${v.d}|${v.id}"><label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5" data-verb="${verb(v)}"><button type="submit">${verb(v)} maintenant</button></form>${late(v) ? '<span class="late-t">en retard</span>' : ''}`
-        : `<span class="fc-ok"><b>${t || '--:--'}</b> ${ecart(v)}</span>`}</td></tr>`; };
+        : `<span class="fc-ok">✓ ${isA(v) ? 'atterri' : v.sens === 'D' ? 'décollé' : 'fait'} ${ecart(v)}</span>`}</td></tr>`; };
   // à venir en haut (le prochain d'abord), puis réalisés (le plus récent d'abord)
   const up = todo.slice().sort((x, y) => abs(x) - abs(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
-  const head = '<thead><tr><th>Date UTC</th><th>Prévu</th><th>Type</th><th>Vol</th><th>Avion</th><th>De / vers</th><th class="c-usg">Exploitant</th><th>Heure réelle UTC</th></tr></thead>';
+  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Avion</th><th>Trajet</th><th class="c-usg">Exploitant</th><th>Heure réelle</th></tr></thead>';
   const table = (title, list) => list.length ? `<h2 class="vsec">${title} <span>${list.length}</span></h2><div class="vtbl"><table class="vft">${head}<tbody>${list.map(row).join('')}</tbody></table></div>` : '';
   // frise de la journée : ouverture ATS (élargie aux vols hors horaires), une piste arrivées, une piste départs
   // frise : une pastille par avion. Arrivée + départ du même avion = une barre (temps au sol), point vert à gauche, rouge à droite.
