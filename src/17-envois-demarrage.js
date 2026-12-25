@@ -38,13 +38,18 @@ window.CABB = { replace(n) { S = n; try { localStorage.setItem(KEY, JSON.stringi
     day = todayISO(); date = day; vDate = null; vMonth = null; hMonth = null; pMonth = null; vSel = null;
     if (document.getElementById('dlg')) pendingRender = true; else render(); }); })();
 // ---------- toute l'appli est une zone de dépôt : PV Excel → PV ; programme, planning des postes, STATADS (PDF/CSV) → vérification puis intégration
-(() => { let n = 0; const ov = () => document.getElementById('dropov') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'dropov', innerHTML: '<div><b>Dépose le document ici</b><span>Programme des vols, planning des postes, fichier STATADS ou PV Excel : ORCA le reconnaît et te montre ce qui sera intégré.</span></div>' });
-  const isFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
-  document.addEventListener('dragenter', e => { if (!isFiles(e) || (e.target.closest && e.target.closest('#pvdrop'))) return; n++; ov().classList.add('on'); });
-  document.addEventListener('dragover', e => { if (isFiles(e)) e.preventDefault(); });
-  document.addEventListener('dragleave', e => { if (!isFiles(e)) return; n = Math.max(0, n - 1); if (!n) ov().classList.remove('on'); });
-  document.addEventListener('drop', e => { if (!isFiles(e)) return; n = 0; ov().classList.remove('on'); if (e.target.closest && e.target.closest('#pvdrop')) return; e.preventDefault();
-    const fs = [...e.dataTransfer.files], xl = fs.filter(f => /\.xlsx$/i.test(f.name)), docs = fs.filter(f => !/\.xlsx$/i.test(f.name));
+// Les pièces jointes glissées depuis Outlook arrivent comme « fichiers virtuels » : leur type n'est pas toujours annoncé pendant le survol,
+// donc on accepte tout dépôt venu de l'extérieur de la page et on lit les fichiers au moment du dépôt.
+(() => { let n = 0, inner = false; const ov = () => document.getElementById('dropov') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'dropov', innerHTML: '<div><b>Dépose le document ici</b><span>Programme des vols, planning des postes, fichier STATADS ou PV Excel : ORCA le reconnaît et te montre ce qui sera intégré.</span></div>' });
+  const outside = e => !inner && e.dataTransfer && ![...(e.dataTransfer.types || [])].every(t => t === 'text/plain' || t === 'text/html');
+  const files = dt => { const fs = [...(dt.files || [])]; if (fs.length) return fs; return [...(dt.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean); };
+  document.addEventListener('dragstart', () => { inner = true; }); document.addEventListener('dragend', () => { inner = false; });
+  document.addEventListener('dragenter', e => { if (!outside(e) || (e.target.closest && e.target.closest('#pvdrop'))) return; n++; ov().classList.add('on'); });
+  document.addEventListener('dragover', e => { if (!outside(e)) return; e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch (err) { } });
+  document.addEventListener('dragleave', e => { if (!outside(e)) return; n = Math.max(0, n - 1); if (!n) ov().classList.remove('on'); });
+  document.addEventListener('drop', e => { if (!outside(e)) return; n = 0; ov().classList.remove('on'); if (e.target.closest && e.target.closest('#pvdrop')) return; e.preventDefault();
+    const fs = files(e.dataTransfer); if (!fs.length) return toast('Aucun fichier reçu : enregistre la pièce jointe puis dépose-la, ou utilise « Importer un document »');
+    const xl = fs.filter(f => /\.xlsx$/i.test(f.name)), docs = fs.filter(f => !/\.xlsx$/i.test(f.name));
     if (xl.length) { if (window.parsePVxlsx) pvImportFiles(xl); else toast('Lecture des PV Excel indisponible ici'); }
     if (docs.length) { if ((location.hash || '') !== '#vols') location.hash = '#vols'; setTimeout(() => volsImportDocs(docs), 150); } }); })();
 // ---------- menu de gauche : réduit aux icônes (déplié au survol), ou épinglé déplié
