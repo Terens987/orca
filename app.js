@@ -3538,10 +3538,10 @@ window.CABB = { replace(n) { S = n; try { localStorage.setItem(KEY, JSON.stringi
   const files = dt => { const fs = [...(dt.files || [])]; if (fs.length) return fs; return [...(dt.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean); };
   document.addEventListener('dragstart', () => { inner = true; }); document.addEventListener('dragend', () => { inner = false; });
   document.addEventListener('dragenter', e => { if (!outside(e) || (e.target.closest && e.target.closest('#pvdrop'))) return; n++; ov().classList.add('on'); });
-  document.addEventListener('dragover', e => { if (!outside(e)) return; e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch (err) { } });
+  document.addEventListener('dragover', e => { if (!outside(e)) return; e.preventDefault(); try { const a = (e.dataTransfer.effectAllowed || 'all').toLowerCase(); e.dataTransfer.dropEffect = a === 'all' || a === 'uninitialized' || a.includes('copy') ? 'copy' : a.includes('move') ? 'move' : a.includes('link') ? 'link' : 'copy'; } catch (err) { } });
   document.addEventListener('dragleave', e => { if (!outside(e)) return; n = Math.max(0, n - 1); if (!n) ov().classList.remove('on'); });
   document.addEventListener('drop', e => { if (!outside(e)) return; n = 0; ov().classList.remove('on'); if (e.target.closest && e.target.closest('#pvdrop')) return; e.preventDefault();
-    const fs = files(e.dataTransfer); if (!fs.length) return toast('Aucun fichier reçu : enregistre la pièce jointe puis dépose-la, ou utilise « Importer un document »');
+    const fs = files(e.dataTransfer); if (!fs.length) { const u = (e.dataTransfer.getData && (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'))) || ''; return toast(/^https?:/.test(u) ? 'Outlook a envoyé un lien et pas le fichier : télécharge la pièce jointe, puis glisse-la depuis la barre de téléchargements' : 'Aucun fichier reçu : enregistre la pièce jointe puis dépose-la, ou utilise « Importer un document »'); }
     const xl = fs.filter(f => /\.xlsx$/i.test(f.name)), docs = fs.filter(f => !/\.xlsx$/i.test(f.name));
     if (xl.length) { if (window.parsePVxlsx) pvImportFiles(xl); else toast('Lecture des PV Excel indisponible ici'); }
     if (docs.length) { if ((location.hash || '') !== '#vols') location.hash = '#vols'; setTimeout(() => volsImportDocs(docs), 150); } }); })();
