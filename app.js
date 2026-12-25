@@ -3249,6 +3249,7 @@ document.addEventListener('input', e => { if (e.target.id !== 'vf_t') return; co
   else if (m.dataset.auto && !x) { m.value = ''; delete m.dataset.auto; if (h) h.textContent = ''; } });
 document.addEventListener('input', e => { if (e.target.id === 'vf_m') { delete e.target.dataset.auto; const h = document.getElementById('vf_mh'); if (h) h.textContent = ''; } });
 // immatriculation saisie (ou 2 dernières lettres) → complète le reste comme STATADS
+document.addEventListener('input', e => { if (e.target.id !== 'vf_r') return; const r = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), nw = document.getElementById('vf_new'); if (nw && r.length >= 5) nw.hidden = !!avion(r); else if (nw && !r) nw.hidden = true; });
 document.addEventListener('change', e => {
   if (e.target.id !== 'vf_r') return; const f = e.target.form; let r = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (r.length <= 3) { const m = Object.keys(S.avions).filter(x => x.slice(3).includes(r) || x.endsWith(r)); if (m.length === 1) r = m[0]; }
