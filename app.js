@@ -2971,7 +2971,7 @@ const vSaveLabel = s => { const b = document.querySelector('#ov .pri, #dlg .pri'
 function learnAvion(v) { if (!v.reg) return; const a = S.avions[v.reg] ||= {}; for (const k of ['comp', 'typ', 'mtow', 'fr']) if (v[k]) a[k] = v[k]; a.com = v.com ? 1 : 0; }
 
 function viewVOLS() {
-  const today = todayISO(); vDate ||= today; vMonth ||= today.slice(0, 7);
+  const today = todayISO(); if (!/^\d{4}-\d\d-\d\d$/.test(vDate || '') || isNaN(Date.parse(vDate))) vDate = today; vMonth ||= today.slice(0, 7);
   const tabs = [['jour', 'Journée'], ['liste', 'Historique'], ['bilan', 'Bilan du mois'], ['parc', 'Avions et exploitants']];
   const nav = `<nav class="vtabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${vTab === k}" data-vtab="${k}">${l}</button>`).join('')}</nav>`;
   if (vTab !== 'jour') return `<div class="top"><h1>Vols</h1></div>${nav}` + (vTab === 'liste' ? volsListe() : vTab === 'bilan' ? volsBilan() : volsParc());
@@ -3353,7 +3353,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'vfq') { vFilt.q = e.target.value; vPage = 0; return render(); }
   if (e.target.id === 'vpq') { vFilt.pq = e.target.value; return render(); }
   if (e.target.id === 'vuq') { vFilt.uq = e.target.value; return render(); }
-  if (e.target.id === 'vpick' && e.target.value) { vDate = e.target.value; return render(); }
+  if (e.target.id === 'vpick' && /^\d{4}-\d\d-\d\d$/.test(e.target.value)) { vDate = e.target.value; return render(); }
   if (e.target.id === 'vprogf') return volsImportDocs([...e.target.files]);
   if (e.target.id === 'vimpcsv' && e.target.files[0]) return volsImportStatads(e.target.files[0]);
   if (e.target.id === 'vimpav' && e.target.files[0]) return e.target.files[0].arrayBuffer().then(b => { const t = new TextDecoder('windows-1252').decode(b); let n = 0;
@@ -3615,7 +3615,8 @@ function volsPvHint(dt, r) {
   if (first && r && r.tdsStart != null && lm(first) < r.tdsStart && !r.mainOuv) warn.push(`${esc(first.cs || first.reg)} ${first.sens === 'A' ? 'arrivé' : 'parti'} à ${F(lm(first))} LT, avant l'ouverture prévue (${F(r.tdsStart)}) : ouverture anticipée à saisir ?`);
   return `<div class="pvvols${warn.length ? ' warn' : ''}"><a href="#vols" data-vgo="${dt}">✈ <b>${L.filter(v => v.sens === 'A').length}</b> arrivée(s) · <b>${L.filter(v => v.sens === 'D').length}</b> départ(s)${last ? ` · dernier mouvement ${F(lm(last))} LT` : ''}${P ? ` · <span class="hc-todo">${P} encore prévu(s)</span>` : ''}</a>${warn.map(w => `<div class="pvvw">⚠ ${w} <button type="button" data-a="newext">Saisir</button></div>`).join('')}</div>`;
 }
-document.addEventListener('click', e => { const g = e.target.closest('[data-vgo]'); if (g) { vDate = g.dataset.vgo; vTab = 'jour'; } });
+// lien vers une journée (data-vgo = date) ; sur la frise, data-vgo porte l'identifiant d'un vol : on ne touche pas à la date
+document.addEventListener('click', e => { const g = e.target.closest('[data-vgo]'); if (g && /^\d{4}-\d\d-\d\d$/.test(g.dataset.vgo)) { vDate = g.dataset.vgo; vTab = 'jour'; } });
 
 // ---------- terrains par défaut : règles par exploitant (option jets) ou par avion, modifiables par le chef CA / intérim / admin (S.vregles)
 const VJETS0 = 'C500 C501 C510 C525 C25A C25B C25C C25M C550 C551 C560 C56X C650 C680 C68A C700 C750 E50P E55P E545 E550 E35L E135 FA10 FA20 FA50 FA7X FA8X F900 F2TH GLEX GL5T GL7T GLF4 GLF5 GLF6 G150 G280 LJ35 LJ45 LJ60 LJ75 CL30 CL35 CL60 H25B BE40 PRM1 PC24 HDJT SF50 B737 BBJ A319 A320';
