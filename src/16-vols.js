@@ -55,7 +55,7 @@ const vSaveLabel = s => { const b = document.querySelector('#ov .pri, #dlg .pri'
 function learnAvion(v) { if (!v.reg) return; const a = S.avions[v.reg] ||= {}; for (const k of ['comp', 'typ', 'mtow', 'fr']) if (v[k]) a[k] = v[k]; a.com = v.com ? 1 : 0; }
 
 function viewVOLS() {
-  const today = todayISO(); vDate ||= today; vMonth ||= (() => { const p = new Date(+today.slice(0, 4), +today.slice(5, 7) - 2, 1); return p.getFullYear() + '-' + pad(p.getMonth() + 1); })();
+  const today = todayISO(); vDate ||= today; vMonth ||= today.slice(0, 7);
   const tabs = [['jour', 'Journée'], ['liste', 'Historique'], ['bilan', 'Bilan du mois'], ['parc', 'Avions et exploitants']];
   const nav = `<nav class="vtabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${vTab === k}" data-vtab="${k}">${l}</button>`).join('')}</nav>`;
   if (vTab !== 'jour') return `<div class="top"><h1>Vols</h1></div>${nav}` + (vTab === 'liste' ? volsListe() : vTab === 'bilan' ? volsBilan() : volsParc());
@@ -79,10 +79,11 @@ function viewVOLS() {
     return `${h(v.hd)} ${ad(vAD(v.from))}${ar}${ad(vAD(v.to))} ${h(v.ha)}`; };
   const row = v => { const a = avion(v.reg), t = vKey(v), hp = v.prev ? t : v.hp, k = kind(v);
     const typ = v.typ || (a && a.typ) || '', usg = S.usagers[v.comp || (a && a.comp)] || v.comp || '';
-    return `<tr class="${k} ${v.prev ? 'todo' : 'done'}${late(v) ? ' late' : ''}${v === next ? ' next' : ''}" id="vr_${v.id}" data-vedit="${v.d}|${v.id}">
+    const ck = vSel && vSel.has(v.id);
+    return `<tr class="${k} ${v.prev ? 'todo' : 'done'}${late(v) ? ' late' : ''}${v === next ? ' next' : ''}${ck ? ' sel' : ''}" id="vr_${v.id}" data-vedit="${v.d}|${v.id}">${vSel ? `<td class="c-ck"><input type="checkbox" aria-label="Sélectionner ce vol" data-vck="${v.id}"${ck ? ' checked' : ''}></td>` : ''}
       <td class="dt mut c-dt">${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</td>
       <td class="c-ty"><span class="vk ${k}">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span></td>
-      <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}</td>
+      <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}${v.src === 'copie' && v.prev ? '<span class="vrec">recopié</span>' : ''}</td>
       <td class="c-av">${esc(v.cs ? v.reg : '')} <span class="mut">${esc(typ)}</span></td>
       <td class="c-tr">${trajet(v)}</td>
       <td class="mut c-usg">${esc(usg)}</td>
@@ -92,7 +93,12 @@ function viewVOLS() {
       <td class="c-pz">${vSurPlateforme(v) && posteOf(v) ? `poste <b>${esc(posteOf(v))}</b>` : ''}</td></tr>`; };
   // à venir en haut (le prochain d'abord), puis réalisés (le plus récent d'abord)
   const up = todo.slice().sort((x, y) => abs(x) - abs(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
-  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Avion</th><th>Trajet</th><th class="c-usg">Exploitant</th><th>Heure réelle</th><th></th></tr></thead>';
+  if (vSel && vSelDay !== vDate) vSel = null;
+  const head = (vSel ? '<thead><tr><th class="c-ck"></th>' : '<thead><tr>') + '<th>Date</th><th>Type</th><th>Vol</th><th>Avion</th><th>Trajet</th><th class="c-usg">Exploitant</th><th>Heure réelle</th><th></th></tr></thead>';
+  const nRec = L.filter(v => v.src === 'copie' && v.prev).length, nPrev = L.filter(v => v.prev).length;
+  const selBar = !L.length ? '' : vSel ? `<div class="vselt"><span class="chip" data-vsall="all">Tout cocher</span>${nRec ? `<span class="chip" data-vsall="rec">Vols recopiés (${nRec})</span>` : ''}${nPrev ? `<span class="chip" data-vsall="prev">Vols prévus sans heure réelle (${nPrev})</span>` : ''}<span class="chip" data-vsall="none">Aucun</span></div>`
+    : `<div class="vselt"><button type="button" data-vson>Sélectionner</button></div>`;
+  const selBot = !L.length || !vSel ? '' : `<div class="vselb"><b>${vSel.size} vol${vSel.size > 1 ? 's' : ''} sélectionné${vSel.size > 1 ? 's' : ''}</b><span class="sp"></span><button type="button" data-vsoff>Annuler</button><button type="button" class="danger" data-vsdel${vSel.size ? '' : ' disabled'}>Supprimer${vSel.size ? ' les ' + vSel.size + ' vol' + (vSel.size > 1 ? 's' : '') : ''}</button></div>`;
   const table = (title, list) => list.length ? `<h2 class="vsec">${title} <span>${list.length}</span></h2><div class="vtbl"><table class="vft">${head}<tbody>${list.map(row).join('')}</tbody></table></div>` : '';
   // frise de la journée : ouverture ATS (élargie aux vols hors horaires), une piste arrivées, une piste départs
   // frise : une pastille par avion. Arrivée + départ du même avion = une barre (temps au sol), point vert à gauche, rouge à droite.
@@ -151,7 +157,7 @@ function viewVOLS() {
       <div class="vcnt">${[['arr', 'Arrivées'], ['dep', 'Départs'], ['oth', 'Autres']].map(([k, l]) => { const all = L.filter(x => kind(x) === k); return k === 'oth' && !all.length ? '' : `<span><i class="d-${k}"></i>${l} <b>${all.filter(x => !x.prev).length}</b> / ${all.length}</span>`; }).join('')}</div></div>
     <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Vol ponctuel</button><button type="button" data-vprog title="Programme des vols, planning des postes ou fichier STATADS (PDF ou CSV)">Importer un document</button><button type="button" data-vcopy title="Recopie comme prévus les vols Air Tahiti et Air Moana du même jour la semaine dernière (montre la liste avant)">Recopier les vols de J-7</button></div>
   </section>
-  ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol ponctuel.</p></div>` : frise + table('À venir', up) + table('Réalisés', past)}
+  ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol ponctuel.</p></div>` : frise + selBar + table('À venir', up) + table('Réalisés', past) + selBot}
   <p class="vfoot">Heures en UTC. Case vide : le bouton enregistre l'heure UTC actuelle. Pour une autre heure, tape-la (1803 ou 18:03) puis appuie sur le bouton. Touche une ligne pour tout modifier.</p>`;
 }
 // horaires ATS du jour, en UTC (semaine type du NOTAM, corrigée par une ouverture anticipée ou une extension saisie)
@@ -416,6 +422,21 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-vavnew]')) return modal('Nouvel aéronef', `<div><label for="vn_r">Immatriculation</label><input id="vn_r" name="r" style="text-transform:uppercase"></div>`, fd => { const r = fd.r.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!r) return toast('Immatriculation requise'), false; S.avions[r] ||= { com: 0 }; vFilt.pq = r; save(); render(); });
   const avd = e.target.closest('[data-vavdel]'); if (avd) { delete S.avions[avd.dataset.vavdel]; save(); close(); return render(); }
 });
+// ---------- sélection de plusieurs vols (pour les supprimer d'un coup)
+let vSel = null, vSelDay = null;
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-vson]')) { vSel = new Set(); vSelDay = vDate; return render(); }
+  if (e.target.closest('[data-vsoff]')) { vSel = null; return render(); }
+  if (!vSel) return;
+  const all = e.target.closest('[data-vsall]'); if (all) { const L = volsOfDay(vDate), k = all.dataset.vsall;
+    if (k === 'none') vSel.clear(); else L.filter(v => k === 'all' || (k === 'rec' ? v.src === 'copie' && v.prev : v.prev)).forEach(v => vSel.add(v.id)); return render(); }
+  if (e.target.closest('[data-vsdel]')) { e.stopPropagation(); const D = volsOfDay(vDate).filter(v => vSel.has(v.id)); if (!D.length) return;
+    return ask(`Supprimer ${D.length} vol${D.length > 1 ? 's' : ''} ?`, D.map(v => `${v.cs || v.reg} (${v.sens === 'A' ? 'arrivée' : v.sens === 'D' ? 'départ' : VSENS[v.sens] || v.sens} ${vKey(v) || ''})`).join(', ') + '. Ils disparaissent aussi des statistiques.', 'Supprimer', () => {
+      for (const v of D) { S.vols[v.d] = (S.vols[v.d] || []).filter(x => x.id !== v.id); if (!S.vols[v.d].length) delete S.vols[v.d]; }
+      vSel = null; save(); close(); render(); toast(D.length + ' vol(s) supprimé(s)'); }); }
+  const tr = e.target.closest('tr[data-vedit]'); if (tr && !e.target.closest('.fc-real')) { e.stopImmediatePropagation(); e.preventDefault();
+    const id = tr.id.slice(3); vSel.has(id) ? vSel.delete(id) : vSel.add(id); render(); }
+}, true);
 function volsDownload(L, name) {
   const blob = new Blob([L.map(v => VolsProg.toStatadsLine(v)).join('\r\n') + '\r\n'], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); toast(L.length + ' mouvement(s) exportés');

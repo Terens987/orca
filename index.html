@@ -286,7 +286,7 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:8px;gap:2px;z-index:5}.brand{padding:6px 10px;font-size:14px;white-space:nowrap;flex:none}.brand small{display:none}.side a{white-space:nowrap;flex:none}.side a i{display:none}.side .who{display:none}}
 </style>
 <div class="app">
-<script>window.ORCA_V = 74;</script>
+<script>window.ORCA_V = 75;</script>
 <nav class="side" id="nav">
   <div class="brand">ORCA<small>NTTB · Bora Bora</small><small class="ver" id="orca-ver"></small><span class="mcur"></span><button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
   <a href="#notifs" data-v="notifs"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications</span> <i class="cnt"></i></a>
@@ -768,7 +768,7 @@ select.tsel.rqhit{outline:3px solid #e08a00;outline-offset:1px}
 /* cartes heures : plus d'air */
 .hcard.hc2{gap:10px!important;padding:18px 18px 16px!important}.hc2 .hc-h{margin-bottom:4px}.hc2-big{margin-top:2px}.hc2-l{line-height:1.45}.hc2-c{margin-top:4px;gap:8px}.hc2-c span{padding:3px 10px}.hc2-todo{margin-top:2px;line-height:1.5}
 .hcards{gap:16px!important;grid-auto-columns:minmax(170px,1fr)!important;margin:12px 0 24px!important}
-.hcards{grid-auto-flow:row!important;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;overflow:visible!important}
+.hcards{grid-auto-flow:row!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important;overflow:visible!important}
 .hc2-c span{white-space:nowrap!important;padding:3px 8px!important}.hc2-c{gap:6px!important}
 /* formulaire vol : trajet visuel */
 .vseg input[value="A"]:checked+span{background:#2e8540!important;border-color:#2e8540!important;color:#fff!important}.vseg input[value="D"]:checked+span{background:#c62828!important;border-color:#c62828!important;color:#fff!important}
@@ -803,6 +803,12 @@ select.tsel.rqhit{outline:3px solid #e08a00;outline-offset:1px}
 #vf_main .vrow{grid-template-columns:1fr 1fr!important;align-items:start}#vf_main .vrow label{display:block;white-space:nowrap}#vf_main .vrow input{width:100%;box-sizing:border-box}
 #vf_new.vnew:not([hidden]){width:100%!important;max-width:none!important;box-sizing:border-box;padding:0 12px!important;grid-template-columns:1fr 1fr!important}
 .vnav button[data-vd="0"]:disabled{opacity:.4;cursor:default}
+.vselt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin:14px 0 -6px}.vselt .chip{border:1px solid #d5dbe1;border-radius:14px;padding:5px 11px;font-size:13px;background:#f6f8fa;cursor:pointer}
+.vselb{position:sticky;bottom:12px;z-index:5;order:9;margin:12px 0;background:#14202b;color:#fff;border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:10px}.vselb .sp{flex:1}.vselb button{background:transparent;color:#fff;border-color:#55606c}.vselb button.danger{background:#c0392b;border-color:#c0392b}.vselb button:disabled{opacity:.5}
+.vft td.c-ck,.vft th.c-ck{width:30px}.vft td.c-ck input{width:17px;height:17px;accent-color:#14202b}.vft tr.sel{outline:2px solid #14202b;outline-offset:-2px}
+.vrec{font-size:11px;color:#9a5a08;background:#fdecd6;border-radius:6px;padding:1px 6px;margin-left:5px;font-weight:500}
+@media(max-width:760px){.vft td.c-ck{grid-column:1!important;grid-row:1!important}}
+.tjg{display:inline-grid;grid-template-columns:46px 52px 26px 46px 52px;align-items:baseline}.tjg .tj-ar{margin:0;text-align:center}.tjg .tj-t{text-align:left}
 </style>
 <script>
 window.ORCA_CFG = {
