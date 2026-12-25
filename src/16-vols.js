@@ -67,7 +67,8 @@ function viewVOLS() {
   const turn = x => L.find(y => (y.sens === 'D' || y.sens === 'S') && y.reg && y.reg === x.reg && abs(y) >= abs(x));
   const ecart = v => { if (!v.hp || v.prev) return ''; let m = vMin(vKey(v)) - vMin(v.hp); if (m > 720) m -= 1440; if (m < -720) m += 1440; return m ? `<em class="${m > 0 ? 'lt' : 'ad'}">${m > 0 ? '+' : ''}${m} min</em>` : '<em>à l\'heure</em>'; };
   const verb = v => isA(v) ? 'Atterri' : v.sens === 'D' || v.sens === 'S' ? 'Décollé' : 'Terminé';
-  const dirAD = v => v.sens === 'A' || v.sens === 'R' ? '← ' + (vAD(v.from) || '?') : v.sens === 'D' ? '→ ' + (vAD(v.to) || '?') : v.sens === 'L' ? 'local' : (vAD(v.from) || '?') + ' → ' + (vAD(v.to) || '?');
+  // arrivée / départ : la couleur dit déjà le sens, pas de flèche ; les autres vols gardent provenance → destination
+  const dirAD = v => v.sens === 'A' ? (vAD(v.from) || '?') : v.sens === 'D' ? (vAD(v.to) || '?') : v.sens === 'L' ? 'local' : (vAD(v.from) || '?') + ' → ' + (vAD(v.to) || '?');
   const row = v => { const a = avion(v.reg), t = vKey(v), hp = v.prev ? t : v.hp, k = kind(v);
     const typ = v.typ || (a && a.typ) || '', usg = S.usagers[v.comp || (a && a.comp)] || v.comp || '';
     return `<tr class="${k} ${v.prev ? 'todo' : 'done'}${late(v) ? ' late' : ''}${v === next ? ' next' : ''}" id="vr_${v.id}" data-vedit="${v.d}|${v.id}">
