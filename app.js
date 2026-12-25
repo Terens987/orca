@@ -1998,9 +1998,12 @@ function viewHRS() {
     let plan = 0, planTD = 0; for (const dt of days) { const p = planOf(tri, dt); plan += p; if (dt <= today) planTD += p; }
     return { tri, tot, nOk, nW, list, ex, exMin, ev, plan, planTD }; };
   const stats = people.map(stat), cur = stats.find(s => s.tri === hSel);
-  const cards = stats.map(s => `<button type="button" class="hcard${s.tri === hSel ? ' on' : ''}" data-hsel="${s.tri}"><div class="hc-h">${triTag(s.tri)}<span>${esc((nameOf(s.tri) || '').split(' ')[0] || '')}</span></div>
-    <b class="hc-t">${s.tot.toFixed(2).replace('.', ',')} h</b><span class="hc-s">effectives à ce jour sur ${s.planTD.toFixed(2).replace('.', ',')} h prévues</span>${(() => { const ts = toSaisir(s.tri, base); return ts.length ? `<span class="hc-s hc-todo">${ts.length} jour(s) passé(s) à saisir</span>${isChef() && s.tri !== S.user ? `<span class="hc-relance" role="button" tabindex="0" data-hrel="${s.tri}|${base}">Relancer</span>` : ''}` : `<span class="hc-s hc-ok">✓ jours passés saisis</span>`; })()}
-    ${licAll() ? `<span class="hc-x">${s.ex.filter(x => x.motif !== 'EVAH').length ? `${s.ex.filter(x => x.motif !== 'EVAH').length} extension(s) · ${s.exMin}'` : 'Aucune extension'}${s.ev.length ? ` · <b class="ev">${s.ev.length} EVAH</b>` : ''}</span>` : ''}</button>`).join('');
+  // carte simple : heures effectives à ce jour sur heures prévues à ce jour, puis extensions et EVAH du mois ; jours à saisir en petit
+  const cards = stats.map(s => { const nx = s.ex.filter(x => x.motif !== 'EVAH').length, ts = toSaisir(s.tri, base), pct = s.planTD ? Math.min(100, Math.round(100 * s.tot / s.planTD)) : 0;
+    return `<button type="button" class="hcard hc2${s.tri === hSel ? ' on' : ''}" data-hsel="${s.tri}"><div class="hc-h">${triTag(s.tri)}<span>${esc((nameOf(s.tri) || '').split(' ')[0] || '')}</span></div>
+    <b class="hc2-big">${s.tot.toFixed(2).replace('.', ',')} h</b><span class="hc2-l">effectives à ce jour sur <b>${s.planTD.toFixed(2).replace('.', ',')} h</b> prévues</span>
+    <div class="hc2-c"><span class="${nx ? 'on' : ''}">${nx} ext.</span><span class="${s.ev.length ? 'on ev' : ''}">${s.ev.length} EVAH</span></div>
+    ${ts.length ? `<span class="hc2-todo">${ts.length} jour(s) à saisir${isChef() && s.tri !== S.user ? ` · <span class="hc-relance" role="button" tabindex="0" data-hrel="${s.tri}|${base}">relancer</span>` : ''}</span>` : ''}</button>`; }).join('');
   const cpt = !cur ? '' : (() => { const t = cur.tri, d0 = dow(today), mon = E.addDays(today, -((d0 + 6) % 7)), ds = dataStart(), q = ((S.lic || {})[t] || {}).mu ? S.lic[t].mu.anniv : null;
     const fmt = s => `<b>${DH(s.min)}</b><span class="nt">☾ ${DH(s.night)} de nuit</span>`;
     const yrs = []; if (q) { let a0 = q; while (a0 <= today) { const a1 = E.addDays((+a0.slice(0, 4) + 1) + a0.slice(4), -1); if (a0 >= ds) yrs.push([a0, a1 < today ? a1 : today]); a0 = (+a0.slice(0, 4) + 1) + a0.slice(4); } }
