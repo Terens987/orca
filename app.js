@@ -3622,7 +3622,16 @@ function vTerrainAuto() { const mn = document.getElementById('vf_main'), f = mn 
     else if (i.dataset.auto && !val && !i.dataset.why?.startsWith('Repris')) { i.value = ''; delete i.dataset.auto; delete i.dataset.why; }
     const pre = !!(i.value && i.dataset.auto), todo = !i.value.trim();
     i.classList.toggle('vpre', pre); i.classList.toggle('vtodo', todo); h.className = 'vhint vadh' + (todo ? ' o' : pre ? ' g' : ''); h.textContent = todo ? 'À renseigner : code OACI du terrain' : pre ? (i.dataset.why || '') : ''; };
-  put('vf_x', !r ? '' : s === 'A' ? r.a : s === 'D' ? r.d : s === 'T' ? r.ti : ''); put('vf_y', !r || s !== 'T' ? '' : r.to); }
+  put('vf_x', !r ? '' : s === 'A' ? r.a : s === 'D' ? r.d : s === 'T' ? r.ti : ''); put('vf_y', !r || s !== 'T' ? '' : r.to);
+  // « Souvent » : les 2 terrains les plus fréquents de cet exploitant (ou de cet avion) dans les vols passés, un clic pour remplir
+  const chips = (id, fld) => { const i = document.getElementById(id), h = document.getElementById(id + 'h'); if (!i || !h) return; let c = document.getElementById(id + 's'); if (!c) { h.insertAdjacentHTML('afterend', `<div class="vsouv" id="${id}s"></div>`); c = document.getElementById(id + 's'); }
+    if (!fld || s === 'H' || s === 'L') { c.innerHTML = ''; return; } const top = vSouvent(comp, reg, s, fld);
+    c.innerHTML = top.length ? '<span>Souvent :</span>' + top.map(t => `<button type="button" data-vsouv="${id}|${esc(t)}" aria-pressed="${i.value.toUpperCase().trim() === t}">${esc(t)}</button>`).join('') : ''; };
+  chips('vf_x', s === 'A' || s === 'T' ? 'from' : s === 'D' ? 'to' : ''); chips('vf_y', s === 'T' ? 'to' : ''); }
+function vSouvent(comp, reg, sens, fld) { const n = {}, rg = (reg || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  for (const d in S.vols) for (const x of S.vols[d]) { if (x.sens !== sens || !(comp ? x.comp === comp : rg && x.reg === rg)) continue; const t = vAD(x[fld]); if (t && t !== OACI) n[t] = (n[t] || 0) + 1; }
+  return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-vsouv]'); if (!b) return; const [id, t] = b.dataset.vsouv.split('|'), i = document.getElementById(id); if (!i) return; i.value = t; delete i.dataset.auto; delete i.dataset.why; vTerrainAuto(); vHorsCalc(); });
 document.addEventListener('input', e => { if (e.target.id === 'vf_x' || e.target.id === 'vf_y') { delete e.target.dataset.auto; delete e.target.dataset.why; vTerrainAuto(); } else if (e.target.id === 'vf_u' || e.target.id === 'vf_t') vTerrainAuto(); });
 document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#dlg') && (e.target.id === 'vf_r' || e.target.name === 'sens')) setTimeout(vTerrainAuto, 0); });
 document.addEventListener('click', e => {
