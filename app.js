@@ -3038,6 +3038,11 @@ function viewVOLS() {
         else { if (pend) { let e = ab(x), est = 0; if (isNaN(e) && !isNaN(ab(pend))) { const rg = vRegle(pend.reg, pend.comp, pend.typ); if (rg && rg.sol > 0) { e = ab(pend) + rg.sol * 3600000; est = 1; } } items.push({ kind: 'rot', a: pend, d: x, s: ab(pend), e: isNaN(e) ? null : e, est }); pend = null; } else if (!isNaN(ab(x))) items.push({ kind: 'rot', d: x, s: null, e: ab(x) }); } }
       if (pend) items.push({ kind: 'rot', a: pend, s: ab(pend), e: null }); }
     for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it.kind !== 'rot') continue; if (isNaN(it.s)) it.s = null; if (isNaN(it.e)) it.e = null; if (it.s == null && it.e == null) items.splice(i, 1); }
+    // vols locaux faits pendant le temps au sol d'un avion (ULM…) : dessinés dans sa barre, sur la même ligne
+    for (const it of items.filter(x => x.kind === 'rot' && x.a && x.s != null)) { const rg = it.a.reg; if (!rg) continue;
+      const end = it.e == null ? Infinity : it.e;
+      it.locs = items.filter(o => o.kind === 'oth' && o.x.sens === 'L' && o.x.reg === rg && o.s != null && o.s >= it.s && o.s <= end).sort((p, q) => p.s - q.s); }
+    { const used = new Set(items.flatMap(x => x.locs || [])); for (let i = items.length - 1; i >= 0; i--) if (used.has(items[i])) items.splice(i, 1); }
     // placement en pistes sans chevauchement (largeur mini pour lire l'indicatif)
     // la barre a sa vraie longueur (elle suit les heures réelles) ; si elle est trop courte, l'indicatif s'écrit juste à droite
     const MIN = 2.6, LAB = 7.5;
@@ -3049,7 +3054,7 @@ function viewVOLS() {
     for (const g of groups) { const lanes = [];
       for (const it of items.filter(x => grp(x) === g).sort((p, q) => (p.s ?? t0) - (q.s ?? t0))) {
         it.l = it.s == null ? 0 : X(it.s); it.r = it.e == null ? (it.kind === 'rot' ? 100 : it.l) : X(it.e); if (it.r - it.l < MIN) it.r = Math.min(100, it.l + MIN), it.l = Math.min(it.l, 100 - MIN);
-        it.out = it.r - it.l < LAB; const end = it.out ? it.r + LAB : it.r;
+        it.out = it.r - it.l < LAB || !!(it.locs && it.locs.length); const end = it.out ? it.r + (it.locs && it.locs.length ? LAB * 2.2 : LAB) : it.r;
         let i = lanes.findIndex(e => e <= it.l); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = end + .6; it.lane = lane0 + i; }
       glab.push({ g, from: lane0, n: Math.max(1, lanes.length) }); lane0 += Math.max(1, lanes.length); }
     const lanes = { length: lane0 };
@@ -3060,9 +3065,11 @@ function viewVOLS() {
     const dot = (x, c) => x ? `<i class="fz-d ${c}${x.prev ? '' : ' ok'}${late(x) ? ' late' : ''}" data-vgo="${x.id}" title="${esc((x.cs || x.reg) + ' ' + (x.sens === 'A' ? 'arrivée' : 'départ') + ' ' + (vKey(x) || ''))}"></i>` : '';
     const pill = it => { const st = `left:${it.l}%;width:${it.r - it.l}%;top:${24 + it.lane * LH}px`;
       if (it.kind === 'oth') { const x = it.x; return `<button type="button" class="fz-p oth${x.prev ? '' : ' ok'}${it.e == null ? ' pt' : ''}${it.out ? ' out' : ''}" style="${st}" data-vgo="${x.id}" title="${esc(it.title)}"><span class="fz-l">${esc(it.lab)}</span></button>`; }
-      const a = it.a, d = it.d, lab = [...new Set([a && a.cs, d && d.cs].filter(Boolean))].join(' / ') || (a || d).reg;
+      const a = it.a, d = it.d, nl = (it.locs || []).length, lab = ([...new Set([a && a.cs, d && d.cs].filter(Boolean))].join(' / ') || (a || d).reg) + (nl ? ` · ${nl} vol${nl > 1 ? 's' : ''} loca${nl > 1 ? 'ux' : 'l'}` : '');
+      const w = it.r - it.l, locs = (it.locs || []).map((o, k) => { const L = Math.max(0, (X(o.s) - it.l) / w * 100), R = Math.min(100, ((o.e == null ? X(o.s) + MIN : X(o.e)) - it.l) / w * 100);
+        return `<button type="button" class="fz-loc${o.x.prev ? '' : ' ok'}" style="left:${L}%;width:${Math.max(R - L, 3)}%" data-vgo="${o.x.id}" title="${esc(o.title)}">L${k + 1}</button>`; }).join('');
       const cls = (a ? '' : ' fromL') + (d ? '' : ' toR') + ((a ? !a.prev : true) && (d ? !d.prev : true) ? ' ok' : '');
-      return `<span class="fz-p rot${cls}${it.out ? ' out' : ''}" style="${st}" title="${esc(((a || d).reg || '') + ' · ' + (a ? 'arr. ' + (vKey(a) || '') : 'déjà au sol') + ' → ' + (d ? 'dép. ' + (vKey(d) || '') : 'reste au sol'))}">${dot(a, 'arr')}<span class="fz-l" data-vgo="${(a || d).id}">${esc(lab)}</span>${dot(d, 'dep')}</span>`; };
+      return `<span class="fz-p rot${cls}${it.out ? ' out' : ''}" style="${st}" title="${esc(((a || d).reg || '') + ' · ' + (a ? 'arr. ' + (vKey(a) || '') : 'déjà au sol') + ' → ' + (d ? 'dép. ' + (vKey(d) || '') : 'reste au sol'))}">${dot(a, 'arr')}${locs}<span class="fz-l" data-vgo="${(a || d).id}">${esc(lab)}</span>${dot(d, 'dep')}</span>`; };
     return `<section class="frise" aria-label="Frise de la journée"><div class="fz-leg"><span><i class="fz-d arr ok"></i>Arrivée</span><span><i class="fz-d dep ok"></i>Départ</span><span><i class="lg-rot"></i>Au sol</span><span><i class="lg-toR"></i>Reste au sol / déjà là</span><span><i class="lg-oth"></i>Local, transit, hors AD</span><span class="mut">Point plein : réalisé, point creux : à venir. Touche un vol pour aller à sa ligne.</span></div>
       ${hasP ? `<div class="vchips fz-sw"><button type="button" class="vchip" aria-pressed="${byP}" data-vfzp="1">Par poste</button><button type="button" class="vchip" aria-pressed="${!byP}" data-vfzp="0">Compact</button></div>` : ''}
       <div class="fz-wrap">${byP ? `<div class="fz-lab" style="height:${H}px">${glab.map(x => `<span style="top:${24 + x.from * LH}px;height:${x.n * LH}px"><b>${esc(x.g.length === 1 ? 'Poste ' + x.g : x.g)}</b></span>`).join('')}</div>` : ''}
