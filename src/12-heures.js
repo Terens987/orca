@@ -97,15 +97,17 @@ function viewHRS() {
   const days = Array.from({ length: nd }, (_, i) => `${base}-${pad(i + 1)}`);
   const people = licAll() ? S.roster.map(r => r.tri) : (S.user ? [S.user] : []); // chef CA et chef CA intérimaire seulement
   const mname = new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  // prévu : le tableau de service seul (sans extension, ouverture anticipée, MEDEVAC ni relève modifiée)
+  const planC = {}, planOf = (tri, dt) => { const r = planC[dt] ||= compute({ tds: effTds(dt) }, dt); if (!r || r.empty) return 0; const x = (r.vac || []).find(q => q.tri === tri); return x ? x.effective / 60 : 0; };
   const rows = people.map(tri => {
-    let tot = 0, nOk = 0, nW = 0;
+    let tot = 0, nOk = 0, nW = 0, plan = 0; for (const dt of days) plan += planOf(tri, dt);
     const cells = days.map(dt => {
       const v = hoursOf(tri, dt), h = hRec(dt, tri);
       if (!v) return `<td class="${dt < today ? '' : 'fut'}"></td>`;
       nW++; const val = h.val != null && h.val !== '' ? +h.val : v.effective / 60; tot += val; if (h.ok) nOk++;
       return `<td class="hv${h.ok ? ' ok' : ''}${h.val != null && h.val !== '' ? ' mod' : ''}${dt > today ? ' fut' : ''}" data-hh="${tri}|${dt}" title="${esc(shortDate(dt))} · effectif ${D(v.effective)} (${DH(v.effective)})${v.pauseTotal ? ' · pauses ' + D(v.pauseTotal) : ''}${h.note ? ' · ' + esc(h.note) : ''}">${val.toFixed(2).replace('.', ',').replace(',00', '')}</td>`;
     }).join('');
-    return `<tr><th class="pn">${triTag(tri)}</th>${cells}<td class="tot"><b>${tot.toFixed(2).replace('.', ',')} h</b><span class="note">${nOk}/${nW} saisis</span></td></tr>`;
+    return `<tr><th class="pn">${triTag(tri)}</th>${cells}<td class="tot"><b>${tot.toFixed(2).replace('.', ',')} h</b><span class="note">prévu ${plan.toFixed(2).replace('.', ',')} h${Math.abs(tot - plan) >= .01 ? ` <em class="${tot > plan ? 'hplus' : 'hmoins'}">${tot > plan ? '+' : '−'}${Math.abs(tot - plan).toFixed(2).replace('.', ',')}</em>` : ''}</span><span class="note">${nOk}/${nW} saisis</span></td></tr>`;
   }).join('');
   const dg = licAll() ? derogs(days[0], days[days.length - 1]) : [];
   const dgHTML = !licAll() ? '' : `<div class="box" style="margin-top:22px"><div class="since-h"><h2 style="margin:0">Extensions effectives · ${mname}</h2><span class="note">${dg.length} ligne${dg.length > 1 ? 's' : ''} générée${dg.length > 1 ? 's' : ''} depuis le PV</span><button type="button" class="qk" data-dgx="${days[0]}|${days[days.length - 1]}">⤓ Lignes à coller dans le tableau (Excel)</button></div>

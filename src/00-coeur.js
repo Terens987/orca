@@ -169,7 +169,27 @@ new MutationObserver(() => { clearTimeout(applyTxt.t); applyTxt.t = setTimeout(a
 addEventListener('hashchange', () => { $('#nav').classList.remove('open'); const bg = $('#burger'); if (bg) bg.setAttribute('aria-expanded', 'false'); render(); });
 document.addEventListener('click', e => { const b = e.target.closest('#burger'); if (b) { const n = $('#nav'), on = !n.classList.contains('open'); n.classList.toggle('open', on); b.setAttribute('aria-expanded', on); } });
 
-const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="Jour précédent">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="Jour suivant">▶</button><button data-d="0">Aujourd'hui</button></div>`;
+// calendrier pour parcourir les jours : un point = PV renseigné ; chaque mois indique les TdS qui le couvrent
+let calM = null;
+function calBody() {
+  const m = calM || date.slice(0, 7), [y, mo] = m.split('-').map(Number), first = new Date(y, mo - 1, 1), nd = new Date(y, mo, 0).getDate(), lead = (first.getDay() + 6) % 7, t = todayISO();
+  const has = dt => { const x = S.days[dt]; return x && ((x.events || []).length || (x.ats || []).length || (x.med || []).length || Object.values(x.insp || {}).some(i => i && i.time)); };
+  const docs = (TD.docs || []).filter(d => d.from <= `${m}-${pad(nd)}` && E.addDays(d.from, d.weeks.length * 7 - 1) >= `${m}-01`);
+  let cells = '<span></span>'.repeat(lead);
+  for (let i = 1; i <= nd; i++) { const dt = `${m}-${pad(i)}`; cells += `<button type="button" class="cd${dt === date ? ' sel' : ''}${dt === t ? ' tdy' : ''}${dt > t ? ' fut' : ''}" data-calgo="${dt}">${i}${has(dt) ? '<i></i>' : ''}</button>`; }
+  const mn = first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }), sh = k => { const d = new Date(y, mo - 1 + k, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+  return `<div class="calh"><button type="button" data-calm="${sh(-1)}" aria-label="Mois précédent">‹</button><b>${mn}</b><button type="button" data-calm="${sh(1)}" aria-label="Mois suivant">›</button></div>
+    <div class="calg">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span class="dw">${x}</span>`).join('')}${cells}</div>
+    <p class="note"><i class="cdot"></i> PV renseigné. Touche un jour pour l'ouvrir.</p>
+    ${(TD.docs || []).length ? `<label for="caltds">Aller au début d'un TdS</label><select id="caltds"><option value="">— choisir —</option>${TD.docs.map(d => `<option value="${d.from}" ${docs.includes(d) ? 'selected' : ''}>${esc(d.ref)} (${shortDate(d.from)} → ${shortDate(E.addDays(d.from, d.weeks.length * 7 - 1))})</option>`).join('')}</select>` : ''}`;
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-cal]')) { calM = date.slice(0, 7); return modal('Parcourir les jours', `<div id="calw">${calBody()}</div>`, () => {}, '', 'Fermer'); }
+  const mm = e.target.closest('[data-calm]'); if (mm) { calM = mm.dataset.calm; document.getElementById('calw').innerHTML = calBody(); return; }
+  const g = e.target.closest('[data-calgo]'); if (g) { date = g.dataset.calgo; close(); render(); }
+});
+document.addEventListener('change', e => { if (e.target.id === 'caltds' && e.target.value) { calM = e.target.value.slice(0, 7); date = e.target.value; close(); render(); } });
+const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="Jour précédent">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="Jour suivant">▶</button><button data-d="0">Aujourd'hui</button><button type="button" data-cal aria-label="Calendrier pour parcourir les jours passés">Calendrier</button></div>`;
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-d]'); if (!b) return;
   date = b.dataset.d === '0' ? todayISO() : E.addDays(date, +b.dataset.d); render();

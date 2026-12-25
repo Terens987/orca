@@ -286,7 +286,7 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:8px;gap:2px;z-index:5}.brand{padding:6px 10px;font-size:14px;white-space:nowrap;flex:none}.brand small{display:none}.side a{white-space:nowrap;flex:none}.side a i{display:none}.side .who{display:none}}
 </style>
 <div class="app">
-<script>window.ORCA_V = 62;</script>
+<script>window.ORCA_V = 63;</script>
 <nav class="side" id="nav">
   <div class="brand">ORCA<small>NTTB · Bora Bora</small><small class="ver" id="orca-ver"></small><span class="mcur"></span><button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
   <a href="#notifs" data-v="notifs"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications</span> <i class="cnt"></i></a>
@@ -742,6 +742,14 @@ select.tsel.rqhit{outline:3px solid #e08a00;outline-offset:1px}
 .vft td.c-tr{grid-column:1/4!important;grid-row:2!important}.vft td.c-av,.vft td.c-usg{display:none!important}.vft td.c-real{grid-column:1/4!important;grid-row:3!important}}
 .fz-p.out{overflow:visible!important}.fz-p.out .fz-l{position:absolute;left:calc(100% + 5px);top:0;line-height:22px;flex:none!important;color:#33465c;text-align:left;pointer-events:auto}
 .fz-p.rot.out{justify-content:space-between;padding:0 2px!important}.fz-p.oth.out{padding:0!important}
+.tot .note{display:block}.hplus,.hmoins{font-style:normal;color:#33465c;font-weight:700}
+/* écart vols : retard en rouge, avance en vert */
+.fc-ok em.lt,.ecart.lt{color:#fff!important;background:#c62828!important}.fc-ok em.ad,.ecart.ad{color:#fff!important;background:#2e8540!important}
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.calh b{text-transform:capitalize;font-size:16px}.calh button{padding:4px 12px}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.calg .dw{text-align:center;font-size:11px;color:#8792a0;font-weight:700}
+.calg .cd{position:relative;padding:8px 0!important;border-radius:8px!important;border:1px solid #e1e6ec!important;background:#fff!important;font-variant-numeric:tabular-nums;font-weight:600}
+.calg .cd i,.cdot{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:#2e8540}.cdot{position:static;display:inline-block;transform:none;vertical-align:1px}
+.calg .cd.tdy{border-color:#101418!important}.calg .cd.sel{background:#101418!important;color:#fff!important}.calg .cd.sel i{background:#fff}.calg .cd.fut{color:#9aa5b1}
 </style>
 <script>
 window.ORCA_CFG = {

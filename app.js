@@ -172,7 +172,27 @@ new MutationObserver(() => { clearTimeout(applyTxt.t); applyTxt.t = setTimeout(a
 addEventListener('hashchange', () => { $('#nav').classList.remove('open'); const bg = $('#burger'); if (bg) bg.setAttribute('aria-expanded', 'false'); render(); });
 document.addEventListener('click', e => { const b = e.target.closest('#burger'); if (b) { const n = $('#nav'), on = !n.classList.contains('open'); n.classList.toggle('open', on); b.setAttribute('aria-expanded', on); } });
 
-const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="Jour précédent">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="Jour suivant">▶</button><button data-d="0">Aujourd'hui</button></div>`;
+// calendrier pour parcourir les jours : un point = PV renseigné ; chaque mois indique les TdS qui le couvrent
+let calM = null;
+function calBody() {
+  const m = calM || date.slice(0, 7), [y, mo] = m.split('-').map(Number), first = new Date(y, mo - 1, 1), nd = new Date(y, mo, 0).getDate(), lead = (first.getDay() + 6) % 7, t = todayISO();
+  const has = dt => { const x = S.days[dt]; return x && ((x.events || []).length || (x.ats || []).length || (x.med || []).length || Object.values(x.insp || {}).some(i => i && i.time)); };
+  const docs = (TD.docs || []).filter(d => d.from <= `${m}-${pad(nd)}` && E.addDays(d.from, d.weeks.length * 7 - 1) >= `${m}-01`);
+  let cells = '<span></span>'.repeat(lead);
+  for (let i = 1; i <= nd; i++) { const dt = `${m}-${pad(i)}`; cells += `<button type="button" class="cd${dt === date ? ' sel' : ''}${dt === t ? ' tdy' : ''}${dt > t ? ' fut' : ''}" data-calgo="${dt}">${i}${has(dt) ? '<i></i>' : ''}</button>`; }
+  const mn = first.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }), sh = k => { const d = new Date(y, mo - 1 + k, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+  return `<div class="calh"><button type="button" data-calm="${sh(-1)}" aria-label="Mois précédent">‹</button><b>${mn}</b><button type="button" data-calm="${sh(1)}" aria-label="Mois suivant">›</button></div>
+    <div class="calg">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span class="dw">${x}</span>`).join('')}${cells}</div>
+    <p class="note"><i class="cdot"></i> PV renseigné. Touche un jour pour l'ouvrir.</p>
+    ${(TD.docs || []).length ? `<label for="caltds">Aller au début d'un TdS</label><select id="caltds"><option value="">— choisir —</option>${TD.docs.map(d => `<option value="${d.from}" ${docs.includes(d) ? 'selected' : ''}>${esc(d.ref)} (${shortDate(d.from)} → ${shortDate(E.addDays(d.from, d.weeks.length * 7 - 1))})</option>`).join('')}</select>` : ''}`;
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-cal]')) { calM = date.slice(0, 7); return modal('Parcourir les jours', `<div id="calw">${calBody()}</div>`, () => {}, '', 'Fermer'); }
+  const mm = e.target.closest('[data-calm]'); if (mm) { calM = mm.dataset.calm; document.getElementById('calw').innerHTML = calBody(); return; }
+  const g = e.target.closest('[data-calgo]'); if (g) { date = g.dataset.calgo; close(); render(); }
+});
+document.addEventListener('change', e => { if (e.target.id === 'caltds' && e.target.value) { calM = e.target.value.slice(0, 7); date = e.target.value; close(); render(); } });
+const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="Jour précédent">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="Jour suivant">▶</button><button data-d="0">Aujourd'hui</button><button type="button" data-cal aria-label="Calendrier pour parcourir les jours passés">Calendrier</button></div>`;
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-d]'); if (!b) return;
   date = b.dataset.d === '0' ? todayISO() : E.addDays(date, +b.dataset.d); render();
@@ -1913,15 +1933,17 @@ function viewHRS() {
   const days = Array.from({ length: nd }, (_, i) => `${base}-${pad(i + 1)}`);
   const people = licAll() ? S.roster.map(r => r.tri) : (S.user ? [S.user] : []); // chef CA et chef CA intérimaire seulement
   const mname = new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  // prévu : le tableau de service seul (sans extension, ouverture anticipée, MEDEVAC ni relève modifiée)
+  const planC = {}, planOf = (tri, dt) => { const r = planC[dt] ||= compute({ tds: effTds(dt) }, dt); if (!r || r.empty) return 0; const x = (r.vac || []).find(q => q.tri === tri); return x ? x.effective / 60 : 0; };
   const rows = people.map(tri => {
-    let tot = 0, nOk = 0, nW = 0;
+    let tot = 0, nOk = 0, nW = 0, plan = 0; for (const dt of days) plan += planOf(tri, dt);
     const cells = days.map(dt => {
       const v = hoursOf(tri, dt), h = hRec(dt, tri);
       if (!v) return `<td class="${dt < today ? '' : 'fut'}"></td>`;
       nW++; const val = h.val != null && h.val !== '' ? +h.val : v.effective / 60; tot += val; if (h.ok) nOk++;
       return `<td class="hv${h.ok ? ' ok' : ''}${h.val != null && h.val !== '' ? ' mod' : ''}${dt > today ? ' fut' : ''}" data-hh="${tri}|${dt}" title="${esc(shortDate(dt))} · effectif ${D(v.effective)} (${DH(v.effective)})${v.pauseTotal ? ' · pauses ' + D(v.pauseTotal) : ''}${h.note ? ' · ' + esc(h.note) : ''}">${val.toFixed(2).replace('.', ',').replace(',00', '')}</td>`;
     }).join('');
-    return `<tr><th class="pn">${triTag(tri)}</th>${cells}<td class="tot"><b>${tot.toFixed(2).replace('.', ',')} h</b><span class="note">${nOk}/${nW} saisis</span></td></tr>`;
+    return `<tr><th class="pn">${triTag(tri)}</th>${cells}<td class="tot"><b>${tot.toFixed(2).replace('.', ',')} h</b><span class="note">prévu ${plan.toFixed(2).replace('.', ',')} h${Math.abs(tot - plan) >= .01 ? ` <em class="${tot > plan ? 'hplus' : 'hmoins'}">${tot > plan ? '+' : '−'}${Math.abs(tot - plan).toFixed(2).replace('.', ',')}</em>` : ''}</span><span class="note">${nOk}/${nW} saisis</span></td></tr>`;
   }).join('');
   const dg = licAll() ? derogs(days[0], days[days.length - 1]) : [];
   const dgHTML = !licAll() ? '' : `<div class="box" style="margin-top:22px"><div class="since-h"><h2 style="margin:0">Extensions effectives · ${mname}</h2><span class="note">${dg.length} ligne${dg.length > 1 ? 's' : ''} générée${dg.length > 1 ? 's' : ''} depuis le PV</span><button type="button" class="qk" data-dgx="${days[0]}|${days[days.length - 1]}">⤓ Lignes à coller dans le tableau (Excel)</button></div>
