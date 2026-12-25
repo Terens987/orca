@@ -262,6 +262,17 @@
     if (key.startsWith('ref:volsarch:')) (window.VOLS_ARCH ||= {})[key.slice(13)] = data;
     return true;
   }
+  // document non reconnu à l'import : envoyé dans un espace privé (lisible seulement par le chef CA du site et l'administrateur)
+  async function sendFile(f) {
+    if (!online() || !site()) throw new Error('net');
+    const clean = f.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80), path = `${site()}/${Date.now()}-${clean}`;
+    const r = await api('/storage/v1/object/docs-a-reconnaitre/' + path, { method: 'POST', timeout: 60000, headers: { 'Content-Type': f.type || 'application/octet-stream', 'x-upsert': 'false' }, body: f });
+    if (!r.ok) throw new Error('refusé ' + r.status); return path;
+  }
+  async function getFile(path) {
+    const r = await api('/storage/v1/object/docs-a-reconnaitre/' + path.split('/').map(encodeURIComponent).join('/'), { timeout: 60000 });
+    if (!r.ok) throw new Error('refusé ' + r.status); return r.blob();
+  }
   // sauvegarde complète du site, réimportable avec « Importer » (format d'amorçage)
   async function backup() {
     if (!online()) return toast('Pas de réseau : sauvegarde impossible pour l\'instant');
@@ -494,7 +505,7 @@
 
   window.ORCA = {
     get profile() { return profile; }, get pendingAccts() { return pendingAccts; }, get email() { return auth && auth.user && auth.user.email; },
-    changed: schedule, sync, panel, accounts, pending, toast, putRef, online: () => online(),
+    changed: schedule, sync, panel, accounts, pending, toast, putRef, sendFile, getFile, online: () => online(),
     _test: { encode, decodeInto, hash, merge3 }
   };
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { });

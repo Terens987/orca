@@ -1853,13 +1853,17 @@ function todoHTML() {
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-oacct]') && window.ORCA && ORCA.accounts) { e.preventDefault(); ORCA.accounts(); } });
 function viewNOTIF() {
-  const ns = myNotifs(); const html = ns.map(n => `<div class="nwrap"><a class="notif${n.read.includes(S.user) ? '' : ' new'}" href="#${esc(n.link || 'notifs')}" data-nread="${n.id}"><span class="note">${esc(n.at)} · ${esc(n.by || '')}</span><div>${esc(n.text)}</div></a><button type="button" class="ndel" data-ndel="${n.id}" aria-label="Supprimer cette notification" title="Supprimer">✕</button></div>`).join('');
+  const ns = myNotifs(); const html = ns.map(n => `<div class="nwrap"><a class="notif${n.read.includes(S.user) ? '' : ' new'}" href="#${esc(n.link || 'notifs')}" data-nread="${n.id}"><span class="note">${esc(n.at)} · ${esc(n.by || '')}</span><div>${esc(n.text)}</div></a>${n.file && isChef() ? `<button type="button" class="nfile" data-nfile="${n.id}">Télécharger « ${esc(n.fname || 'document')} »</button>` : ''}<button type="button" class="ndel" data-ndel="${n.id}" aria-label="Supprimer cette notification" title="Supprimer">✕</button></div>`).join('');
   for (const n of ns) if (!n.read.includes(S.user)) n.read.push(S.user);
   save();
   return `<div class="top"><h1>Notifications</h1>${S.user ? triTag(S.user) : ''}</div>${todoHTML()}<h2 class="ntit">Messages</h2>${ns.length ? '<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><button type="button" data-ndel="all">Tout supprimer</button></div>' : ''}<div class="notifs">${html || '<div class="empty">Aucune notification.</div>'}</div>`;
 }
 
 
+document.addEventListener('click', async e => { const b = e.target.closest('[data-nfile]'); if (!b) return; e.preventDefault(); const n = (S.notifs || []).find(x => x.id === b.dataset.nfile); if (!n) return;
+  if (!window.ORCA || !ORCA.getFile || !ORCA.online()) return toast('Il faut être connecté à internet pour télécharger le document');
+  try { const blob = await ORCA.getFile(n.file), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = n.fname || 'document'; document.body.append(a); a.click(); a.remove(); }
+  catch (err) { toast('Téléchargement refusé (réservé au chef CA et à l\'administrateur)'); } });
 // =====================================================================
 // HEURES EFFECTIVES (calculées depuis le PV : TDS + extensions + MEDEVAC)
 // =====================================================================
@@ -3049,7 +3053,7 @@ function viewVOLS() {
   <section class="vsum">
     <div class="vs-l"><p><b>${done.length}</b> mouvement${done.length > 1 ? 's' : ''} réalisé${done.length > 1 ? 's' : ''} sur <b>${L.length}</b> prévu${L.length > 1 ? 's' : ''} ce jour${todo.length ? ` · <b>${todo.length}</b> encore à venir` : ''}</p><div class="vbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
       <div class="vcnt">${[['arr', 'Arrivées'], ['dep', 'Départs'], ['oth', 'Autres']].map(([k, l]) => { const all = L.filter(x => kind(x) === k); return k === 'oth' && !all.length ? '' : `<span><i class="d-${k}"></i>${l} <b>${all.filter(x => !x.prev).length}</b> / ${all.length}</span>`; }).join('')}</div></div>
-    <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Vol ponctuel</button><button type="button" data-vprog>Importer le programme</button><button type="button" data-vpost title="Planning d'affectation des postes de stationnement (PDF), facultatif">Importer les postes</button><button type="button" data-vcopy title="Recopie les vols de la semaine dernière comme prévus">Reprendre la semaine dernière</button></div>
+    <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Vol ponctuel</button><button type="button" data-vprog title="Programme des vols, planning des postes ou fichier STATADS (PDF ou CSV)">Importer un document</button><button type="button" data-vcopy title="Recopie les vols de la semaine dernière comme prévus">Reprendre la semaine dernière</button></div>
   </section>
   ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol ponctuel.</p></div>` : frise + table('À venir', up) + table('Réalisés', past)}
   <p class="vfoot">Heures en UTC. Case vide : le bouton enregistre l'heure UTC actuelle. Pour une autre heure, tape-la (1803 ou 18:03) puis appuie sur le bouton. Touche une ligne pour tout modifier.</p>`;
@@ -3256,7 +3260,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'vpq') { vFilt.pq = e.target.value; return render(); }
   if (e.target.id === 'vuq') { vFilt.uq = e.target.value; return render(); }
   if (e.target.id === 'vpick' && e.target.value) { vDate = e.target.value; return render(); }
-  if (e.target.id === 'vprogf') return volsProgFiles(e.target.files);
+  if (e.target.id === 'vprogf') return volsImportDocs([...e.target.files]);
   if (e.target.id === 'vimpcsv' && e.target.files[0]) return volsImportStatads(e.target.files[0]);
   if (e.target.id === 'vimpav' && e.target.files[0]) return e.target.files[0].arrayBuffer().then(b => { const t = new TextDecoder('windows-1252').decode(b); let n = 0;
     for (const l of t.split(/\r?\n/)) { const c = l.split(';').map(x => x.trim()); if (c.length < 5 || !c[0]) continue; const a = S.avions[c[0].toUpperCase()] ||= {}; if (c[1]) a.comp = c[1]; if (c[2]) a.typ = c[2]; if (c[3]) a.mtow = c[3].includes('.') ? String(parseFloat(c[3])).replace('.', ',') : c[3]; a.com = c[4] === '1' ? 1 : 0; n++; }
@@ -3284,7 +3288,6 @@ document.addEventListener('click', e => {
   const ed = e.target.closest('[data-vedit]'); if (ed) { const [d, id] = ed.dataset.vedit.split('|'), v = (S.vols[d] || []).find(x => x.id === id); if (v) volEdit(v); return; }
   const dl = e.target.closest('[data-vdel]'); if (dl) { const [d, id] = dl.dataset.vdel.split('|'); return ask('Supprimer ce mouvement ?', 'Il disparaît aussi des statistiques.', 'Supprimer', () => { S.vols[d] = (S.vols[d] || []).filter(x => x.id !== id); if (!S.vols[d].length) delete S.vols[d]; save(); close(); render(); }); }
   const vn = e.target.closest('[data-vnow]'); if (vn) { const i = document.getElementById(vn.dataset.vnow); if (i) i.value = vNowUTC().t; return; }
-  if (e.target.closest('[data-vpost]')) { const i = document.createElement('input'); i.type = 'file'; i.accept = '.pdf'; i.onchange = () => i.files[0] && volsPostesFile(i.files[0]); return i.click(); }
   if (e.target.closest('[data-vprog]')) { let i = document.getElementById('vprogf'); if (!i) { i = document.createElement('input'); i.type = 'file'; i.id = 'vprogf'; i.accept = '.pdf,.csv'; i.multiple = true; i.hidden = true; document.body.append(i); } i.value = ''; return i.click(); }
   if (e.target.closest('[data-vcopy]')) { const src = volsOfDay(E.addDays(vDate, -7)), have = volsOfDay(vDate); let n = 0;
     for (const v of src) { if (have.some(h => h.cs === v.cs && h.sens === v.sens)) continue; const d = E.addDays(v.d, 7), c = Object.assign({}, v, { id: uid(), d, prev: 1, hp: v.hp || vKey(v), src: 'copie', by: S.user, at: stamp() }); (S.vols[d] ||= []).push(c); n++; }
@@ -3323,40 +3326,83 @@ function posteOf(v) { if (v.poste) return v.poste; const m = (S.postes || {})[vJ
   const num = (v.cs || '').replace(/^[A-Z]+/, '').replace(/^0+/, ''); return m[v.reg] || m[num] || m[v.cs] || ''; }
 // transit et hors aérodrome ne vont pas sur la plateforme
 const vSurPlateforme = v => 'ADL'.includes(v.sens);
-async function volsPostesFile(f) {
-  try { const lib = await loadPdfJs(), doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; let items = [];
-    for (let p = 1; p <= doc.numPages; p++) { const pg = await doc.getPage(p), H = pg.getViewport({ scale: 1 }).height; items = items.concat((await pg.getTextContent()).items.filter(i => i.str.trim()).map(i => ({ x: i.transform[4], top: H - i.transform[5] + (p - 1) * 10000, s: i.str }))); }
-    const r = VolsProg.parsePostes(items); if (r.err) return toast(f.name + ' : ' + r.err);
-    S.postes ||= {}; let n = 0; for (const d in r.postes) { S.postes[d] = r.postes[d]; n++; }
-    // on ne garde que les 60 derniers jours
-    const lim = E.addDays(todayISO(), -60); for (const d in S.postes) if (d < lim) delete S.postes[d];
-    save(); render(); toast(`Postes de stationnement repris pour ${n} jour(s)`);
-  } catch (e) { toast(f.name + ' : lecture impossible'); } }
-async function volsProgFiles(files) {
-  const found = [];
-  for (const f of files) {
-    try {
-      let lines = [];
-      if (/\.pdf$/i.test(f.name)) { const lib = await loadPdfJs(), doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; for (let p = 1; p <= doc.numPages; p++) lines = lines.concat(VolsProg.linesFromItems((await (await doc.getPage(p)).getTextContent()).items)); }
-      else lines = new TextDecoder('windows-1252').decode(await f.arrayBuffer()).split(/\r?\n/).map(l => l.replace(/[;,\t]+/g, ' '));
-      const r = VolsProg.parseProgramme(lines, OACI, SITE.utcOff);
-      if (r.err || !r.vols.length) { toast(`${f.name} : ${r.err || 'aucun vol pour ' + OACI + ' trouvé'}`); continue; }
-      found.push(...r.vols.map(v => Object.assign(v, { src: r.cie || f.name })));
-    } catch (err) { toast(f.name + ' : lecture impossible'); }
-  }
-  if (!found.length) return;
-  // même vol = même n° et même sens à moins de 3 h d'écart, en comparant date ET heure (sinon le vol de la veille à la même heure masquait celui du programme)
-  const all = d => S.vols[d] || [], at = x => Date.parse(x.d + 'T' + (vKey(x) || '00:00') + ':00Z'), near = (x, v) => x.cs === v.cs && x.sens === v.sens && Math.abs(at(x) - at(v)) < 3 * 3600000;
-  const around = v => all(v.d).concat(all(E.addDays(v.d, -1)), all(E.addDays(v.d, 1))), exists = v => around(v).some(x => near(x, v));
-  const fresh = found.filter(v => !exists(v));
-  modal('Programme des vols', `<p><b>${found.length}</b> mouvement(s) pour ${OACI} trouvés, dont <b>${fresh.length}</b> nouveaux (les autres sont déjà dans ORCA).</p>
-    <div class="scroll" style="max-height:340px"><table class="ltab vtab"><thead><tr><th>Date UTC</th><th>Sens</th><th>Vol</th><th>Immat</th><th>Type</th><th>De</th><th>Dép.</th><th>Vers</th><th>Arr.</th><th></th></tr></thead><tbody>${found.map(v => `<tr class="${fresh.includes(v) ? '' : 'prev'}"><td>${v.d.split('-').reverse().join('/')}</td><td>${v.sens}</td><td>${esc(v.cs)}</td><td>${esc(v.reg)}</td><td>${esc(v.typ)}</td><td>${esc(vAD(v.from))}</td><td>${v.hd}</td><td>${esc(vAD(v.to))}</td><td>${v.ha}</td><td class="note">${fresh.includes(v) ? 'nouveau' : 'déjà là'}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">Ils sont ajoutés comme « prévus » : chaque contrôleur confirme l'heure réelle au moment du mouvement.</p>`, () => {
-    for (const v of fresh) { const a = avion(v.reg) || {}; (S.vols[v.d] ||= []).push({ id: uid(), d: v.d, sens: v.sens, hd: v.hd, ha: v.ha, reg: v.reg, cs: v.cs, comp: v.comp || a.comp || '', typ: v.typ || a.typ || '', mtow: a.mtow || '', from: vAD(v.from), to: vAD(v.to), fr: a.fr || 'I', com: a.com == null ? 1 : a.com, tag: 0, prev: 1, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog', by: S.user, at: stamp() }); }
-    let nu = 0; for (const v of found) if (!fresh.includes(v)) for (const x of around(v)) if (x.prev && near(x, v)) { Object.assign(x, { hd: v.hd, ha: v.ha, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog' }); if (v.reg) x.reg = v.reg; nu++; }
-    save(); render(); toast(fresh.length + ' vol(s) prévus ajoutés' + (nu ? ', ' + nu + ' mis à jour' : ''));
-  }, '', fresh.length ? `Ajouter ${fresh.length} vol(s)` : 'Mettre à jour les heures');
+// ---------- « Importer un document » : un seul bouton, ORCA reconnaît le type de chaque fichier et montre ce qui sera intégré avant de le faire
+const vSameMap = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.stringify(Object.entries(b || {}).sort());
+const vDm = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+const vAllD = d => S.vols[d] || [], vAt = x => Date.parse(x.d + 'T' + (vKey(x) || '00:00') + ':00Z');
+// même vol = même n° et même sens à moins de 3 h d'écart, en comparant date ET heure
+const vNear = (x, v) => x.cs === v.cs && x.sens === v.sens && Math.abs(vAt(x) - vAt(v)) < 3 * 3600000;
+const vAround = v => vAllD(v.d).concat(vAllD(E.addDays(v.d, -1)), vAllD(E.addDays(v.d, 1)));
+async function vAnalyse(f) {
+  const r = { f, name: f.name, kind: null };
+  try {
+    if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+      const lib = await loadPdfJs(), doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; let items = [], lines = [];
+      for (let p = 1; p <= doc.numPages; p++) { const pg = await doc.getPage(p), H = pg.getViewport({ scale: 1 }).height, tc = await pg.getTextContent();
+        lines = lines.concat(VolsProg.linesFromItems(tc.items)); items = items.concat(tc.items.filter(i => i.str.trim()).map(i => ({ x: i.transform[4], top: H - i.transform[5] + (p - 1) * 10000, s: i.str }))); }
+      const p = VolsProg.parseProgramme(lines, OACI, SITE.utcOff); if (!p.err && p.vols.length) return vProgRes(r, p);
+      const q = VolsProg.parsePostes(items); if (!q.err && Object.keys(q.postes).length) return vPostesRes(r, q);
+      if (!p.err && p.cie) return vProgRes(r, p);
+    } else {
+      const txt = new TextDecoder('windows-1252').decode(await f.arrayBuffer()), rows = VolsProg.parseStatads(txt);
+      if (rows.length) { const ms = [...new Set(rows.map(x => x.d.slice(0, 7)))].sort(); return Object.assign(r, { kind: 'stat', label: `Historique STATADS · ${rows.length} mouvements (${ms[0]} → ${ms.at(-1)})`, chef: isChef() }); }
+      const p = VolsProg.parseProgramme(txt.split(/\r?\n/).map(l => l.replace(/[;,\t]+/g, ' ')), OACI, SITE.utcOff); if (!p.err && p.vols.length) return vProgRes(r, p);
+    }
+  } catch (e) { r.readErr = true; }
+  return r;
 }
+function vProgRes(r, p) {
+  const found = p.vols.map(v => Object.assign(v, { src: p.cie || r.name })), fresh = [], upd = [], same = [];
+  for (const v of found) { const x = vAround(v).find(x => vNear(x, v));
+    if (!x) fresh.push(v); else if (x.prev && (x.hd !== v.hd || x.ha !== v.ha || (v.reg && x.reg !== v.reg))) upd.push(v); else same.push(v); }
+  return Object.assign(r, { kind: 'prog', label: `Programme des vols${p.cie ? ' ' + p.cie : ''} du ${vDm(p.date)}`, found, fresh, upd, same });
+}
+function vPostesRes(r, q) {
+  const lim = E.addDays(todayISO(), -60), ds = Object.keys(q.postes).filter(d => d >= lim).sort(), fresh = [], upd = [], same = [];
+  for (const d of ds) (!(S.postes || {})[d] ? fresh : vSameMap(S.postes[d], q.postes[d]) ? same : upd).push(d);
+  return Object.assign(r, { kind: 'postes', label: `Planning d'affectation des postes · ${vDm(q.days[0])} → ${vDm(q.days.at(-1))}`, postes: q.postes, fresh, upd, same });
+}
+function vProgApply(r) {
+  let n = 0, nu = 0;
+  for (const v of r.found) { const x = vAround(v).find(x => vNear(x, v));
+    if (!x) { const a = avion(v.reg) || {}; (S.vols[v.d] ||= []).push({ id: uid(), d: v.d, sens: v.sens, hd: v.hd, ha: v.ha, reg: v.reg, cs: v.cs, comp: v.comp || a.comp || '', typ: v.typ || a.typ || '', mtow: a.mtow || '', from: vAD(v.from), to: vAD(v.to), fr: a.fr || 'I', com: a.com == null ? 1 : a.com, tag: 0, prev: 1, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog', by: S.user, at: stamp() }); n++; }
+    else if (x.prev && (x.hd !== v.hd || x.ha !== v.ha || (v.reg && x.reg !== v.reg))) { Object.assign(x, { hd: v.hd, ha: v.ha, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog' }); if (v.reg) x.reg = v.reg; nu++; } }
+  return [n, nu];
+}
+let vImpRes = [];
+const vPl = (n, s, p) => n + ' ' + (n > 1 ? p || s + 's' : s);
+function vImpCard(r, i) {
+  if (!r.kind) return `<div class="imf ko"><div class="imh"><span class="imb">Non reconnu</span><b>${esc(r.name)}</b></div>
+    <p class="imt">${r.readErr ? 'Fichier illisible.' : 'Ce type de document n\'est pas encore connu d\'ORCA.'} Rien ne sera intégré.</p>
+    <button type="button" class="imsend" data-imsend="${i}">Envoyer le document à l'administrateur</button><p class="note">Il le reçoit en notification, avec le fichier, pour l'ajouter aux documents reconnus.</p></div>`;
+  let L = [];
+  if (r.kind === 'prog') L = [[r.fresh.length, 'n', vPl(r.fresh.length, 'vol nouveau', 'vols nouveaux') + ', ajouté' + (r.fresh.length > 1 ? 's' : '') + ' comme prévus'], [r.upd.length, 'u', vPl(r.upd.length, 'vol prévu', 'vols prévus') + ' mis à jour (heure ou avion changé)'], [r.same.length, 's', vPl(r.same.length, 'vol déjà dans ORCA', 'vols déjà dans ORCA') + ', ignoré' + (r.same.length > 1 ? 's' : '')]];
+  if (r.kind === 'postes') L = [[r.fresh.length, 'n', 'postes de ' + vPl(r.fresh.length, 'jour') + ' pas encore importé' + (r.fresh.length > 1 ? 's' : '') + ` (${r.fresh.map(vDm).join(', ')})`], [r.upd.length, 'u', vPl(r.upd.length, 'jour') + ' où les postes ont changé, mis à jour' + ` (${r.upd.map(vDm).join(', ')})`], [r.same.length, 's', vPl(r.same.length, 'jour') + ' identique' + (r.same.length > 1 ? 's' : '') + ', ignoré' + (r.same.length > 1 ? 's' : '')]];
+  if (r.kind === 'stat') L = r.chef ? [[1, 'u', 'reprise de l\'historique : une confirmation te sera demandée juste après']] : [[1, 's', 'réservé au chef CA : rien ne sera intégré']];
+  const sh = L.filter(x => x[0]), nothing = r.kind !== 'stat' && !r.fresh.length && !r.upd.length;
+  return `<div class="imf ok"><div class="imh"><span class="imb">Reconnu</span><b>${esc(r.name)}</b></div><p class="imt">${esc(r.label)}</p>
+    ${r.kind === 'prog' && !r.found.length ? `<p class="note">Aucun vol pour ${OACI} dans ce programme.</p>` : `<ul class="iml">${sh.map(x => `<li class="${x[1]}">${esc(x[2])}</li>`).join('')}</ul>`}${nothing && (r.kind !== 'prog' || r.found.length) ? '<p class="note">Tout est déjà dans ORCA : rien à intégrer.</p>' : ''}</div>`;
+}
+async function volsImportDocs(files) {
+  if (!files || !files.length) return; toast('Lecture du document…');
+  vImpRes = []; for (const f of files) vImpRes.push(await vAnalyse(f));
+  const R = vImpRes, nv = R.filter(r => r.kind === 'prog').reduce((s, r) => s + r.fresh.length + r.upd.length, 0), np = R.filter(r => r.kind === 'postes').reduce((s, r) => s + r.fresh.length + r.upd.length, 0), st = R.filter(r => r.kind === 'stat' && r.chef);
+  const what = [nv && vPl(nv, 'vol'), np && 'postes de ' + vPl(np, 'jour'), st.length && 'historique STATADS'].filter(Boolean);
+  modal(R.length > 1 ? 'Vérification des documents' : 'Vérification du document', `<div class="imw">${R.map(vImpCard).join('')}</div><p class="note">Seules les informations qui ne sont pas encore dans ORCA sont intégrées. Rien n'est fait avant « Intégrer ».</p>`,
+    what.length ? () => { let n = 0, nu = 0, nd = 0;
+      for (const r of R) { if (r.kind === 'prog') { const [a, b] = vProgApply(r); n += a; nu += b; }
+        if (r.kind === 'postes') { S.postes ||= {}; for (const d of r.fresh.concat(r.upd)) { S.postes[d] = r.postes[d]; nd++; } } }
+      const lim = E.addDays(todayISO(), -60); for (const d in S.postes || {}) if (d < lim) delete S.postes[d];
+      save(); render(); const msg = [n && vPl(n, 'vol prévu', 'vols prévus') + ' ajouté' + (n > 1 ? 's' : ''), nu && nu + ' mis à jour', nd && 'postes de ' + vPl(nd, 'jour')].filter(Boolean).join(', ');
+      if (msg) toast('Intégré : ' + msg); if (st.length) setTimeout(() => volsImportStatads(st[0].f), 300);
+    } : null, '', what.length ? 'Intégrer (' + what.join(', ') + ')' : 'Fermer');
+}
+document.addEventListener('click', async e => { const b = e.target.closest('[data-imsend]'); if (!b) return; const r = vImpRes[+b.dataset.imsend]; if (!r || b.disabled) return;
+  if (!window.ORCA || !ORCA.sendFile || !ORCA.online()) return toast('Il faut être connecté à internet pour envoyer le document');
+  b.disabled = true; b.textContent = 'Envoi en cours…';
+  try { const path = await ORCA.sendFile(r.f); notify('chef', `Document non reconnu à l'import des vols : « ${r.name} ». À ajouter aux documents reconnus.`, 'notifs'); Object.assign(S.notifs.at(-1), { file: path, fname: r.name }); save();
+    b.textContent = '✓ Envoyé à l\'administrateur'; b.classList.add('sent'); }
+  catch (err) { b.disabled = false; b.textContent = 'Envoyer le document à l\'administrateur'; toast('Envoi impossible (' + (err.message === 'net' ? 'pas de réseau' : err.message) + ')'); } });
 // ---------- reprise de l'historique STATADS : mois passés en archives (lecture seule), mois en cours et précédent modifiables
 async function volsImportStatads(file) {
   if (!isChef()) return toast('Réservé au chef CA');
