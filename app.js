@@ -2976,11 +2976,13 @@ function viewVOLS() {
   // arrivée / départ : la couleur dit déjà le sens, pas de flèche ; les autres vols gardent provenance → destination
   const dirAD = v => v.sens === 'A' ? (vAD(v.from) || '?') : v.sens === 'D' ? (vAD(v.to) || '?') : v.sens === 'L' ? 'local' : (vAD(v.from) || '?') + ' → ' + (vAD(v.to) || '?');
   // trajet : l'heure collée au terrain concerné (NTTB pour une arrivée ou un départ, les deux terrains sinon) ; heure réelle si faite, sinon prévue
-  const trajet = v => { const ad = x => `<span class="tj-ad${x === OACI ? ' me' : ''}">${esc(x || '?')}</span>`, h = x => x ? `<span class="tj-t">${x}</span>` : '', ar = '<span class="tj-ar">→</span>';
-    if (v.sens === 'A') return `${ad(vAD(v.from))}${ar}${ad(OACI)} ${h(v.ha)}`;
-    if (v.sens === 'D') return `${ad(OACI)} ${h(v.hd)}${ar}${ad(vAD(v.to))}`;
-    if (v.sens === 'L') return `${ad(OACI)} ${h(v.hd)}${ar}${ad(OACI)} ${h(v.ha)}`;
-    return `${h(v.hd)} ${ad(vAD(v.from))}${ar}${ad(vAD(v.to))} ${h(v.ha)}`; };
+  // trajet sur une grille fixe (départ, heure de départ, flèche, arrivée, heure d'arrivée) : tout est aligné d'une ligne à l'autre
+  const trajet = v => { const ad = x => `<span class="tj-ad${x === OACI ? ' me' : ''}">${esc(x || '?')}</span>`, h = x => `<span class="tj-t">${x || ''}</span>`, ar = '<span class="tj-ar">→</span>';
+    const g = (f, hd, t, ha) => `<span class="tjg">${ad(f)}${h(hd)}${ar}${ad(t)}${h(ha)}</span>`;
+    if (v.sens === 'A') return g(vAD(v.from), '', OACI, v.ha);
+    if (v.sens === 'D') return g(OACI, v.hd, vAD(v.to), '');
+    if (v.sens === 'L') return g(OACI, v.hd, OACI, v.ha);
+    return g(vAD(v.from), v.hd, vAD(v.to), v.ha); };
   const row = v => { const a = avion(v.reg), t = vKey(v), hp = v.prev ? t : v.hp, k = kind(v);
     const typ = v.typ || (a && a.typ) || '', usg = S.usagers[v.comp || (a && a.comp)] || v.comp || '';
     const ck = vSel && vSel.has(v.id);
