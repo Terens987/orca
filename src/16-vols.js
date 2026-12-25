@@ -108,19 +108,21 @@ function viewVOLS() {
   // Local, transit, hors aérodrome = barre orange (temps en vol / dans l'espace), ou simple point s'il n'y a qu'une heure.
   const frise = (() => { if (!L.length) return '';
     const ats = SITE.ats && SITE.ats.utc && SITE.ats.utc[dow(vDate)], at = h => { const d = h >= '1000' ? vDate : E.addDays(vDate, 1); return Date.parse(d + 'T' + h.slice(0, 2) + ':' + h.slice(2) + ':00Z'); };
-    const ts = L.map(x => abs(x)).filter(x => !isNaN(x)); let t0 = Math.min(...ts), t1 = Math.max(...ts);
+    const ab = x => vKey(x) ? abs(x) : NaN;   // vol sans heure : pas de position (et pas 00:00)
+    const ts = L.map(x => ab(x)).filter(x => !isNaN(x)); let t0 = Math.min(...ts), t1 = Math.max(...ts);
     if (ats) { t0 = Math.min(t0, at(ats[0])); t1 = Math.max(t1, at(ats[1])); }
     t0 = Math.floor(t0 / 3600000 - .3) * 3600000; t1 = Math.ceil(t1 / 3600000 + .3) * 3600000; if (t1 - t0 < 3 * 3600000) t1 = t0 + 3 * 3600000;
     const X = t => Math.max(0, Math.min(100, (t - t0) / (t1 - t0) * 100)), tm = (x, h) => h ? Date.parse(x.d + 'T' + h + ':00Z') : NaN;
     const items = [], byAc = {};
-    const ak = x => { const t = abs(x); return isNaN(t) ? Infinity : t; };   // vol sans heure (départ prévu pas encore saisi) : après les vols horodatés, donc après l'arrivée du même avion
+    const ak = x => { const t = ab(x); return isNaN(t) ? Infinity : t; };   // vol sans heure (départ prévu pas encore saisi) : après les vols horodatés, donc après l'arrivée du même avion
     for (const x of L.slice().sort((p, q) => (ak(p) - ak(q)) || ((p.sens === 'D') - (q.sens === 'D')))) {
       if (x.sens === 'A' || x.sens === 'D') { const k = x.reg || x.cs || x.id; (byAc[k] ||= []).push(x); continue; }
       const s = tm(x, x.hd), e = tm(x, x.ha); items.push({ kind: 'oth', x, s: isNaN(s) ? e : s, e: isNaN(e) || isNaN(s) ? null : e, lab: x.cs || x.reg, title: `${x.cs || x.reg} · ${VSENS[x.sens] || x.sens} ${x.hd || ''}${x.ha ? '–' + x.ha : ''}` }); }
     for (const k in byAc) { const l = byAc[k]; let pend = null;
-      for (const x of l) { if (x.sens === 'A') { if (pend) items.push({ kind: 'rot', a: pend, s: abs(pend), e: null }); pend = x; }
-        else { if (pend) { items.push({ kind: 'rot', a: pend, d: x, s: abs(pend), e: abs(x) }); pend = null; } else items.push({ kind: 'rot', d: x, s: null, e: abs(x) }); } }
-      if (pend) items.push({ kind: 'rot', a: pend, s: abs(pend), e: null }); }
+      for (const x of l) { if (x.sens === 'A') { if (pend) items.push({ kind: 'rot', a: pend, s: ab(pend), e: null }); pend = x; }
+        else { if (pend) { const e = ab(x); items.push({ kind: 'rot', a: pend, d: x, s: ab(pend), e: isNaN(e) ? null : e }); pend = null; } else if (!isNaN(ab(x))) items.push({ kind: 'rot', d: x, s: null, e: ab(x) }); } }
+      if (pend) items.push({ kind: 'rot', a: pend, s: ab(pend), e: null }); }
+    for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it.kind !== 'rot') continue; if (isNaN(it.s)) it.s = null; if (isNaN(it.e)) it.e = null; if (it.s == null && it.e == null) items.splice(i, 1); }
     // placement en pistes sans chevauchement (largeur mini pour lire l'indicatif)
     // la barre a sa vraie longueur (elle suit les heures réelles) ; si elle est trop courte, l'indicatif s'écrit juste à droite
     const MIN = 2.6, LAB = 7.5;
