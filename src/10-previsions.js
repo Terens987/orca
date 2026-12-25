@@ -76,7 +76,7 @@ function planning(ym, today) {
     const bars = prevAll().filter(p => p.who === tri && p.to >= first && p.from <= last && p.cat !== 'pas_conge').map(p => {
       const s = Math.max(1, +(p.from < first ? 1 : +p.from.slice(8))), e = p.to > last ? nd : +p.to.slice(8);
       const lbl = p.cat === 'conge' || p.cat === 'off' ? PCAT[p.cat].s : (p.note || PCAT[p.cat].s || PCAT[p.cat].l);
-      return `<div class="plbar${p.status !== 'valide' && p.cat === 'conge' ? ' dem' : ''}${p.status === 'a_revoir' ? ' rev' : ''}" data-pbar="${p.id}" role="button" style="grid-column:${s + 1}/${e + 2};${chipStyle(p)}" title="${esc(evLabel(p))} · ${shortDate(p.from)} → ${shortDate(p.to)} · ${esc(PST[p.status] || '')}">${esc(lbl)}</div>`;
+      return `<div class="plbar${p.to < today ? ' past' : ''}${p.status !== 'valide' && p.cat === 'conge' ? ' dem' : ''}${p.status === 'a_revoir' ? ' rev' : ''}" data-pbar="${p.id}" role="button" style="grid-column:${s + 1}/${e + 2};${chipStyle(p)}" title="${esc(evLabel(p))} · ${shortDate(p.from)} → ${shortDate(p.to)} · ${esc(PST[p.status] || '')}">${esc(lbl)}</div>`;
     }).join('');
     const cells = days.map((dt, i) => `<div class="plc${[0, 6].includes(dow(dt)) ? ' we' : ''}${dt < today ? ' past' : ''}${tri === (selWho || S.user) && lo && dt >= lo && dt <= hi ? ' insel' : ''}" style="grid-column:${i + 2}" ${(mine || isChef()) && dt >= today ? `data-sel="${dt}" data-who="${tri}"` : ''}></div>`).join('');
     return `<div class="plrow plp${mine ? ' me' : ''}" style="${cols}"><div class="pllab">${triTag(tri)}<span class="note">${mine ? 'Moi' : esc(nameOf(tri).split(' ')[0] || '')}</span></div>${cells}${bars}</div>`;

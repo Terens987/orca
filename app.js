@@ -192,9 +192,11 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-calgo]'); if (g) { date = g.dataset.calgo; close(); render(); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'caltds' && e.target.value) { calM = e.target.value.slice(0, 7); date = e.target.value; close(); render(); } });
-const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="Jour précédent">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="Jour suivant">▶</button><button data-d="0">Aujourd'hui</button>${(location.hash || '#pv') === '#pv' ? '<a class="btnlike" href="#pvlist">Tous les PV</a>' : location.hash === '#tds' ? '<a class="btnlike" href="#tdslist">Tous les TdS</a>' : '<button type="button" data-cal aria-label="Calendrier pour parcourir les jours passés">Calendrier</button>'}</div>`;
+const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="${location.hash === '#tds' ? 'TdS précédent' : 'Jour précédent'}" title="${location.hash === '#tds' ? 'TdS précédent' : 'Jour précédent'}">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="${location.hash === '#tds' ? 'TdS suivant' : 'Jour suivant'}" title="${location.hash === '#tds' ? 'TdS suivant' : 'Jour suivant'}">▶</button><button data-d="0">Aujourd'hui</button>${(location.hash || '#pv') === '#pv' ? '<a class="btnlike" href="#pvlist">Tous les PV</a>' : location.hash === '#tds' ? '<a class="btnlike" href="#tdslist">Tous les TdS</a>' : '<button type="button" data-cal aria-label="Calendrier pour parcourir les jours passés">Calendrier</button>'}</div>`;
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-d]'); if (!b) return;
+  if (b.dataset.d !== '0' && location.hash === '#tds' && typeof tdsStarts === 'function') { const st = tdsStarts(), cur = st.filter(s => s <= date).pop();
+    const to = +b.dataset.d > 0 ? st.find(s => s > date) : st.filter(s => s < (cur || date)).pop(); if (!to) return toast(+b.dataset.d > 0 ? 'Pas de TdS suivant enregistré' : 'Pas de TdS précédent enregistré'); date = to; return render(); }
   date = b.dataset.d === '0' ? todayISO() : E.addDays(date, +b.dataset.d); render();
 });
 document.addEventListener('change', e => {
@@ -239,7 +241,10 @@ function viewPV() {
       <div class="tot"><span>ATS réel / prévu</span><b>${D(r.atsReal)}<em>/ ${D(r.atsPlanned)}</em></b></div></div>
     <div class="pvh-line">${r.mainOuv && r.openReal < r.tdsStart ? `<div class="xseg" style="left:${pc(r.openReal)};width:${((r.tdsStart - r.openReal) / sp * 100).toFixed(2)}%"></div>` : ''}${ext && r.closeInitial > r.tdsEnd ? `<div class="xseg" style="left:${pc(r.tdsEnd)};width:${((r.closeInitial - r.tdsEnd) / sp * 100).toFixed(2)}%"></div>` : ''}<div class="ats" style="left:${pc(r.openReal)};width:${(((r.closeFinal || r.closeInitial) - r.openReal) / sp * 100).toFixed(2)}%"></div>${lanes}<div class="mks">${marks}</div>${nowM != null && nowM > lo && nowM < hi ? `<div class="now" style="left:${pc(nowM)}"><em>${F(nowM)}</em></div>` : ''}<div class="tks">${ticks.join('')}</div></div>
     <div class="pvh-leg"><span><i style="background:#1f6fb2"></i>Inspection de piste</span><span><i style="background:#9aa1aa"></i>Relève</span><span><i class="pz"></i>Pause</span>${(ext && r.closeInitial > r.tdsEnd) || r.mainOuv ? '<span><i class="pz" style="background:repeating-linear-gradient(135deg,rgba(224,122,16,.5) 0 2px,transparent 2px 4px);border:1px solid #e07a10"></i>Hors horaires TdS (extension, ouverture anticipée)</span>' : ''}${nowM != null ? '<span><i style="background:#d93025"></i>Heure actuelle</span>' : ''}</div>
-    <div class="pvh-team">${r.vac.map(v => `<div class="tm">${triTag(v.tri)}<div><b>${esc(nameOf(v.tri) || v.tri)}</b><span>${v.role || ''} · ${v.work.filter(w => w.e != null).map(w => F(w.s) + '–' + F(w.e)).join(' // ')}</span>${(() => { const ws = v.work.filter(w => w.e != null); if (!ws.length) return ''; const amp = Math.max(...ws.map(w => w.e)) - Math.min(...ws.map(w => w.s)); return `<span class="svc">${D(amp)} de service dont ${D(Math.max(0, amp - v.effective))} de pause : <b>${D(v.effective)} effectif</b></span>`; })()}</div><div class="eff"><b>${D(v.effective)}</b><span>soit ${DH(v.effective)} · effectif</span></div></div>`).join('')}</div></div>`;
+    <div class="pvh-team">${r.vac.map(v => { const ws = v.work.filter(w => w.e != null), amp = ws.length ? Math.max(...ws.map(w => w.e)) - Math.min(...ws.map(w => w.s)) : 0;
+      return `<div class="tm tm2"><div class="tm-h">${triTag(v.tri)}<b>${esc(nameOf(v.tri) || v.tri)}</b>${v.role ? `<span class="tm-r">${esc(v.role)}</span>` : ''}</div>
+      <div class="tm-hrs">${ws.map(w => `<span>${F(w.s)}–${F(w.e)}</span>`).join('<i>pause</i>')}</div>
+      ${ws.length ? `<div class="tm-k"><div><span>Service</span><b>${D(amp)}</b></div><div><span>Pause</span><b>${D(Math.max(0, amp - v.effective))}</b></div><div class="tm-eff"><span>Effectif</span><b>${D(v.effective)}</b><small>${DH(v.effective)}</small></div></div>` : ''}</div>`; }).join('')}</div></div>`;
   const over10 = r.vac.filter(v => v.effective > 600).map(v => `${v.tri} : ${D(v.effective)} de travail effectif sur la journée, au-delà du plafond de 10 h.`);
   const medMiss = (r.meds || []).map(m => { const l = []; if (m.infoMin == null) l.push('heure des infos transmises'); if (!m.sslia) l.push('niveau SSLIA'); if (!m.lastInsp) l.push('dernière inspection de piste'); if (m.totMin == null) l.push('TOT'); return l.length ? `MEDEVAC ${m.ind || '?'} à compléter : ${l.join(', ')}. Touche la ligne dans le PV pour renseigner.` : ''; }).filter(Boolean);
   const prevMiss = (day().ats || []).filter(f => needPrev(date, f) && f.prev !== 'oui').map(f => `${f.type === 'ouv' ? 'Ouverture anticipée' : 'Extension'} (vol ${f.vol}) : ${atsTarget(date, f.type)} n'a pas encore été prévenu.`);
@@ -858,6 +863,8 @@ function applyRef() {
 
 
 // ---------- tous les tableaux de service : en cours, à venir, passés ; un clic ouvre le TdS à son premier jour
+// débuts des TdS enregistrés (officiels et V0 en discussion), triés : pour passer d'un TdS à l'autre avec les flèches
+function tdsStarts() { return [...new Set((TD.docs || []).map(d => d.from).concat((S.props || []).filter(p => p.status === 'prop').map(p => p.from)))].filter(Boolean).sort(); }
 VIEWS.tdslist = () => {
   const today = todayISO(), endOf = d => E.addDays(d.from, d.weeks.length * 7 - 1);
   const docs = (TD.docs || []).map(d => ({ d, v0: false })).concat((S.props || []).filter(p => p.status === 'prop' && !(TD.docs || []).some(x => x.ref === p.ref)).map(d => ({ d, v0: true })));
@@ -1538,7 +1545,7 @@ function planning(ym, today) {
     const bars = prevAll().filter(p => p.who === tri && p.to >= first && p.from <= last && p.cat !== 'pas_conge').map(p => {
       const s = Math.max(1, +(p.from < first ? 1 : +p.from.slice(8))), e = p.to > last ? nd : +p.to.slice(8);
       const lbl = p.cat === 'conge' || p.cat === 'off' ? PCAT[p.cat].s : (p.note || PCAT[p.cat].s || PCAT[p.cat].l);
-      return `<div class="plbar${p.status !== 'valide' && p.cat === 'conge' ? ' dem' : ''}${p.status === 'a_revoir' ? ' rev' : ''}" data-pbar="${p.id}" role="button" style="grid-column:${s + 1}/${e + 2};${chipStyle(p)}" title="${esc(evLabel(p))} · ${shortDate(p.from)} → ${shortDate(p.to)} · ${esc(PST[p.status] || '')}">${esc(lbl)}</div>`;
+      return `<div class="plbar${p.to < today ? ' past' : ''}${p.status !== 'valide' && p.cat === 'conge' ? ' dem' : ''}${p.status === 'a_revoir' ? ' rev' : ''}" data-pbar="${p.id}" role="button" style="grid-column:${s + 1}/${e + 2};${chipStyle(p)}" title="${esc(evLabel(p))} · ${shortDate(p.from)} → ${shortDate(p.to)} · ${esc(PST[p.status] || '')}">${esc(lbl)}</div>`;
     }).join('');
     const cells = days.map((dt, i) => `<div class="plc${[0, 6].includes(dow(dt)) ? ' we' : ''}${dt < today ? ' past' : ''}${tri === (selWho || S.user) && lo && dt >= lo && dt <= hi ? ' insel' : ''}" style="grid-column:${i + 2}" ${(mine || isChef()) && dt >= today ? `data-sel="${dt}" data-who="${tri}"` : ''}></div>`).join('');
     return `<div class="plrow plp${mine ? ' me' : ''}" style="${cols}"><div class="pllab">${triTag(tri)}<span class="note">${mine ? 'Moi' : esc(nameOf(tri).split(' ')[0] || '')}</span></div>${cells}${bars}</div>`;
@@ -2978,7 +2985,7 @@ function viewVOLS() {
   // trajet : l'heure collée au terrain concerné (NTTB pour une arrivée ou un départ, les deux terrains sinon) ; heure réelle si faite, sinon prévue
   // trajet sur une grille fixe (départ, heure de départ, flèche, arrivée, heure d'arrivée) : tout est aligné d'une ligne à l'autre
   const trajet = v => { const ad = x => `<span class="tj-ad${x === OACI ? ' me' : ''}">${esc(x || '?')}</span>`, h = x => `<span class="tj-t">${x || ''}</span>`, ar = '<span class="tj-ar">→</span>';
-    const g = (f, hd, t, ha) => `<span class="tjg">${ad(f)}${h(hd)}${ar}${ad(t)}${h(ha)}</span>`;
+    const g = (f, hd, t, ha) => `<span class="tjg">${h(hd)}${ad(f)}${ar}${ad(t)}${h(ha)}</span>`;
     if (v.sens === 'A') return g(vAD(v.from), '', OACI, v.ha);
     if (v.sens === 'D') return g(OACI, v.hd, vAD(v.to), '');
     if (v.sens === 'L') return g(OACI, v.hd, OACI, v.ha);
@@ -3305,13 +3312,7 @@ document.addEventListener('click', e => {
   const dl = e.target.closest('[data-vdel]'); if (dl) { const [d, id] = dl.dataset.vdel.split('|'); return ask('Supprimer ce mouvement ?', 'Il disparaît aussi des statistiques.', 'Supprimer', () => { S.vols[d] = (S.vols[d] || []).filter(x => x.id !== id); if (!S.vols[d].length) delete S.vols[d]; save(); close(); render(); }); }
   const vn = e.target.closest('[data-vnow]'); if (vn) { const i = document.getElementById(vn.dataset.vnow); if (i) i.value = vNowUTC().t; return; }
   if (e.target.closest('[data-vprog]')) { let i = document.getElementById('vprogf'); if (!i) { i = document.createElement('input'); i.type = 'file'; i.id = 'vprogf'; i.accept = '.pdf,.csv'; i.multiple = true; i.hidden = true; document.body.append(i); } i.value = ''; return i.click(); }
-  if (e.target.closest('[data-vcopy]')) { const from = E.addDays(vDate, -7), have = volsOfDay(vDate), reg = v => 'AD'.includes(v.sens) && (/^(VTA|NTR)$/.test(v.comp || '') || /^(VT|NTR)\d/.test(v.cs || ''));
-    const L = volsOfDay(from).filter(v => reg(v) && !have.some(h => h.cs === v.cs && h.sens === v.sens)).sort((x, y) => vAt(x) - vAt(y)), jl = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-    if (!L.length) return toast(`Aucun vol Air Tahiti ou Air Moana à recopier depuis le ${jl(from)}`);
-    return modal('Recopier les vols de la semaine dernière', `<p>Vols <b>Air Tahiti</b> et <b>Air Moana</b> du <b>${jl(from)}</b>, à recopier comme <b>prévus</b> pour le <b>${jl(vDate)}</b> (mêmes heures). Les vols déjà présents ce jour sont ignorés. À utiliser seulement si tu n'as pas le programme de la compagnie.</p>
-      <div class="scroll" style="max-height:300px"><table class="ltab vtab"><thead><tr><th>Type</th><th>Vol</th><th>Avion</th><th>Trajet (UTC)</th></tr></thead><tbody>${L.map(v => `<tr><td>${v.sens === 'A' ? 'Arrivée' : 'Départ'}</td><td>${esc(v.cs)}</td><td>${esc(v.reg)}</td><td>${v.sens === 'A' ? esc(vAD(v.from)) + ' → NTTB ' + (v.hp || v.ha) : 'NTTB ' + (v.hp || v.hd) + ' → ' + esc(vAD(v.to))}</td></tr>`).join('')}</tbody></table></div>`, () => {
-      for (const v of L) { const d = E.addDays(v.d, 7), c = Object.assign({}, v, { id: uid(), d, prev: 1, hp: v.hp || vKey(v), src: 'copie', by: S.user, at: stamp() }); if (v.hp) { if (v.sens === 'A') c.ha = v.hp; else c.hd = v.hp; } (S.vols[d] ||= []).push(c); }
-      save(); render(); toast(L.length + ' vol(s) prévus recopiés'); }, '', `Recopier ${L.length} vol(s)`); }
+  if (e.target.closest('[data-vcopy]')) return vCopyModal();
   if (e.target.closest('[data-vexp]')) { const q = vFilt.q.trim().toUpperCase(), L = volsOfMonth(vMonth).filter(v => (!vFilt.sens || v.sens === vFilt.sens) && (vFilt.com === '' || String(v.com ? 1 : 0) === vFilt.com) && (!q || [v.reg, v.cs, v.comp, v.typ, v.from, v.to].some(x => (x || '').toUpperCase().includes(q)))); return volsDownload(L, `vols_${OACI}_${vMonth}.csv`); }
   if (e.target.closest('[data-vbcsv]')) return volsDownload(volsOfMonth(vMonth), `vols_${OACI}_${vMonth}.csv`);
   if (e.target.closest('[data-vbprint]')) return volsBilanPrint(vMonth);
@@ -3328,6 +3329,24 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-vavnew]')) return modal('Nouvel aéronef', `<div><label for="vn_r">Immatriculation</label><input id="vn_r" name="r" style="text-transform:uppercase"></div>`, fd => { const r = fd.r.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!r) return toast('Immatriculation requise'), false; S.avions[r] ||= { com: 0 }; vFilt.pq = r; save(); render(); });
   const avd = e.target.closest('[data-vavdel]'); if (avd) { delete S.avions[avd.dataset.vavdel]; save(); close(); return render(); }
 });
+// ---------- recopie J-7 : Air Tahiti et/ou Air Moana (les deux cochées par défaut), liste colorée avant d'ajouter
+const VCIES = [['VTA', 'Air Tahiti', /^VT\d/], ['NTR', 'Air Moana', /^NTR\d/]];
+const vCie = v => (VCIES.find(([c, , re]) => re.test(v.cs || '')) || VCIES.find(([c]) => c === v.comp) || [])[0];
+let vCopyOn = null;
+function vCopyCands() { const from = E.addDays(vDate, -7), have = volsOfDay(vDate);
+  return volsOfDay(from).filter(v => 'AD'.includes(v.sens) && vCie(v) && !have.some(h => h.cs === v.cs && h.sens === v.sens)).sort((x, y) => vAt(x) - vAt(y)); }
+function vCopyModal() {
+  vCopyOn ||= new Set(VCIES.map(c => c[0])); const from = E.addDays(vDate, -7), all = vCopyCands(), L = all.filter(v => vCopyOn.has(vCie(v)));
+  const jl = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const chips = VCIES.map(([c, n]) => { const k = all.filter(v => vCie(v) === c).length; return `<button type="button" class="vcie${vCopyOn.has(c) && k ? ' on' : ''}" data-vcie="${c}"${k ? '' : ' disabled'}>${vCopyOn.has(c) && k ? '✓ ' : ''}${n} <span>${k}</span></button>`; }).join('');
+  modal('Recopier les vols de J-7', `<p>Vols du <b>${jl(from)}</b> recopiés comme <b>prévus</b> pour le <b>${jl(vDate)}</b>, aux mêmes heures. Les vols déjà présents ce jour sont ignorés.</p>
+    <p class="vcl">Compagnies à compléter <span class="note">(touche pour retirer)</span></p><div class="vcies">${chips}</div>
+    ${L.length ? `<div class="scroll" style="max-height:300px"><table class="vft vcopyt"><tbody>${L.map(v => { const k = v.sens === 'A' ? 'arr' : 'dep'; return `<tr class="${k} todo"><td class="c-ty"><span class="vk ${k}">${v.sens === 'A' ? 'Arrivée' : 'Départ'}</span></td><td class="c-vol"><b>${esc(v.cs)}</b></td><td class="c-av">${esc(v.reg)}</td><td class="c-tr"><span class="tjg"><span class="tj-t">${v.sens === 'D' ? v.hp || v.hd : ''}</span><span class="tj-ad${v.sens === 'D' ? ' me' : ''}">${esc(v.sens === 'A' ? vAD(v.from) : OACI)}</span><span class="tj-ar">→</span><span class="tj-ad${v.sens === 'A' ? ' me' : ''}">${esc(v.sens === 'A' ? OACI : vAD(v.to))}</span><span class="tj-t">${v.sens === 'A' ? v.hp || v.ha : ''}</span></span></td></tr>`; }).join('')}</tbody></table></div>` : `<p class="note">${all.length ? 'Aucune compagnie choisie.' : 'Aucun vol Air Tahiti ou Air Moana à recopier depuis ce jour-là.'}</p>`}
+    <p class="note">À utiliser seulement si tu n'as pas reçu le programme de la compagnie.</p>`, L.length ? () => {
+      for (const v of L) { const d = E.addDays(v.d, 7), c = Object.assign({}, v, { id: uid(), d, prev: 1, hp: v.hp || vKey(v), src: 'copie', by: S.user, at: stamp() }); if (v.hp) { if (v.sens === 'A') c.ha = v.hp; else c.hd = v.hp; } (S.vols[d] ||= []).push(c); }
+      save(); render(); toast(L.length + ' vol(s) prévus recopiés'); } : null, '', L.length ? `Recopier ${L.length} vol${L.length > 1 ? 's' : ''}` : 'Fermer');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-vcie]'); if (!b) return; e.stopPropagation(); const c = b.dataset.vcie; vCopyOn.has(c) ? vCopyOn.delete(c) : vCopyOn.add(c); vCopyModal(); }, true);
 // ---------- sélection de plusieurs vols (pour les supprimer d'un coup)
 let vSel = null, vSelDay = null;
 document.addEventListener('click', e => {

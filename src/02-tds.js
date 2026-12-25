@@ -262,6 +262,8 @@ function applyRef() {
 
 
 // ---------- tous les tableaux de service : en cours, à venir, passés ; un clic ouvre le TdS à son premier jour
+// débuts des TdS enregistrés (officiels et V0 en discussion), triés : pour passer d'un TdS à l'autre avec les flèches
+function tdsStarts() { return [...new Set((TD.docs || []).map(d => d.from).concat((S.props || []).filter(p => p.status === 'prop').map(p => p.from)))].filter(Boolean).sort(); }
 VIEWS.tdslist = () => {
   const today = todayISO(), endOf = d => E.addDays(d.from, d.weeks.length * 7 - 1);
   const docs = (TD.docs || []).map(d => ({ d, v0: false })).concat((S.props || []).filter(p => p.status === 'prop' && !(TD.docs || []).some(x => x.ref === p.ref)).map(d => ({ d, v0: true })));

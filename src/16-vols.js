@@ -74,7 +74,7 @@ function viewVOLS() {
   // trajet : l'heure collée au terrain concerné (NTTB pour une arrivée ou un départ, les deux terrains sinon) ; heure réelle si faite, sinon prévue
   // trajet sur une grille fixe (départ, heure de départ, flèche, arrivée, heure d'arrivée) : tout est aligné d'une ligne à l'autre
   const trajet = v => { const ad = x => `<span class="tj-ad${x === OACI ? ' me' : ''}">${esc(x || '?')}</span>`, h = x => `<span class="tj-t">${x || ''}</span>`, ar = '<span class="tj-ar">→</span>';
-    const g = (f, hd, t, ha) => `<span class="tjg">${ad(f)}${h(hd)}${ar}${ad(t)}${h(ha)}</span>`;
+    const g = (f, hd, t, ha) => `<span class="tjg">${h(hd)}${ad(f)}${ar}${ad(t)}${h(ha)}</span>`;
     if (v.sens === 'A') return g(vAD(v.from), '', OACI, v.ha);
     if (v.sens === 'D') return g(OACI, v.hd, vAD(v.to), '');
     if (v.sens === 'L') return g(OACI, v.hd, OACI, v.ha);
@@ -401,13 +401,7 @@ document.addEventListener('click', e => {
   const dl = e.target.closest('[data-vdel]'); if (dl) { const [d, id] = dl.dataset.vdel.split('|'); return ask('Supprimer ce mouvement ?', 'Il disparaît aussi des statistiques.', 'Supprimer', () => { S.vols[d] = (S.vols[d] || []).filter(x => x.id !== id); if (!S.vols[d].length) delete S.vols[d]; save(); close(); render(); }); }
   const vn = e.target.closest('[data-vnow]'); if (vn) { const i = document.getElementById(vn.dataset.vnow); if (i) i.value = vNowUTC().t; return; }
   if (e.target.closest('[data-vprog]')) { let i = document.getElementById('vprogf'); if (!i) { i = document.createElement('input'); i.type = 'file'; i.id = 'vprogf'; i.accept = '.pdf,.csv'; i.multiple = true; i.hidden = true; document.body.append(i); } i.value = ''; return i.click(); }
-  if (e.target.closest('[data-vcopy]')) { const from = E.addDays(vDate, -7), have = volsOfDay(vDate), reg = v => 'AD'.includes(v.sens) && (/^(VTA|NTR)$/.test(v.comp || '') || /^(VT|NTR)\d/.test(v.cs || ''));
-    const L = volsOfDay(from).filter(v => reg(v) && !have.some(h => h.cs === v.cs && h.sens === v.sens)).sort((x, y) => vAt(x) - vAt(y)), jl = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-    if (!L.length) return toast(`Aucun vol Air Tahiti ou Air Moana à recopier depuis le ${jl(from)}`);
-    return modal('Recopier les vols de la semaine dernière', `<p>Vols <b>Air Tahiti</b> et <b>Air Moana</b> du <b>${jl(from)}</b>, à recopier comme <b>prévus</b> pour le <b>${jl(vDate)}</b> (mêmes heures). Les vols déjà présents ce jour sont ignorés. À utiliser seulement si tu n'as pas le programme de la compagnie.</p>
-      <div class="scroll" style="max-height:300px"><table class="ltab vtab"><thead><tr><th>Type</th><th>Vol</th><th>Avion</th><th>Trajet (UTC)</th></tr></thead><tbody>${L.map(v => `<tr><td>${v.sens === 'A' ? 'Arrivée' : 'Départ'}</td><td>${esc(v.cs)}</td><td>${esc(v.reg)}</td><td>${v.sens === 'A' ? esc(vAD(v.from)) + ' → NTTB ' + (v.hp || v.ha) : 'NTTB ' + (v.hp || v.hd) + ' → ' + esc(vAD(v.to))}</td></tr>`).join('')}</tbody></table></div>`, () => {
-      for (const v of L) { const d = E.addDays(v.d, 7), c = Object.assign({}, v, { id: uid(), d, prev: 1, hp: v.hp || vKey(v), src: 'copie', by: S.user, at: stamp() }); if (v.hp) { if (v.sens === 'A') c.ha = v.hp; else c.hd = v.hp; } (S.vols[d] ||= []).push(c); }
-      save(); render(); toast(L.length + ' vol(s) prévus recopiés'); }, '', `Recopier ${L.length} vol(s)`); }
+  if (e.target.closest('[data-vcopy]')) return vCopyModal();
   if (e.target.closest('[data-vexp]')) { const q = vFilt.q.trim().toUpperCase(), L = volsOfMonth(vMonth).filter(v => (!vFilt.sens || v.sens === vFilt.sens) && (vFilt.com === '' || String(v.com ? 1 : 0) === vFilt.com) && (!q || [v.reg, v.cs, v.comp, v.typ, v.from, v.to].some(x => (x || '').toUpperCase().includes(q)))); return volsDownload(L, `vols_${OACI}_${vMonth}.csv`); }
   if (e.target.closest('[data-vbcsv]')) return volsDownload(volsOfMonth(vMonth), `vols_${OACI}_${vMonth}.csv`);
   if (e.target.closest('[data-vbprint]')) return volsBilanPrint(vMonth);
@@ -424,6 +418,24 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-vavnew]')) return modal('Nouvel aéronef', `<div><label for="vn_r">Immatriculation</label><input id="vn_r" name="r" style="text-transform:uppercase"></div>`, fd => { const r = fd.r.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!r) return toast('Immatriculation requise'), false; S.avions[r] ||= { com: 0 }; vFilt.pq = r; save(); render(); });
   const avd = e.target.closest('[data-vavdel]'); if (avd) { delete S.avions[avd.dataset.vavdel]; save(); close(); return render(); }
 });
+// ---------- recopie J-7 : Air Tahiti et/ou Air Moana (les deux cochées par défaut), liste colorée avant d'ajouter
+const VCIES = [['VTA', 'Air Tahiti', /^VT\d/], ['NTR', 'Air Moana', /^NTR\d/]];
+const vCie = v => (VCIES.find(([c, , re]) => re.test(v.cs || '')) || VCIES.find(([c]) => c === v.comp) || [])[0];
+let vCopyOn = null;
+function vCopyCands() { const from = E.addDays(vDate, -7), have = volsOfDay(vDate);
+  return volsOfDay(from).filter(v => 'AD'.includes(v.sens) && vCie(v) && !have.some(h => h.cs === v.cs && h.sens === v.sens)).sort((x, y) => vAt(x) - vAt(y)); }
+function vCopyModal() {
+  vCopyOn ||= new Set(VCIES.map(c => c[0])); const from = E.addDays(vDate, -7), all = vCopyCands(), L = all.filter(v => vCopyOn.has(vCie(v)));
+  const jl = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const chips = VCIES.map(([c, n]) => { const k = all.filter(v => vCie(v) === c).length; return `<button type="button" class="vcie${vCopyOn.has(c) && k ? ' on' : ''}" data-vcie="${c}"${k ? '' : ' disabled'}>${vCopyOn.has(c) && k ? '✓ ' : ''}${n} <span>${k}</span></button>`; }).join('');
+  modal('Recopier les vols de J-7', `<p>Vols du <b>${jl(from)}</b> recopiés comme <b>prévus</b> pour le <b>${jl(vDate)}</b>, aux mêmes heures. Les vols déjà présents ce jour sont ignorés.</p>
+    <p class="vcl">Compagnies à compléter <span class="note">(touche pour retirer)</span></p><div class="vcies">${chips}</div>
+    ${L.length ? `<div class="scroll" style="max-height:300px"><table class="vft vcopyt"><tbody>${L.map(v => { const k = v.sens === 'A' ? 'arr' : 'dep'; return `<tr class="${k} todo"><td class="c-ty"><span class="vk ${k}">${v.sens === 'A' ? 'Arrivée' : 'Départ'}</span></td><td class="c-vol"><b>${esc(v.cs)}</b></td><td class="c-av">${esc(v.reg)}</td><td class="c-tr"><span class="tjg"><span class="tj-t">${v.sens === 'D' ? v.hp || v.hd : ''}</span><span class="tj-ad${v.sens === 'D' ? ' me' : ''}">${esc(v.sens === 'A' ? vAD(v.from) : OACI)}</span><span class="tj-ar">→</span><span class="tj-ad${v.sens === 'A' ? ' me' : ''}">${esc(v.sens === 'A' ? OACI : vAD(v.to))}</span><span class="tj-t">${v.sens === 'A' ? v.hp || v.ha : ''}</span></span></td></tr>`; }).join('')}</tbody></table></div>` : `<p class="note">${all.length ? 'Aucune compagnie choisie.' : 'Aucun vol Air Tahiti ou Air Moana à recopier depuis ce jour-là.'}</p>`}
+    <p class="note">À utiliser seulement si tu n'as pas reçu le programme de la compagnie.</p>`, L.length ? () => {
+      for (const v of L) { const d = E.addDays(v.d, 7), c = Object.assign({}, v, { id: uid(), d, prev: 1, hp: v.hp || vKey(v), src: 'copie', by: S.user, at: stamp() }); if (v.hp) { if (v.sens === 'A') c.ha = v.hp; else c.hd = v.hp; } (S.vols[d] ||= []).push(c); }
+      save(); render(); toast(L.length + ' vol(s) prévus recopiés'); } : null, '', L.length ? `Recopier ${L.length} vol${L.length > 1 ? 's' : ''}` : 'Fermer');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-vcie]'); if (!b) return; e.stopPropagation(); const c = b.dataset.vcie; vCopyOn.has(c) ? vCopyOn.delete(c) : vCopyOn.add(c); vCopyModal(); }, true);
 // ---------- sélection de plusieurs vols (pour les supprimer d'un coup)
 let vSel = null, vSelDay = null;
 document.addEventListener('click', e => {

@@ -189,9 +189,11 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-calgo]'); if (g) { date = g.dataset.calgo; close(); render(); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'caltds' && e.target.value) { calM = e.target.value.slice(0, 7); date = e.target.value; close(); render(); } });
-const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="Jour précédent">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="Jour suivant">▶</button><button data-d="0">Aujourd'hui</button>${(location.hash || '#pv') === '#pv' ? '<a class="btnlike" href="#pvlist">Tous les PV</a>' : location.hash === '#tds' ? '<a class="btnlike" href="#tdslist">Tous les TdS</a>' : '<button type="button" data-cal aria-label="Calendrier pour parcourir les jours passés">Calendrier</button>'}</div>`;
+const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="${location.hash === '#tds' ? 'TdS précédent' : 'Jour précédent'}" title="${location.hash === '#tds' ? 'TdS précédent' : 'Jour précédent'}">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="${location.hash === '#tds' ? 'TdS suivant' : 'Jour suivant'}" title="${location.hash === '#tds' ? 'TdS suivant' : 'Jour suivant'}">▶</button><button data-d="0">Aujourd'hui</button>${(location.hash || '#pv') === '#pv' ? '<a class="btnlike" href="#pvlist">Tous les PV</a>' : location.hash === '#tds' ? '<a class="btnlike" href="#tdslist">Tous les TdS</a>' : '<button type="button" data-cal aria-label="Calendrier pour parcourir les jours passés">Calendrier</button>'}</div>`;
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-d]'); if (!b) return;
+  if (b.dataset.d !== '0' && location.hash === '#tds' && typeof tdsStarts === 'function') { const st = tdsStarts(), cur = st.filter(s => s <= date).pop();
+    const to = +b.dataset.d > 0 ? st.find(s => s > date) : st.filter(s => s < (cur || date)).pop(); if (!to) return toast(+b.dataset.d > 0 ? 'Pas de TdS suivant enregistré' : 'Pas de TdS précédent enregistré'); date = to; return render(); }
   date = b.dataset.d === '0' ? todayISO() : E.addDays(date, +b.dataset.d); render();
 });
 document.addEventListener('change', e => {
