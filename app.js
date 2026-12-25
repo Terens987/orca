@@ -3035,7 +3035,7 @@ function viewVOLS() {
       const s = tm(x, x.hd), e = tm(x, x.ha); items.push({ kind: 'oth', x, s: isNaN(s) ? e : s, e: isNaN(e) || isNaN(s) ? null : e, lab: x.cs || x.reg, title: `${x.cs || x.reg} · ${VSENS[x.sens] || x.sens} ${x.hd || ''}${x.ha ? '–' + x.ha : ''}` }); }
     for (const k in byAc) { const l = byAc[k]; let pend = null;
       for (const x of l) { if (x.sens === 'A') { if (pend) items.push({ kind: 'rot', a: pend, s: ab(pend), e: null }); pend = x; }
-        else { if (pend) { const e = ab(x); items.push({ kind: 'rot', a: pend, d: x, s: ab(pend), e: isNaN(e) ? null : e }); pend = null; } else if (!isNaN(ab(x))) items.push({ kind: 'rot', d: x, s: null, e: ab(x) }); } }
+        else { if (pend) { let e = ab(x), est = 0; if (isNaN(e) && !isNaN(ab(pend))) { const rg = vRegle(pend.reg, pend.comp, pend.typ); if (rg && rg.sol > 0) { e = ab(pend) + rg.sol * 3600000; est = 1; } } items.push({ kind: 'rot', a: pend, d: x, s: ab(pend), e: isNaN(e) ? null : e, est }); pend = null; } else if (!isNaN(ab(x))) items.push({ kind: 'rot', d: x, s: null, e: ab(x) }); } }
       if (pend) items.push({ kind: 'rot', a: pend, s: ab(pend), e: null }); }
     for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it.kind !== 'rot') continue; if (isNaN(it.s)) it.s = null; if (isNaN(it.e)) it.e = null; if (it.s == null && it.e == null) items.splice(i, 1); }
     // placement en pistes sans chevauchement (largeur mini pour lire l'indicatif)
@@ -3167,7 +3167,7 @@ function volsBilan() {
     <p class="vgt">Total général des mouvements : <b>${b.tc.I + b.tc.V + b.tn.I + b.tn.V}</b></p>
     <p class="note">Comptage : départ et arrivée = 1 mouvement, vol local = 2 (+ 2 par tour de piste), transit et vols hors AD non comptés. ${b.prev ? `<b class="hc-todo">${b.prev} vol(s) encore « prévu(s) » non comptés.</b> ` : ''}Détail des lignes du mois : ${Object.entries(b.bySens).map(([s, n]) => `${VSENS[s] || s} ${n}`).join(' · ')}. À comparer une première fois avec un bilan de STATADS.</p></div>`;
 }
-let vParc = 'av';
+let vParc = 'av', vRgTri = 'ex';
 function volsParc() {
   const nA = Object.keys(S.avions).length, nU = Object.keys(S.usagers).length, arch = Object.keys(window.VOLS_ARCH || {}).sort();
   const used = new Set(); for (const a of Object.values(S.avions)) if (a.comp) used.add(a.comp); for (const d in S.vols) for (const x of S.vols[d]) if (x.comp) used.add(x.comp);
@@ -3176,10 +3176,18 @@ function volsParc() {
   const warn = miss.length ? `<p class="vwarn"><b>${miss.length} exploitant(s) sans nom</b> : ${miss.map(c => `<button type="button" class="vlink" data-vusg="${esc(c)}">${esc(c)}</button>`).join(' ')}. Touche un code pour lui donner son nom.</p>` : '';
   let body;
   if (vParc === 'rg') {
-    const R = S.vregles || [], ad = c => c ? `<span class="vrad">${esc(c)}</span>` : '<span class="note">—</span>', ed = isChef();
-    body = `<p class="vcount">Pré-remplissent la provenance et la destination quand on ajoute un vol, toujours modifiables dans le vol. Une règle sur un avion passe avant une règle d'exploitant. Sans règle, un départ reprend la provenance de l'arrivée du même avion ; sinon la case reste vide, marquée « à renseigner ».${ed ? '' : ' <b>Modifiable par le chef CA, l\'intérim et l\'administrateur.</b>'}</p>
-    ${ed ? '<div class="vptool"><button type="button" class="pri" data-vrg="new">+ Ajouter une règle</button><button type="button" data-vrgjet>Types d\'avion comptés comme jets</button></div>' : ''}
-    <div class="vplist"><table class="vptab"><thead><tr><th>Pour</th><th>Avions</th><th>Arrivée : vient de</th><th>Départ : repart vers</th><th>Transit : de / vers</th></tr></thead><tbody>${R.map((r, i) => `<tr${ed ? ` data-vrg="${i}"` : ''}><td><b>${esc(r.who)}</b> <span class="note">${r.k === 'reg' ? 'cet avion' : esc(S.usagers[r.who] || '')}</span></td><td>${r.k === 'reg' ? esc(r.who) : r.jet ? 'Jets' : 'Tous'}</td><td>${ad(r.a)}</td><td>${ad(r.d)}</td><td>${r.ti || r.to ? ad(r.ti) + ' / ' + ad(r.to) : ad('')}</td></tr>`).join('') || '<tr><td colspan="5" class="note">Aucune règle pour l\'instant.</td></tr>'}</tbody></table></div>`;
+    const R = (S.vregles || []).map((r, i) => Object.assign({ i }, r)), ad = c => c ? `<span class="vrad">${esc(c)}</span>` : '<span class="note">—</span>', ed = isChef();
+    const nom = r => r.k === 'reg' ? (avion(r.who.replace(/[^A-Z0-9]/g, '')) || {}).comp || r.who : r.who;
+    R.sort((x, y) => nom(x).localeCompare(nom(y)) || (x.k === 'reg') - (y.k === 'reg') || x.who.localeCompare(y.who));
+    const row = r => `<tr${ed ? ` data-vrg="${r.i}"` : ''}><td><b>${esc(r.who)}</b> <span class="note">${r.k === 'reg' ? 'cet avion' : esc(S.usagers[r.who] || '')}</span></td><td>${r.k === 'reg' ? esc(r.who) : r.jet ? 'Jets' : 'Tous'}</td>`;
+    const tri = `<div class="vchips"><button type="button" class="vchip" aria-pressed="${vRgTri !== 'mv'}" data-vrgtri="ex">Par exploitant</button><button type="button" class="vchip" aria-pressed="${vRgTri === 'mv'}" data-vrgtri="mv">Par mouvement</button></div>`;
+    let tab;
+    if (vRgTri === 'mv') {
+      const MV = [['Arrivées : vient de', r => r.a ? ad(r.a) : ''], ['Départs : repart vers', r => r.d ? ad(r.d) : ''], ['Transits : de / vers', r => r.ti || r.to ? ad(r.ti) + ' / ' + ad(r.to) : ''], ['Temps au sol au plus', r => r.sol ? esc(String(r.sol).replace('.', ',')) + ' h' : '']];
+      tab = MV.map(([t, f]) => { const l = R.filter(f); return `<h3 class="vrgh">${t} <span class="note">${l.length}</span></h3><div class="vplist"><table class="vptab"><thead><tr><th>Pour</th><th>Avions</th><th>Règle</th></tr></thead><tbody>${l.map(r => row(r) + `<td>${f(r)}</td></tr>`).join('') || '<tr><td colspan="3" class="note">Aucune règle.</td></tr>'}</tbody></table></div>`; }).join('');
+    } else tab = `<div class="vplist"><table class="vptab"><thead><tr><th>Pour</th><th>Avions</th><th>Arrivée : vient de</th><th>Départ : repart vers</th><th>Transit : de / vers</th><th>Au sol au plus</th></tr></thead><tbody>${R.map(r => row(r) + `<td>${ad(r.a)}</td><td>${ad(r.d)}</td><td>${r.ti || r.to ? ad(r.ti) + ' / ' + ad(r.to) : ad('')}</td><td>${r.sol ? esc(String(r.sol).replace('.', ',')) + ' h' : '<span class="note">—</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="note">Aucune règle pour l\'instant.</td></tr>'}</tbody></table></div>`;
+    body = `<p class="vcount">Pré-remplissent la provenance et la destination quand on ajoute un vol, toujours modifiables dans le vol. « Au sol au plus » place sur la frise un départ encore sans heure, à cette durée après l'arrivée. Une règle sur un avion passe avant une règle d'exploitant. Sans règle, un départ reprend la provenance de l'arrivée du même avion ; sinon la case reste vide, marquée « à renseigner ».${ed ? '' : ' <b>Modifiable par le chef CA, l\'intérim et l\'administrateur.</b>'}</p>
+    <div class="vptool">${tri}${ed ? '<button type="button" class="pri" data-vrg="new">+ Ajouter une règle</button><button type="button" data-vrgjet>Types d\'avion comptés comme jets</button>' : ''}</div>${tab}`;
   } else if (vParc === 'av') {
     const pq = (vFilt.pq || '').trim().toUpperCase(), regs = Object.entries(S.avions).filter(([r, a]) => !pq || r.includes(pq) || (a.comp || '').includes(pq) || (a.typ || '').includes(pq) || (S.usagers[a.comp] || '').toUpperCase().includes(pq)).sort((a, b) => a[0].localeCompare(b[0]));
     body = `<div class="vptool"><input id="vpq" type="search" placeholder="Rechercher : immatriculation, type, exploitant" value="${esc(vFilt.pq || '')}"><button type="button" class="pri" data-vavnew>+ Ajouter un avion</button></div>
@@ -3625,14 +3633,16 @@ document.addEventListener('click', e => {
   const fld = (n, l, v) => `<div><label for="vr_${n}">${l}</label><input id="vr_${n}" name="${n}" value="${esc(v || '')}" style="text-transform:uppercase" autocomplete="off"></div>`;
   modal(i >= 0 ? 'Règle ' + r.who : 'Nouvelle règle', `<div class="fg"><div><label for="vr_k">La règle porte sur</label><select id="vr_k" name="k"><option value="comp"${r.k !== 'reg' ? ' selected' : ''}>Un exploitant (code)</option><option value="reg"${r.k === 'reg' ? ' selected' : ''}>Un avion (immatriculation)</option></select></div>${fld('who', 'Code exploitant ou immatriculation', r.who)}</div>
     <label class="fchk"><input type="checkbox" name="jet"${r.jet ? ' checked' : ''}> Seulement ses jets (pour une règle d'exploitant)</label>
-    <p class="note">Laisse une case vide quand il n'y a pas de règle pour ce mouvement.</p><div class="fg" style="grid-template-columns:1fr 1fr">${fld('a', 'Arrivée : vient de', r.a)}${fld('d', 'Départ : repart vers', r.d)}${fld('ti', 'Transit : entre depuis', r.ti)}${fld('to', 'Transit : sort vers', r.to)}</div>`, fd => {
+    <p class="note">Laisse une case vide quand il n'y a pas de règle pour ce mouvement.</p><div class="fg" style="grid-template-columns:1fr 1fr">${fld('a', 'Arrivée : vient de', r.a)}${fld('d', 'Départ : repart vers', r.d)}${fld('ti', 'Transit : entre depuis', r.ti)}${fld('to', 'Transit : sort vers', r.to)}<div><label for="vr_sol">Reste au sol au plus (heures)</label><input id="vr_sol" name="sol" inputmode="decimal" value="${esc(r.sol ? String(r.sol).replace('.', ',') : '')}"></div></div><p class="note">Durée au sol : sert seulement à placer sur la frise un départ qui n'a pas encore d'heure.</p>`, fd => {
       const who = (fd.who || '').toUpperCase().trim(); if (!who) return toast('Indique le code de l\'exploitant ou l\'immatriculation'), false;
-      const n = { k: fd.k === 'reg' ? 'reg' : 'comp', who: fd.k === 'reg' ? who.replace(/[^A-Z0-9-]/g, '') : who, jet: fd.k !== 'reg' && fd.jet ? 1 : 0, a: vAD(fd.a), d: vAD(fd.d), ti: vAD(fd.ti), to: vAD(fd.to) };
-      if (!n.a && !n.d && !n.ti && !n.to) return toast('Indique au moins un terrain'), false;
+      const n = { k: fd.k === 'reg' ? 'reg' : 'comp', who: fd.k === 'reg' ? who.replace(/[^A-Z0-9-]/g, '') : who, jet: fd.k !== 'reg' && fd.jet ? 1 : 0, a: vAD(fd.a), d: vAD(fd.d), ti: vAD(fd.ti), to: vAD(fd.to) }, sol = parseFloat(String(fd.sol || '').replace(',', '.')); if (sol > 0 && sol <= 48) n.sol = Math.round(sol * 4) / 4;
+      if (!n.a && !n.d && !n.ti && !n.to && !n.sol) return toast('Indique au moins un terrain ou une durée au sol'), false;
       S.vregles = (S.vregles || []).slice(); if (i >= 0) S.vregles[i] = n; else S.vregles.push(n); save(); render(); toast('Règle enregistrée'); },
     i >= 0 ? `<button type="button" class="danger" data-vrgdel="${i}">Supprimer la règle</button>` : '', 'Enregistrer');
 });
 document.addEventListener('click', e => { const d = e.target.closest('[data-vrgdel]'); if (!d || !isChef()) return; S.vregles = (S.vregles || []).filter((_, k) => k !== +d.dataset.vrgdel); save(); close(); render(); toast("Règle supprimée"); });
+
+document.addEventListener('click', e => { const t = e.target.closest('[data-vrgtri]'); if (!t) return; vRgTri = t.dataset.vrgtri; render(); });
 // =====================================================================
 // ENVOIS AUX SUBDIVISIONS : PV de la semaine (envoyé le lundi suivant)
 // =====================================================================
