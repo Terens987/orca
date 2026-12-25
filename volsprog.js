@@ -47,6 +47,31 @@
     const t = s => s ? s + ':00' : '';
     return [v.d, t(v.hd), v.reg || '', v.cs || '', v.comp || '', v.typ || '', v.mtow || '', v.from || '', v.to || '', t(v.ha), v.fr || '', v.com ? 1 : 0, v.prev ? 999 : (v.tag || 0), v.sens || ''].join(';');
   }
-  const api = { linesFromItems, parseProgramme, parseStatads, toStatadsLine, utcDate, addDays };
+  // Planning d'affectation des postes de stationnement (PDF de l'exploitant de l'aéroport) : pour chaque jour,
+  // la ligne (poste A à G) sur laquelle est écrit chaque n° de vol ou immatriculation. Ne crée aucun vol.
+  // items : [{ x, top, s }] (top mesuré depuis le haut de la page)
+  const MOIS = { janvier: 1, février: 2, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, août: 8, aout: 8, septembre: 9, octobre: 10, novembre: 11, décembre: 12, decembre: 12 };
+  function parsePostes(items) {
+    const lines = []; for (const it of items.slice().sort((a, b) => a.top - b.top || a.x - b.x)) { const l = lines.find(l => Math.abs(l.top - it.top) < 1.6); if (l) l.items.push(it); else lines.push({ top: it.top, items: [it] }); }
+    const days = [];
+    for (const l of lines) { const txt = l.items.sort((a, b) => a.x - b.x).map(i => i.s).join(' ').replace(/\s+/g, ' '); const m = txt.match(/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(\d{1,2})\s+([a-zéû]+)\s+(\d{4})/i);
+      if (m && MOIS[m[3].toLowerCase()]) days.push({ top: l.top, d: `${m[4]}-${String(MOIS[m[3].toLowerCase()]).padStart(2, '0')}-${m[2].padStart(2, '0')}` }); }
+    if (!days.length) return { err: 'aucun jour trouvé (ce n\'est pas un planning d\'affectation des postes ?)' };
+    // libellés de poste : lettres seules A à G dans la colonne la plus à gauche où il y en a
+    const letters = items.filter(i => /^[A-G]$/.test(i.s.trim())), minX = letters.length ? Math.min(...letters.map(i => i.x)) : 0;
+    const labs = letters.filter(i => i.x < minX + 4);
+    if (!labs.length) return { err: 'postes A à G introuvables' };
+    const out = {};
+    for (const it of items) {
+      if (labs.includes(it) || it.x < minX + 6) continue;
+      const lab = labs.reduce((b, l) => Math.abs(l.top - it.top) < Math.abs(b.top - it.top) ? l : b); if (Math.abs(lab.top - it.top) > 3.5) continue;
+      const day = days.filter(d => d.top < it.top).pop(); if (!day || lab.top < day.top) continue;
+      const s = it.s.replace(/\d{1,2}:\d{2}/g, ' ');
+      for (const k of s.match(/\b\d{2,4}(?:\/\d{2,4})?\b|\b[A-Z][A-Z0-9]{3,5}\b/g) || []) { if (/^(PKG|SSLIA)$/.test(k)) continue;
+        for (const key of k.split('/')) (out[day.d] ||= {})[key.replace(/^0+/, '')] = lab.s.trim(); }
+    }
+    return { postes: out, days: days.map(d => d.d) };
+  }
+  const api = { linesFromItems, parseProgramme, parseStatads, toStatadsLine, utcDate, addDays, parsePostes };
   if (typeof module !== 'undefined') module.exports = api; else window.VolsProg = api;
 })();

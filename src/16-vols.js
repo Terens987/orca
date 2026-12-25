@@ -7,7 +7,7 @@
 S.vols ||= {}; S.avions ||= {}; S.usagers ||= {};
 const VSENS = { D: 'Départ', A: 'Arrivée', L: 'Local', S: 'Départ hors AD', R: 'Arrivée hors AD', T: 'Transit', V: 'Vol hors AD' };
 const VSC = { D: '#1e4fa3', A: '#2e7d32', L: '#7b3fa0', S: '#5b6675', R: '#5b6675', T: '#a16207', V: '#5b6675' };
-let vSort = { k: 'd', asc: true }, vPage = 0, vMode = 'esc', vDate = null, vTab = 'jour', vShow = 'all', vMonth = null, vFilt = { sens: '', com: '', q: '' };
+let vSort = { k: 'd', asc: true }, vPage = 0, vMode = 'esc', vDate = null, vTab = 'jour', vShow = 'all', vFzPoste = true, vMonth = null, vFilt = { sens: '', com: '', q: '' };
 const OACI = SITE.code === 'DEMO' ? 'NTTB' : SITE.code;
 const vNowUTC = () => { const d = new Date(); return { d: d.toISOString().slice(0, 10), t: d.toISOString().slice(11, 16) }; };
 // code OACI : « AA » → « NTAA » (deux lettres = terrain de Polynésie, préfixe NT)
@@ -83,6 +83,7 @@ function viewVOLS() {
       <td class="dt mut c-dt">${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</td>
       <td class="c-ty"><span class="vk ${k}">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span></td>
       <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}</td>
+      <td class="c-po">${vSurPlateforme(v) ? (posteOf(v) ? `<span class="vpo">${esc(posteOf(v))}</span>` : '<span class="mut">—</span>') : `<span class="vpo-x">${v.sens === 'T' ? 'transit' : 'hors plateforme'}</span>`}</td>
       <td class="c-av">${esc(v.cs ? v.reg : '')} <span class="mut">${esc(typ)}</span></td>
       <td class="c-tr">${trajet(v)}</td>
       <td class="mut c-usg">${esc(usg)}</td>
@@ -91,7 +92,7 @@ function viewVOLS() {
         : `<span class="fc-ok">✓ ${isA(v) ? 'atterri' : v.sens === 'D' ? 'décollé' : 'fait'} ${ecart(v)}</span>`}</td></tr>`; };
   // à venir en haut (le prochain d'abord), puis réalisés (le plus récent d'abord)
   const up = todo.slice().sort((x, y) => abs(x) - abs(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
-  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Avion</th><th>Trajet</th><th class="c-usg">Exploitant</th><th>Heure réelle</th></tr></thead>';
+  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Poste</th><th>Avion</th><th>Trajet</th><th class="c-usg">Exploitant</th><th>Heure réelle</th></tr></thead>';
   const table = (title, list) => list.length ? `<h2 class="vsec">${title} <span>${list.length}</span></h2><div class="vtbl"><table class="vft">${head}<tbody>${list.map(row).join('')}</tbody></table></div>` : '';
   // frise de la journée : ouverture ATS (élargie aux vols hors horaires), une piste arrivées, une piste départs
   // frise : une pastille par avion. Arrivée + départ du même avion = une barre (temps au sol), point vert à gauche, rouge à droite.
@@ -113,11 +114,19 @@ function viewVOLS() {
       if (pend) items.push({ kind: 'rot', a: pend, s: abs(pend), e: null }); }
     // placement en pistes sans chevauchement (largeur mini pour lire l'indicatif)
     // la barre a sa vraie longueur (elle suit les heures réelles) ; si elle est trop courte, l'indicatif s'écrit juste à droite
-    const MIN = 2.6, LAB = 7.5, lanes = [];
-    for (const it of items.sort((p, q) => (p.s ?? t0) - (q.s ?? t0))) {
-      it.l = it.s == null ? 0 : X(it.s); it.r = it.e == null ? (it.kind === 'rot' ? 100 : it.l) : X(it.e); if (it.r - it.l < MIN) it.r = Math.min(100, it.l + MIN), it.l = Math.min(it.l, 100 - MIN);
-      it.out = it.r - it.l < LAB; const end = it.out ? it.r + LAB : it.r;
-      let i = lanes.findIndex(e => e <= it.l); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = end + .6; it.lane = i; }
+    const MIN = 2.6, LAB = 7.5;
+    // groupe de chaque pastille : son poste (A à G) si on trie par poste, sinon tout ensemble
+    const hasP = items.some(it => it.kind === 'rot' && posteOf(it.a || it.d)), byP = vFzPoste && hasP;
+    const grp = it => !byP ? '' : it.kind === 'oth' ? (it.x.sens === 'L' ? (posteOf(it.x) || 'Sans poste') : it.x.sens === 'T' ? 'Transit' : 'Hors plateforme') : (posteOf(it.a || it.d) || 'Sans poste');
+    const order = g => /^[A-G]$/.test(g) ? g.charCodeAt(0) : g === 'Sans poste' ? 200 : g === 'Transit' ? 201 : 202;
+    const groups = [...new Set(items.map(grp))].sort((a, b) => order(a) - order(b)); let lane0 = 0; const glab = [];
+    for (const g of groups) { const lanes = [];
+      for (const it of items.filter(x => grp(x) === g).sort((p, q) => (p.s ?? t0) - (q.s ?? t0))) {
+        it.l = it.s == null ? 0 : X(it.s); it.r = it.e == null ? (it.kind === 'rot' ? 100 : it.l) : X(it.e); if (it.r - it.l < MIN) it.r = Math.min(100, it.l + MIN), it.l = Math.min(it.l, 100 - MIN);
+        it.out = it.r - it.l < LAB; const end = it.out ? it.r + LAB : it.r;
+        let i = lanes.findIndex(e => e <= it.l); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = end + .6; it.lane = lane0 + i; }
+      glab.push({ g, from: lane0, n: Math.max(1, lanes.length) }); lane0 += Math.max(1, lanes.length); }
+    const lanes = { length: lane0 };
     const LH = 30, H = lanes.length * LH + 30;
     let hrs = ''; for (let t = t0; t <= t1; t += 3600000) hrs += `<span class="fz-h" style="left:${X(t)}%"><i>${new Date(t).toISOString().slice(11, 13)}</i></span>`;
     const atsBand = ats ? `<span class="fz-ats" style="left:${X(at(ats[0]))}%;width:${X(at(ats[1])) - X(at(ats[0]))}%"></span>` : '';
@@ -129,7 +138,9 @@ function viewVOLS() {
       const cls = (a ? '' : ' fromL') + (d ? '' : ' toR') + ((a ? !a.prev : true) && (d ? !d.prev : true) ? ' ok' : '');
       return `<span class="fz-p rot${cls}${it.out ? ' out' : ''}" style="${st}" title="${esc(((a || d).reg || '') + ' · ' + (a ? 'arr. ' + (vKey(a) || '') : 'déjà au sol') + ' → ' + (d ? 'dép. ' + (vKey(d) || '') : 'reste au sol'))}">${dot(a, 'arr')}<span class="fz-l" data-vgo="${(a || d).id}">${esc(lab)}</span>${dot(d, 'dep')}</span>`; };
     return `<section class="frise" aria-label="Frise de la journée"><div class="fz-leg"><span><i class="fz-d arr ok"></i>Arrivée</span><span><i class="fz-d dep ok"></i>Départ</span><span><i class="lg-rot"></i>Au sol</span><span><i class="lg-toR"></i>Reste au sol / déjà là</span><span><i class="lg-oth"></i>Local, transit, hors AD</span><span class="mut">Point plein : réalisé, point creux : à venir. Touche un vol pour aller à sa ligne.</span></div>
-      <div class="fz-scroll"><div class="fz" style="height:${H}px">${atsBand}${hrs}${items.map(pill).join('')}${nowL}</div></div></section>`; })();
+      ${hasP ? `<div class="vchips fz-sw"><button type="button" class="vchip" aria-pressed="${byP}" data-vfzp="1">Par poste</button><button type="button" class="vchip" aria-pressed="${!byP}" data-vfzp="0">Compact</button></div>` : ''}
+      <div class="fz-wrap">${byP ? `<div class="fz-lab" style="height:${H}px">${glab.map(x => `<span style="top:${24 + x.from * LH}px;height:${x.n * LH}px"><b>${esc(x.g.length === 1 ? 'Poste ' + x.g : x.g)}</b></span>`).join('')}</div>` : ''}
+      <div class="fz-scroll"><div class="fz" style="height:${H}px">${byP ? glab.map(x => `<i class="fz-gl" style="top:${22 + x.from * LH}px"></i>`).join('') : ''}${atsBand}${hrs}${items.map(pill).join('')}${nowL}</div></div></div></section>`; })();
   const pct = L.length ? Math.round(100 * done.length / L.length) : 0;
   const dl = new Date(vDate + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   return `<div class="vhead"><div><h1>Vols</h1><p class="vdate">${isToday ? 'Aujourd\'hui, ' : ''}${dl} <span class="vrange">${volsAtsUTC(vDate)}</span></p></div>
@@ -137,7 +148,7 @@ function viewVOLS() {
   ${nav}
   <section class="vsum">
     <div class="vs-l"><p><b>${done.length}</b> réalisés sur ${L.length}${todo.length ? `, <b>${todo.length}</b> à venir` : ''}</p><div class="vbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div></div>
-    <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Vol ponctuel</button><button type="button" data-vprog>Importer le programme</button><button type="button" data-vcopy title="Recopie les vols de la semaine dernière comme prévus">Reprendre la semaine dernière</button></div>
+    <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Vol ponctuel</button><button type="button" data-vprog>Importer le programme</button><button type="button" data-vpost title="Planning d'affectation des postes de stationnement (PDF), facultatif">Importer les postes</button><button type="button" data-vcopy title="Recopie les vols de la semaine dernière comme prévus">Reprendre la semaine dernière</button></div>
   </section>
   ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol ponctuel.</p></div>` : frise + table('À venir', up) + table('Réalisés', past)}
   <p class="vfoot">Heures en UTC. Case vide : le bouton enregistre l'heure UTC actuelle. Pour une autre heure, tape-la (1803 ou 18:03) puis appuie sur le bouton. Touche une ligne pour tout modifier.</p>`;
@@ -357,6 +368,7 @@ document.addEventListener('click', e => {
   // Maintenant : enregistre directement l'heure UTC actuelle comme heure réelle
   const fl = e.target.closest('[data-vfill]'); if (fl) { const f = fl.closest('[data-vreal]'); if (f) { const [d, id] = f.dataset.vreal.split('|'); volsSetReal(d, id, ''); } return; }
   if (e.target.closest('.fc-real')) return;
+  const fp = e.target.closest('[data-vfzp]'); if (fp) { vFzPoste = fp.dataset.vfzp === '1'; return render(); }
   const sh = e.target.closest('[data-vshow]'); if (sh) { vShow = sh.dataset.vshow; return render(); }
   const t = e.target.closest('[data-vtab]'); if (t) { vTab = t.dataset.vtab; return render(); }
   const so = e.target.closest('[data-vsort]'); if (so) { const k = so.dataset.vsort; vSort = { k, asc: vSort.k === k ? !vSort.asc : true }; vPage = 0; return render(); }
@@ -371,6 +383,7 @@ document.addEventListener('click', e => {
   const ed = e.target.closest('[data-vedit]'); if (ed) { const [d, id] = ed.dataset.vedit.split('|'), v = (S.vols[d] || []).find(x => x.id === id); if (v) volEdit(v); return; }
   const dl = e.target.closest('[data-vdel]'); if (dl) { const [d, id] = dl.dataset.vdel.split('|'); return ask('Supprimer ce mouvement ?', 'Il disparaît aussi des statistiques.', 'Supprimer', () => { S.vols[d] = (S.vols[d] || []).filter(x => x.id !== id); if (!S.vols[d].length) delete S.vols[d]; save(); close(); render(); }); }
   const vn = e.target.closest('[data-vnow]'); if (vn) { const i = document.getElementById(vn.dataset.vnow); if (i) i.value = vNowUTC().t; return; }
+  if (e.target.closest('[data-vpost]')) { const i = document.createElement('input'); i.type = 'file'; i.accept = '.pdf'; i.onchange = () => i.files[0] && volsPostesFile(i.files[0]); return i.click(); }
   if (e.target.closest('[data-vprog]')) { let i = document.getElementById('vprogf'); if (!i) { i = document.createElement('input'); i.type = 'file'; i.id = 'vprogf'; i.accept = '.pdf,.csv'; i.multiple = true; i.hidden = true; document.body.append(i); } i.value = ''; return i.click(); }
   if (e.target.closest('[data-vcopy]')) { const src = volsOfDay(E.addDays(vDate, -7)), have = volsOfDay(vDate); let n = 0;
     for (const v of src) { if (have.some(h => h.cs === v.cs && h.sens === v.sens)) continue; const d = E.addDays(v.d, 7), c = Object.assign({}, v, { id: uid(), d, prev: 1, hp: v.hp || vKey(v), src: 'copie', by: S.user, at: stamp() }); (S.vols[d] ||= []).push(c); n++; }
@@ -404,6 +417,20 @@ function volsBilanPrint(ym) {
 // ---------- programme du BRIA (PDF) ou CSV de programme → vols prévus
 let pdfReady = null;
 const loadPdfJs = () => pdfReady ||= new Promise((res, rej) => { if (window.pdfjsLib) return res(window.pdfjsLib); const s = document.createElement('script'); s.src = 'lib/pdf.min.js'; s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js'; res(window.pdfjsLib); }; s.onerror = () => { pdfReady = null; rej(new Error('pdf')); }; document.head.append(s); });
+// poste de stationnement d'un vol, d'après le dernier planning d'affectation importé (facultatif, ne crée aucun vol)
+function posteOf(v) { if (v.poste) return v.poste; const m = (S.postes || {})[vJour(v)]; if (!m) return '';
+  const num = (v.cs || '').replace(/^[A-Z]+/, '').replace(/^0+/, ''); return m[v.reg] || m[num] || m[v.cs] || ''; }
+// transit et hors aérodrome ne vont pas sur la plateforme
+const vSurPlateforme = v => 'ADL'.includes(v.sens);
+async function volsPostesFile(f) {
+  try { const lib = await loadPdfJs(), doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; let items = [];
+    for (let p = 1; p <= doc.numPages; p++) { const pg = await doc.getPage(p), H = pg.getViewport({ scale: 1 }).height; items = items.concat((await pg.getTextContent()).items.filter(i => i.str.trim()).map(i => ({ x: i.transform[4], top: H - i.transform[5] + (p - 1) * 10000, s: i.str }))); }
+    const r = VolsProg.parsePostes(items); if (r.err) return toast(f.name + ' : ' + r.err);
+    S.postes ||= {}; let n = 0; for (const d in r.postes) { S.postes[d] = r.postes[d]; n++; }
+    // on ne garde que les 60 derniers jours
+    const lim = E.addDays(todayISO(), -60); for (const d in S.postes) if (d < lim) delete S.postes[d];
+    save(); render(); toast(`Postes de stationnement repris pour ${n} jour(s)`);
+  } catch (e) { toast(f.name + ' : lecture impossible'); } }
 async function volsProgFiles(files) {
   const found = [];
   for (const f of files) {
