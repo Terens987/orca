@@ -100,7 +100,8 @@
     }
     for (const c of ctrls) {
       const s = c.segs;
-      if (c.role === 'J2' && isoEnd && s.length && s[s.length - 1].e && /^\d\d:\d\d$/.test(s[s.length - 1].e) && mins(s[s.length - 1].e) > mins(isoEnd)) s[s.length - 1].e = isoEnd;
+      // ISO : raccourcit le créneau qui contient l'heure ISO (fin de service), jamais un rappel plus tard (MEDEVAC…)
+      if (c.role === 'J2' && isoEnd) { const g = s.find(x => /^\d\d:\d\d$/.test(x.s) && /^\d\d:\d\d$/.test(x.e) && mins(x.s) < mins(isoEnd) && mins(x.e) > mins(isoEnd)); if (g) g.e = isoEnd; }
       c.bonus = s.length > 1 ? mins(s[1].s) - mins(s[0].e) : 0;
     }
     day.tds = { ctrls: ctrls.map(c => ({ tri: c.tri, role: c.role, bonus: c.bonus, segs: c.segs })) };
