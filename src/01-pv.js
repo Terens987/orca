@@ -43,7 +43,7 @@ function viewPV() {
   const warns = r.warn.concat(over10, medMiss, prevMiss, eve).map(w => `<div class="warn">${esc(w)}</div>`).join('');
   const QUICK = ['Panne : ', 'Visite : '];
  // les essais sont dans la liste du lundi
-  const acts = (typeof volsPvHint === 'function' ? volsPvHint(date, r) : '') + pvDropHTML() + `<div class="pvacts"><button class="pri" data-a="addev">Événement</button><button data-a="newext">Horaires ATS (extension, ouverture anticipée)</button><button data-a="newmed">MEDEVAC</button><button data-a="newsup">Remplacement</button>${isISP(S.user) || isChef() ? '<button data-a="newins">Instruction</button>' : ''}</div>${(day().instr || []).length ? `<div class="suplist">${day().instr.map(x => `<button type="button" class="supi ins" data-ins="${x.id}">🎓 ${triTag(x.ins)} → ${triTag(x.elv)} ${(x.segs || []).map(g => esc(g.s) + '–' + esc(g.e)).join(', ')}</button>`).join('')}</div>` : ''}${(day().sup || []).length ? `<div class="suplist">${day().sup.map(x => `<button type="button" class="supi" data-sup="${x.id}">${triTag(x.tri)} ${esc(x.s)}–${esc(x.e)}${x.repl ? ` · remplace ${triTag(x.repl)}` : ' · renfort'}${x.why ? ` · <i>${esc(x.why)}</i>` : ''}</button>`).join('')}</div>` : ''}
+  const acts = (typeof volsPvHint === 'function' ? volsPvHint(date, r) : '') + pvDropHTML() + `<div class="pvacts"><button class="pri" data-a="addev">Événement</button><button data-a="rwycc">RWYCC${rwyNow() ? ' <b>' + esc(rwyNow().v) + '</b>' : ''}</button><button data-a="newext">Horaires ATS (extension, ouverture anticipée)</button><button data-a="newmed">MEDEVAC</button><button data-a="newsup">Remplacement</button>${isISP(S.user) || isChef() ? '<button data-a="newins">Instruction</button>' : ''}</div>${(day().instr || []).length ? `<div class="suplist">${day().instr.map(x => `<button type="button" class="supi ins" data-ins="${x.id}">🎓 ${triTag(x.ins)} → ${triTag(x.elv)} ${(x.segs || []).map(g => esc(g.s) + '–' + esc(g.e)).join(', ')}</button>`).join('')}</div>` : ''}${(day().sup || []).length ? `<div class="suplist">${day().sup.map(x => `<button type="button" class="supi" data-sup="${x.id}">${triTag(x.tri)} ${esc(x.s)}–${esc(x.e)}${x.repl ? ` · remplace ${triTag(x.repl)}` : ' · renfort'}${x.why ? ` · <i>${esc(x.why)}</i>` : ''}</button>`).join('')}</div>` : ''}
     <div class="quick"><span class="note">Ajout rapide :</span>${myQuick().map(q => `<button type="button" class="qk" data-quick="${esc(q)}">${esc(q.replace(/ : $/, ''))}</button>`).join('')}<span class="note" style="margin-left:4px">${myQuick().length ? '' : 'vide · '}ajoute les tiens avec ☆ dans « + Événement »</span></div>`;
   let nightShown = false;
   const lunF = (keep) => !r.monday ? '' : S.lundi.map((l, i) => !keep(l) ? '' : (() => { const x = (d.lundiDone || {})[l] || {}; const ge = x.ge || d.lundiGE || 'GE1', isGE = /GE1/.test(l), lab = isGE ? l.replace('GE1', ge) : l; return x.time
@@ -181,6 +181,7 @@ document.addEventListener('click', e => {
   if (a) {
     const act = a.dataset.a;
     if (act === 'addev') return editEvent();
+    if (act === 'rwycc') return editRwycc();
     if (act === 'newext') return editATS();
     if (act === 'newmed') return editMED();
     if (act === 'newsup') return editSUP();
@@ -317,9 +318,31 @@ document.addEventListener('change', e => { if (e.target.id === 'pvfile') { pvImp
 document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('#pvdrop'); if (z) z.classList.remove('on'); });
 document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('#pvdrop'); if (!z) return; e.preventDefault(); z.classList.remove('on'); pvImportFiles(e.dataTransfer.files); });
 
+// RWYCC en vigueur : la dernière valeur du jour, inspection de piste ou mise à jour en cours de journée
+function rwyNow() { const d = day(), l = [];
+  for (const k in d.insp || {}) { const i = d.insp[k]; if (i && i.time && i.rwycc) l.push({ t: i.time, v: i.rwycc }); }
+  for (const e of d.events || []) if (e.rwycc) l.push({ t: e.time, v: e.rwycc });
+  return l.sort((a, b) => a.t.localeCompare(b.t)).at(-1) || null; }
+// mise à jour du RWYCC en dehors des inspections : enregistrée comme un événement du PV (heure LT, 3 tiers, motif)
+function editRwycc(id) {
+  if (locked()) return;
+  const d = day(), ev = id ? (d.events || []).find(e => e.id === id) : null, cur = ev ? ev.rwycc : (rwyNow() || {}).v || '6/6/6', rw = cur.split('/');
+  const tier = (n, val) => `<div><label>Tiers ${n}</label><div class="seg">${['6', '5', '4', '3', '2', '1', '0'].map(c => `<label><input type="radio" name="rw${n}" value="${c}" ${val === c ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div></div>`;
+  modal(ev ? 'Modifier la mise à jour RWYCC' : 'Mettre à jour le RWYCC', `${rwyNow() && !ev ? `<p class="note">En vigueur : <b>${esc(rwyNow().v)}</b> depuis ${esc(rwyNow().t)} LT</p>` : ''}<div class="fg">${timeField('time', 'Heure LT', ev ? ev.time : nowHM(), true)}</div>
+  ${tier(1, rw[0])}${tier(2, rw[1])}${tier(3, rw[2])}
+  <div><label for="rwc">Motif <small>(facultatif)</small></label><input id="rwc" name="note" maxlength="200" value="${esc(ev ? ev.note || '' : '')}" placeholder="ex. averse, piste mouillée"></div>`, f => {
+    if (badTime(f.time) || !f.time) return toast('Heure invalide (HH:MM)'), false;
+    const val = [f.rw1 || '6', f.rw2 || '6', f.rw3 || '6'].join('/'), note = (f.note || '').trim(), text = `RWYCC ${val}${note ? ' : ' + note : ''}`;
+    d.events ||= [];
+    if (ev) { log(d, 'ev:' + ev.id, 'RWYCC', ev.rwycc, val); Object.assign(ev, { time: normT(f.time), rwycc: val, note, text }); }
+    else { const n = { id: uid(), time: normT(f.time), text, rwycc: val, note, author: S.user || '?', at: stamp() }; d.events.push(n); log(d, 'ev:' + n.id, 'Création', '', n.time + ' ' + text); }
+    toast('RWYCC ' + val + ' enregistré');
+  }, ev ? '<button type="button" data-del-ev="' + ev.id + '">Supprimer</button>' : '');
+}
 function editEvent(id, pre) {
   if (locked()) return;
   const d = day(), ev = id ? (d.events || []).find(e => e.id === id) : null;
+  if (ev && ev.rwycc) return editRwycc(id);
   modal(ev ? 'Modifier l\'événement' : 'Ajouter un événement', `<div class="fg">${timeField('time', 'Heure LT', ev ? ev.time : nowHM(), true)}</div>
   ${ev ? '' : `<div class="sugs"><label>Propositions <span class="note">· touche pour remplir · ☆ = l'ajouter à tes ajouts rapides</span></label><div class="sugl">${S.evCat.length ? '' : `<span class="note">${isChef() ? 'Aucune proposition pour l\'instant : écris l\'événement, puis coche « Ajouter aux propositions » pour qu\'il apparaisse ici.' : 'Aucune proposition pour l\'instant. Le chef CA peut en ajouter.'}</span>`}${S.evCat.map((q, i) => { const on = myQuick().includes(q); return `<span class="sug${on ? ' on' : ''}"><button type="button" class="sgt" data-sug="${i}">${esc(q.replace(/ : $/, ''))}</button><button type="button" class="sgs" data-star="${i}" title="${on ? 'Retirer de' : 'Ajouter à'} mes ajouts rapides">${on ? '★' : '☆'}</button>${isChef() ? `<button type="button" class="sgs sgx" data-sugdel="${i}" title="Retirer des propositions (chef CA)">✕</button>` : ''}</span>`; }).join('')}</div></div>`}
   <div><label for="text">Événement</label><textarea id="text" name="text" rows="4" maxlength="500" required>${esc(ev ? ev.text : (pre || ''))}</textarea><div class="note" id="cnt">${(ev ? ev.text.length : 0)}/500</div></div>

@@ -228,7 +228,7 @@ function viewPV() {
   const warns = r.warn.concat(over10, medMiss, prevMiss, eve).map(w => `<div class="warn">${esc(w)}</div>`).join('');
   const QUICK = ['Panne : ', 'Visite : '];
  // les essais sont dans la liste du lundi
-  const acts = (typeof volsPvHint === 'function' ? volsPvHint(date, r) : '') + pvDropHTML() + `<div class="pvacts"><button class="pri" data-a="addev">Événement</button><button data-a="newext">Horaires ATS (extension, ouverture anticipée)</button><button data-a="newmed">MEDEVAC</button><button data-a="newsup">Remplacement</button>${isISP(S.user) || isChef() ? '<button data-a="newins">Instruction</button>' : ''}</div>${(day().instr || []).length ? `<div class="suplist">${day().instr.map(x => `<button type="button" class="supi ins" data-ins="${x.id}">🎓 ${triTag(x.ins)} → ${triTag(x.elv)} ${(x.segs || []).map(g => esc(g.s) + '–' + esc(g.e)).join(', ')}</button>`).join('')}</div>` : ''}${(day().sup || []).length ? `<div class="suplist">${day().sup.map(x => `<button type="button" class="supi" data-sup="${x.id}">${triTag(x.tri)} ${esc(x.s)}–${esc(x.e)}${x.repl ? ` · remplace ${triTag(x.repl)}` : ' · renfort'}${x.why ? ` · <i>${esc(x.why)}</i>` : ''}</button>`).join('')}</div>` : ''}
+  const acts = (typeof volsPvHint === 'function' ? volsPvHint(date, r) : '') + pvDropHTML() + `<div class="pvacts"><button class="pri" data-a="addev">Événement</button><button data-a="rwycc">RWYCC${rwyNow() ? ' <b>' + esc(rwyNow().v) + '</b>' : ''}</button><button data-a="newext">Horaires ATS (extension, ouverture anticipée)</button><button data-a="newmed">MEDEVAC</button><button data-a="newsup">Remplacement</button>${isISP(S.user) || isChef() ? '<button data-a="newins">Instruction</button>' : ''}</div>${(day().instr || []).length ? `<div class="suplist">${day().instr.map(x => `<button type="button" class="supi ins" data-ins="${x.id}">🎓 ${triTag(x.ins)} → ${triTag(x.elv)} ${(x.segs || []).map(g => esc(g.s) + '–' + esc(g.e)).join(', ')}</button>`).join('')}</div>` : ''}${(day().sup || []).length ? `<div class="suplist">${day().sup.map(x => `<button type="button" class="supi" data-sup="${x.id}">${triTag(x.tri)} ${esc(x.s)}–${esc(x.e)}${x.repl ? ` · remplace ${triTag(x.repl)}` : ' · renfort'}${x.why ? ` · <i>${esc(x.why)}</i>` : ''}</button>`).join('')}</div>` : ''}
     <div class="quick"><span class="note">Ajout rapide :</span>${myQuick().map(q => `<button type="button" class="qk" data-quick="${esc(q)}">${esc(q.replace(/ : $/, ''))}</button>`).join('')}<span class="note" style="margin-left:4px">${myQuick().length ? '' : 'vide · '}ajoute les tiens avec ☆ dans « + Événement »</span></div>`;
   let nightShown = false;
   const lunF = (keep) => !r.monday ? '' : S.lundi.map((l, i) => !keep(l) ? '' : (() => { const x = (d.lundiDone || {})[l] || {}; const ge = x.ge || d.lundiGE || 'GE1', isGE = /GE1/.test(l), lab = isGE ? l.replace('GE1', ge) : l; return x.time
@@ -366,6 +366,7 @@ document.addEventListener('click', e => {
   if (a) {
     const act = a.dataset.a;
     if (act === 'addev') return editEvent();
+    if (act === 'rwycc') return editRwycc();
     if (act === 'newext') return editATS();
     if (act === 'newmed') return editMED();
     if (act === 'newsup') return editSUP();
@@ -502,9 +503,31 @@ document.addEventListener('change', e => { if (e.target.id === 'pvfile') { pvImp
 document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('#pvdrop'); if (z) z.classList.remove('on'); });
 document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('#pvdrop'); if (!z) return; e.preventDefault(); z.classList.remove('on'); pvImportFiles(e.dataTransfer.files); });
 
+// RWYCC en vigueur : la dernière valeur du jour, inspection de piste ou mise à jour en cours de journée
+function rwyNow() { const d = day(), l = [];
+  for (const k in d.insp || {}) { const i = d.insp[k]; if (i && i.time && i.rwycc) l.push({ t: i.time, v: i.rwycc }); }
+  for (const e of d.events || []) if (e.rwycc) l.push({ t: e.time, v: e.rwycc });
+  return l.sort((a, b) => a.t.localeCompare(b.t)).at(-1) || null; }
+// mise à jour du RWYCC en dehors des inspections : enregistrée comme un événement du PV (heure LT, 3 tiers, motif)
+function editRwycc(id) {
+  if (locked()) return;
+  const d = day(), ev = id ? (d.events || []).find(e => e.id === id) : null, cur = ev ? ev.rwycc : (rwyNow() || {}).v || '6/6/6', rw = cur.split('/');
+  const tier = (n, val) => `<div><label>Tiers ${n}</label><div class="seg">${['6', '5', '4', '3', '2', '1', '0'].map(c => `<label><input type="radio" name="rw${n}" value="${c}" ${val === c ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div></div>`;
+  modal(ev ? 'Modifier la mise à jour RWYCC' : 'Mettre à jour le RWYCC', `${rwyNow() && !ev ? `<p class="note">En vigueur : <b>${esc(rwyNow().v)}</b> depuis ${esc(rwyNow().t)} LT</p>` : ''}<div class="fg">${timeField('time', 'Heure LT', ev ? ev.time : nowHM(), true)}</div>
+  ${tier(1, rw[0])}${tier(2, rw[1])}${tier(3, rw[2])}
+  <div><label for="rwc">Motif <small>(facultatif)</small></label><input id="rwc" name="note" maxlength="200" value="${esc(ev ? ev.note || '' : '')}" placeholder="ex. averse, piste mouillée"></div>`, f => {
+    if (badTime(f.time) || !f.time) return toast('Heure invalide (HH:MM)'), false;
+    const val = [f.rw1 || '6', f.rw2 || '6', f.rw3 || '6'].join('/'), note = (f.note || '').trim(), text = `RWYCC ${val}${note ? ' : ' + note : ''}`;
+    d.events ||= [];
+    if (ev) { log(d, 'ev:' + ev.id, 'RWYCC', ev.rwycc, val); Object.assign(ev, { time: normT(f.time), rwycc: val, note, text }); }
+    else { const n = { id: uid(), time: normT(f.time), text, rwycc: val, note, author: S.user || '?', at: stamp() }; d.events.push(n); log(d, 'ev:' + n.id, 'Création', '', n.time + ' ' + text); }
+    toast('RWYCC ' + val + ' enregistré');
+  }, ev ? '<button type="button" data-del-ev="' + ev.id + '">Supprimer</button>' : '');
+}
 function editEvent(id, pre) {
   if (locked()) return;
   const d = day(), ev = id ? (d.events || []).find(e => e.id === id) : null;
+  if (ev && ev.rwycc) return editRwycc(id);
   modal(ev ? 'Modifier l\'événement' : 'Ajouter un événement', `<div class="fg">${timeField('time', 'Heure LT', ev ? ev.time : nowHM(), true)}</div>
   ${ev ? '' : `<div class="sugs"><label>Propositions <span class="note">· touche pour remplir · ☆ = l'ajouter à tes ajouts rapides</span></label><div class="sugl">${S.evCat.length ? '' : `<span class="note">${isChef() ? 'Aucune proposition pour l\'instant : écris l\'événement, puis coche « Ajouter aux propositions » pour qu\'il apparaisse ici.' : 'Aucune proposition pour l\'instant. Le chef CA peut en ajouter.'}</span>`}${S.evCat.map((q, i) => { const on = myQuick().includes(q); return `<span class="sug${on ? ' on' : ''}"><button type="button" class="sgt" data-sug="${i}">${esc(q.replace(/ : $/, ''))}</button><button type="button" class="sgs" data-star="${i}" title="${on ? 'Retirer de' : 'Ajouter à'} mes ajouts rapides">${on ? '★' : '☆'}</button>${isChef() ? `<button type="button" class="sgs sgx" data-sugdel="${i}" title="Retirer des propositions (chef CA)">✕</button>` : ''}</span>`; }).join('')}</div></div>`}
   <div><label for="text">Événement</label><textarea id="text" name="text" rows="4" maxlength="500" required>${esc(ev ? ev.text : (pre || ''))}</textarea><div class="note" id="cnt">${(ev ? ev.text.length : 0)}/500</div></div>
@@ -2910,19 +2933,40 @@ function viewVOLS() {
   const head = '<thead><tr><th>Date UTC</th><th>Prévu</th><th>Type</th><th>Vol</th><th>Avion</th><th>De / vers</th><th class="c-usg">Exploitant</th><th>Heure réelle UTC</th></tr></thead>';
   const table = (title, list) => list.length ? `<h2 class="vsec">${title} <span>${list.length}</span></h2><div class="vtbl"><table class="vft">${head}<tbody>${list.map(row).join('')}</tbody></table></div>` : '';
   // frise de la journée : ouverture ATS (élargie aux vols hors horaires), une piste arrivées, une piste départs
+  // frise : une pastille par avion. Arrivée + départ du même avion = une barre (temps au sol), point vert à gauche, rouge à droite.
+  // Arrivée sans départ ce jour = barre qui file vers la droite (reste au sol). Départ d'un avion arrivé avant = barre qui vient de la gauche.
+  // Local, transit, hors aérodrome = barre orange (temps en vol / dans l'espace), ou simple point s'il n'y a qu'une heure.
   const frise = (() => { if (!L.length) return '';
     const ats = SITE.ats && SITE.ats.utc && SITE.ats.utc[dow(vDate)], at = h => { const d = h >= '1000' ? vDate : E.addDays(vDate, 1); return Date.parse(d + 'T' + h.slice(0, 2) + ':' + h.slice(2) + ':00Z'); };
     const ts = L.map(x => abs(x)).filter(x => !isNaN(x)); let t0 = Math.min(...ts), t1 = Math.max(...ts);
     if (ats) { t0 = Math.min(t0, at(ats[0])); t1 = Math.max(t1, at(ats[1])); }
-    t0 = Math.floor(t0 / 3600000) * 3600000; t1 = Math.ceil(t1 / 3600000 + .6) * 3600000; if (t1 - t0 < 3 * 3600000) t1 = t0 + 3 * 3600000;
-    const X = t => ((t - t0) / (t1 - t0) * 100), W = 5.2, lanes = { arr: [], dep: [], oth: [] }, blocks = [];
-    for (const x of L.slice().sort((p, q) => abs(p) - abs(q))) { const k = kind(x), p = X(abs(x)), ln = lanes[k]; let i = ln.findIndex(e => e <= p); if (i < 0) { i = ln.length; ln.push(0); } ln[i] = p + W + .4; blocks.push({ x, k, p, i }); }
-    const base = { arr: 0, oth: lanes.arr.length, dep: lanes.arr.length + lanes.oth.length }, nl = base.dep + lanes.dep.length, LH = 26;
+    t0 = Math.floor(t0 / 3600000 - .3) * 3600000; t1 = Math.ceil(t1 / 3600000 + .3) * 3600000; if (t1 - t0 < 3 * 3600000) t1 = t0 + 3 * 3600000;
+    const X = t => Math.max(0, Math.min(100, (t - t0) / (t1 - t0) * 100)), tm = (x, h) => h ? Date.parse(x.d + 'T' + h + ':00Z') : NaN;
+    const items = [], byAc = {};
+    for (const x of L.slice().sort((p, q) => abs(p) - abs(q))) {
+      if (x.sens === 'A' || x.sens === 'D') { const k = x.reg || x.cs || x.id; (byAc[k] ||= []).push(x); continue; }
+      const s = tm(x, x.hd), e = tm(x, x.ha); items.push({ kind: 'oth', x, s: isNaN(s) ? e : s, e: isNaN(e) || isNaN(s) ? null : e, lab: x.cs || x.reg, title: `${x.cs || x.reg} · ${VSENS[x.sens] || x.sens} ${x.hd || ''}${x.ha ? '–' + x.ha : ''}` }); }
+    for (const k in byAc) { const l = byAc[k]; let pend = null;
+      for (const x of l) { if (x.sens === 'A') { if (pend) items.push({ kind: 'rot', a: pend, s: abs(pend), e: null }); pend = x; }
+        else { if (pend) { items.push({ kind: 'rot', a: pend, d: x, s: abs(pend), e: abs(x) }); pend = null; } else items.push({ kind: 'rot', d: x, s: null, e: abs(x) }); } }
+      if (pend) items.push({ kind: 'rot', a: pend, s: abs(pend), e: null }); }
+    // placement en pistes sans chevauchement (largeur mini pour lire l'indicatif)
+    const MIN = 9.5, lanes = [];
+    for (const it of items.sort((p, q) => (p.s ?? t0) - (q.s ?? t0))) {
+      it.l = it.s == null ? 0 : X(it.s); it.r = it.e == null ? (it.kind === 'rot' ? 100 : it.l) : X(it.e); if (it.r - it.l < MIN) it.r = Math.min(100, it.l + MIN), it.l = Math.min(it.l, 100 - MIN);
+      let i = lanes.findIndex(e => e <= it.l); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = it.r + .6; it.lane = i; }
+    const LH = 30, H = lanes.length * LH + 30;
     let hrs = ''; for (let t = t0; t <= t1; t += 3600000) hrs += `<span class="fz-h" style="left:${X(t)}%"><i>${new Date(t).toISOString().slice(11, 13)}</i></span>`;
     const atsBand = ats ? `<span class="fz-ats" style="left:${X(at(ats[0]))}%;width:${X(at(ats[1])) - X(at(ats[0]))}%"></span>` : '';
     const nowL = now > t0 && now < t1 ? `<span class="fz-now" style="left:${X(now)}%"><b>${new Date(now).toISOString().slice(11, 16)}</b></span>` : '';
-    return `<section class="frise" aria-label="Frise de la journée"><div class="fz-leg"><span><i class="d-arr"></i>Arrivées</span><span><i class="d-dep"></i>Départs</span>${lanes.oth.length ? '<span><i class="d-oth"></i>Autres</span>' : ''}<span class="mut">Couleur pleine : réalisé, couleur pâle : à venir. Bande claire : tour ouverte. Touche un vol pour aller à sa ligne.</span></div>
-      <div class="fz-scroll"><div class="fz" style="height:${nl * LH + 34}px">${atsBand}${hrs}${blocks.map(b => `<button type="button" class="fz-b ${b.k}${b.x.prev ? '' : ' ok'}${late(b.x) ? ' late' : ''}" style="left:${b.p}%;top:${24 + (base[b.k] + b.i) * LH}px" data-vgo="${b.x.id}" title="${esc((b.x.cs || b.x.reg) + ' ' + (vKey(b.x) || ''))}">${esc(b.x.cs || b.x.reg)}</button>`).join('')}${nowL}</div></div></section>`; })();
+    const dot = (x, c) => x ? `<i class="fz-d ${c}${x.prev ? '' : ' ok'}${late(x) ? ' late' : ''}" data-vgo="${x.id}" title="${esc((x.cs || x.reg) + ' ' + (x.sens === 'A' ? 'arrivée' : 'départ') + ' ' + (vKey(x) || ''))}"></i>` : '';
+    const pill = it => { const st = `left:${it.l}%;width:${it.r - it.l}%;top:${24 + it.lane * LH}px`;
+      if (it.kind === 'oth') { const x = it.x; return `<button type="button" class="fz-p oth${x.prev ? '' : ' ok'}${it.e == null ? ' pt' : ''}" style="${st}" data-vgo="${x.id}" title="${esc(it.title)}"><span>${esc(it.lab)}</span><small>${esc(x.sens === 'L' ? 'local' : x.sens === 'T' ? 'transit' : 'hors AD')}</small></button>`; }
+      const a = it.a, d = it.d, lab = [...new Set([a && a.cs, d && d.cs].filter(Boolean))].join(' / ') || (a || d).reg;
+      const cls = (a ? '' : ' fromL') + (d ? '' : ' toR') + ((a ? !a.prev : true) && (d ? !d.prev : true) ? ' ok' : '');
+      return `<span class="fz-p rot${cls}" style="${st}" title="${esc(((a || d).reg || '') + ' · ' + (a ? 'arr. ' + (vKey(a) || '') : 'déjà au sol') + ' → ' + (d ? 'dép. ' + (vKey(d) || '') : 'reste au sol'))}">${dot(a, 'arr')}<span data-vgo="${(a || d).id}">${esc(lab)}</span>${dot(d, 'dep')}</span>`; };
+    return `<section class="frise" aria-label="Frise de la journée"><div class="fz-leg"><span><i class="fz-d arr ok"></i>Arrivée</span><span><i class="fz-d dep ok"></i>Départ</span><span><i class="lg-rot"></i>Au sol</span><span><i class="lg-toR"></i>Reste au sol / déjà là</span><span><i class="lg-oth"></i>Local, transit, hors AD</span><span class="mut">Point plein : réalisé, point creux : à venir. Touche un vol pour aller à sa ligne.</span></div>
+      <div class="fz-scroll"><div class="fz" style="height:${H}px">${atsBand}${hrs}${items.map(pill).join('')}${nowL}</div></div></section>`; })();
   const pct = L.length ? Math.round(100 * done.length / L.length) : 0;
   const dl = new Date(vDate + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   return `<div class="vhead"><div><h1>Vols</h1><p class="vdate">${isToday ? 'Aujourd\'hui, ' : ''}${dl} <span class="vrange">${volsAtsUTC(vDate)}</span></p></div>
