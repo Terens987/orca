@@ -3010,8 +3010,8 @@ function viewVOLS() {
   if (vSel && vSelDay !== vDate) vSel = null;
   const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Trajet</th><th class="c-usg">Expl.</th><th>Heure réelle</th><th></th></tr></thead>';
   const nRec = L.filter(v => v.src === 'copie' && v.prev).length, nPrev = L.filter(v => v.prev).length;
-  const selBar = !L.length ? '' : vSel ? `<div class="vselt"><span class="chip" data-vsall="all">Tout cocher</span>${nRec ? `<span class="chip" data-vsall="rec">Vols recopiés (${nRec})</span>` : ''}${nPrev ? `<span class="chip" data-vsall="prev">Vols prévus sans heure réelle (${nPrev})</span>` : ''}<span class="chip" data-vsall="none">Aucun</span></div>`
-    : `<div class="vselt"><button type="button" data-vson class="vsel-btn">☑ Sélectionner des vols</button></div>`;
+  const selBar = !L.length ? '' : vSel ? `<div class="vselt"><span class="chip" data-vsall="all">Tout cocher</span>${nRec ? `<span class="chip" data-vsall="rec">Vols recopiés (${nRec})</span>` : ''}${nPrev ? `<span class="chip" data-vsall="prev">Vols prévus sans heure réelle (${nPrev})</span>` : ''}<span class="chip" data-vsall="none">Aucun</span><button type="button" data-vstrips class="chip">✎ Strips des vols cochés</button></div>`
+    : `<div class="vselt"><button type="button" data-vstrips class="vsel-btn">✎ Préparer les strips</button><button type="button" data-vson class="vsel-btn">☑ Sélectionner des vols</button></div>`;
   const selBot = !L.length || !vSel ? '' : `<div class="vselb"><b>${vSel.size} vol${vSel.size > 1 ? 's' : ''} sélectionné${vSel.size > 1 ? 's' : ''}</b><span class="sp"></span><button type="button" data-vsoff>Annuler</button><button type="button" class="danger" data-vsdel${vSel.size ? '' : ' disabled'}>Supprimer${vSel.size ? ' les ' + vSel.size + ' vol' + (vSel.size > 1 ? 's' : '') : ''}</button></div>`;
   const table = (title, list) => list.length ? `<h2 class="vsec">${title} <span>${list.length}</span></h2><div class="vtbl"><table class="vft">${head}<tbody>${list.map(row).join('')}</tbody></table></div>` : '';
   // frise de la journée : ouverture ATS (élargie aux vols hors horaires), une piste arrivées, une piste départs
@@ -3389,6 +3389,49 @@ function vCopyModal() {
       save(); render(); toast(L.length + ' vol(s) prévus recopiés'); } : null, '', L.length ? `Recopier ${L.length} vol${L.length > 1 ? 's' : ''}` : 'Fermer');
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-vcie]'); if (!b) return; e.stopPropagation(); const c = b.dataset.vcie; vCopyOn.has(c) ? vCopyOn.delete(c) : vCopyOn.add(c); vCopyModal(); }, true);
+// ---------- strips papier : tout ce qu'il faut recopier, du plus récent au plus ancien (arrivées : bande verte, départs : bande rouge)
+let vStripF = 'all';
+const vRegFmt = r => (r || '').replace(/^([A-Z])(?=[A-Z]{4}$)/, '$1-');
+const vDmy = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(2, 4) : '';
+function vStripsHTML() {
+  const at = v => Date.parse(v.d + 'T' + ((v.prev ? vKey(v) : v.hp || vKey(v)) || '00:00') + ':00Z'), tm = v => v.prev ? vKey(v) : (v.hp || vKey(v));
+  let L = volsOfDay(vDate).filter(v => v.sens === 'A' || v.sens === 'D');
+  if (vStripF === 'sel' && vSel) L = L.filter(v => vSel.has(v.id)); else if (vStripF === 'VTA' || vStripF === 'NTR') L = L.filter(v => vCie(v) === vStripF);
+  const arr = L.filter(v => v.sens === 'A').sort((a, b) => at(b) - at(a)), dep = L.filter(v => v.sens === 'D').sort((a, b) => at(b) - at(a));
+  // arrivée de cet avion juste avant le départ (même rotation)
+  const prevArr = v => volsOfDay(vDate).filter(x => x.sens === 'A' && x.reg && x.reg === v.reg && at(x) <= at(v)).sort((a, b) => at(b) - at(a))[0];
+  // cases du strip comme sur le papier : arrivée = 2 cases doubles, la case de l'heure, puis des cases doubles ; départ = une grande case double, la case de l'heure, puis des cases doubles
+  const strip = (v, A) => { const pa = A ? null : prevArr(v), date = A || !pa || pa.d !== v.d ? vDmy(v.d) : '', dbl = '<div class="sp-c sp-2"><i></i><i></i></div>';
+    const id = `<div class="sp-id"><span class="sp-r">${esc(vRegFmt(v.reg))}</span><span class="sp-cs">${esc(v.cs || v.reg)}</span><span class="sp-ad">${esc(vAD(A ? v.from : v.to))}</span></div>`;
+    const cells = A ? `${dbl}${dbl}<div class="sp-c sp-2 sp-tw"><i class="sp-t">${tm(v) || ''}</i><i></i></div>${dbl}${dbl}` : `<div class="sp-c sp-2 sp-w"><i></i><i></i></div><div class="sp-c sp-1"><i class="sp-t">${tm(v) || ''}</i></div><div class="sp-c sp-2 sp-w"><i></i><i></i></div>${dbl}`;
+    return `<div class="sp ${A ? 'sp-a' : 'sp-d'}"><div class="sp-b">${date ? date.split('/').map(x => `<span>${x}</span>`).join('') : ''}</div>${id}${cells}</div>`; };
+  const chip = (k, l, n) => `<button type="button" class="chip${vStripF === k ? ' on' : ''}" data-vstripf="${k}">${l}${n != null ? ' (' + n + ')' : ''}</button>`;
+  const all = volsOfDay(vDate).filter(v => v.sens === 'A' || v.sens === 'D');
+  return `<div class="sp-f">${chip('all', 'Tous les vols de la journée', all.length)}${vSel && vSel.size ? chip('sel', 'Vols cochés', vSel.size) : ''}${chip('VTA', 'Air Tahiti')}${chip('NTR', 'Air Moana')}</div>
+    <div class="sp-cols"><div><p class="sp-h"><i class="sp-dot a"></i>Arrivées · ${arr.length}</p>${arr.map(v => strip(v, 1)).join('') || '<p class="note">Aucune</p>'}</div><div><p class="sp-h"><i class="sp-dot d"></i>Départs · ${dep.length}</p>${dep.map(v => strip(v, 0)).join('') || '<p class="note">Aucun</p>'}</div></div>
+    <p class="note">Du plus récent au plus ancien. Heures prévues en UTC. Sur les départs, la date n'est écrite que si elle diffère de l'arrivée du même avion.</p>`;
+}
+const STRIP_CSS_OLD = `.sp-f{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.sp-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}.sp-h{font-weight:800;margin:0 0 8px;display:flex;gap:8px;align-items:center}.sp-dot{width:12px;height:12px;border-radius:3px;display:inline-block}.sp-dot.a{background:#2f7d55}.sp-dot.d{background:#b0442f}
+.sp{display:grid;grid-template-columns:30px 84px 1fr 64px;background:#fbd9bd;border-radius:4px;margin-bottom:7px;min-height:56px;overflow:hidden;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sp-b{display:flex;flex-direction:column;justify-content:space-between;align-items:center;color:#fff;font-weight:800;font-size:12px;padding:3px 0}.sp-a .sp-b{background:#2f7d55}.sp-d .sp-b{background:#b0442f}
+.sp-r{font-weight:700;font-size:13px;padding:5px 6px;color:#1f2a6b}.sp-m{display:flex;flex-direction:column;justify-content:center;padding:0 8px}.sp-cs{font-size:20px;font-weight:800;color:#1f2a6b}.sp-ad{font-weight:700;color:#1f2a6b;align-self:flex-end;font-size:14px}
+.sp-t{display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#1f2a6b;border-left:1px solid rgba(0,0,0,.15);font-variant-numeric:tabular-nums}`;
+const STRIP_CSS = `.sp-f{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.sp-cols{display:grid;grid-template-columns:1fr;gap:14px}.sp-h{font-weight:800;margin:0 0 8px;display:flex;gap:8px;align-items:center}.sp-dot{width:12px;height:12px;border-radius:3px;display:inline-block}.sp-dot.a{background:#2f7d55}.sp-dot.d{background:#b0442f}
+.sp{display:flex;background:#fbd9bd;border-radius:3px;margin-bottom:7px;height:64px;overflow:hidden;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;--l:#2f7d55}.sp-d{--l:#b0442f}
+.sp-b{flex:0 0 26px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;color:#fff;font-weight:800;font-size:11px;padding:3px 0;background:var(--l)}
+.sp-id{flex:0 0 190px;position:relative;border-right:1px solid var(--l)}.sp-r{position:absolute;left:6px;top:3px;font-weight:700;font-size:12px;color:#1f2a6b}.sp-cs{position:absolute;left:34px;top:20px;font-size:20px;font-weight:800;color:#1f2a6b}.sp-ad{position:absolute;right:6px;bottom:3px;font-weight:700;font-size:13px;color:#1f2a6b}
+.sp-c{display:flex;flex-direction:column;border-right:1px solid var(--l);flex:0 0 70px}.sp-c i{flex:1;font-style:normal;display:flex;align-items:center;justify-content:center}.sp-2 i:first-child{border-bottom:1px solid var(--l)}.sp-w{flex-basis:150px}.sp-tw{flex-basis:130px}.sp-1{flex-basis:120px}
+.sp-t{font-size:17px;font-weight:800;color:#1f2a6b;font-variant-numeric:tabular-nums}.sp-c:last-child{flex:1;border-right:0}`;
+function vStripsOpen() { if (!document.getElementById('spcss')) document.head.insertAdjacentHTML('beforeend', `<style id="spcss">${STRIP_CSS}#dlg.dlg-wide{max-width:980px;width:96vw}</style>`);
+  const dl = new Date(vDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  modal('Strips du ' + dl, `<div id="spbox">${vStripsHTML()}</div>`, null, '<button type="button" data-vstripp>Imprimer</button>', 'Fermer'); const d = document.getElementById('dlg'); if (d) d.classList.add('dlg-wide'); }
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-vstrips]')) { e.stopPropagation(); if (e.target.closest('.vselt .chip') && vSel && vSel.size) vStripF = 'sel'; else if (vStripF === 'sel') vStripF = 'all'; return vStripsOpen(); }
+  const f = e.target.closest('[data-vstripf]'); if (f) { e.stopPropagation(); vStripF = f.dataset.vstripf; const b = document.getElementById('spbox'); if (b) b.innerHTML = vStripsHTML(); return; }
+  if (e.target.closest('[data-vstripp]')) { const w = window.open('', '_blank'); if (!w) return toast('Fenêtre bloquée : autorise les fenêtres pour ce site');
+    const dl = new Date(vDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Strips ${OACI} ${vDate}</title><style>body{font:13px Arial,sans-serif;margin:12mm}h1{font-size:16px;margin:0 0 8px}.sp-f,.chip{display:none}.note{color:#555;font-size:11px}${STRIP_CSS}</style></head><body><h1>Strips ${esc(OACI)} · ${esc(dl)}</h1>${document.getElementById('spbox').innerHTML}<script>setTimeout(()=>print(),300)<\/script></body></html>`); w.document.close(); }
+}, true);
 // ---------- sélection de plusieurs vols (pour les supprimer d'un coup)
 let vSel = null, vSelDay = null;
 document.addEventListener('click', e => {
