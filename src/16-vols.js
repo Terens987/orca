@@ -304,7 +304,7 @@ function volEdit(v, sens, tpl) {
     <div id="vf_h2w"${vSpec(v.sens).h2 ? '' : ' hidden'}><label for="vf_h2" id="vf_h2l">${vSpec(v.sens).h2 || ''} <small>UTC</small></label><div class="vtime"><input id="vf_h2" name="h2" value="${esc(isA(v.sens) ? v.hd : v.ha)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h2">Maintenant</button></div></div>
     </div><span class="vhint" id="vf_utc"></span>
   </div>
-  <div class="fg vform" id="vf_new"${v.reg && !avion(v.reg) ? '' : ' hidden'}><div><label for="vf_t">Type (nouvel avion)</label><input id="vf_t" name="typ" value="${esc(v.typ)}"></div><div><label for="vf_m">Masse en tonnes (nouvel avion)</label><input id="vf_m" name="mtow" value="${esc(v.mtow)}" inputmode="decimal"></div></div>
+  <div class="fg vform vnew" id="vf_new"${v.reg && !avion(v.reg) ? '' : ' hidden'}><p class="vnew-h">Nouvel avion</p><div><label for="vf_t">Type d'avion</label><input id="vf_t" name="typ" value="${esc(v.typ)}" list="vtypes" autocomplete="off" style="text-transform:uppercase" placeholder="ex. AT76"><datalist id="vtypes">${Object.entries(vTypes()).map(([t, x]) => `<option value="${esc(t)}">${x.m ? esc(x.m) + ' t · ' : ''}${x.n} avion${x.n > 1 ? 's' : ''} du parc</option>`).join('')}</datalist></div><div><label for="vf_m">Masse (tonnes)</label><input id="vf_m" name="mtow" value="${esc(v.mtow)}" inputmode="decimal"><p class="note" id="vf_mh"></p></div></div>
   <details class="vmore"><summary>Plus de détails <span class="vres" id="vf_res">${esc(vResume(v.comp, v.fr, v.com, v.tag))}</span></summary><div class="fg vform">
     <div><label for="vf_u">Usager</label><input id="vf_u" name="comp" value="${esc(v.comp)}"></div>
     <div><label for="vf_f">Règles</label><select id="vf_f" name="fr">${[['I', 'IFR'], ['V', 'VFR'], ['Y', 'Y'], ['Z', 'Z']].map(([k, l]) => `<option value="${k}" ${v.fr === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -337,6 +337,13 @@ document.addEventListener('change', e => {
   show('vf_xw', sp.x, 'vf_xl'); show('vf_yw', sp.y, 'vf_yl'); show('vf_h2w', sp.h2, 'vf_h2l');
   const hl = document.getElementById('vf_hl'); if (hl) hl.innerHTML = sp.h + ' <small>UTC</small>';
 });
+// types d'avion connus du parc, avec la masse la plus courante pour ce type
+function vTypes() { const T = {}; for (const a of Object.values(S.avions || {})) { const t = (a.typ || '').toUpperCase().trim(); if (!t) continue; const x = T[t] ||= { n: 0, ms: {} }; x.n++; if (a.mtow) x.ms[a.mtow] = (x.ms[a.mtow] || 0) + 1; }
+  for (const x of Object.values(T)) x.m = Object.entries(x.ms).sort((a, b) => b[1] - a[1])[0]?.[0] || ''; return Object.keys(T).sort().reduce((o, t) => (o[t] = T[t], o), {}); }
+document.addEventListener('input', e => { if (e.target.id !== 'vf_t') return; const m = document.getElementById('vf_m'), h = document.getElementById('vf_mh'), x = vTypes()[e.target.value.toUpperCase().trim()];
+  if (!m) return; if (x && x.m && (!m.value || m.dataset.auto)) { m.value = x.m; m.dataset.auto = 1; if (h) h.textContent = `Masse habituelle des ${e.target.value.toUpperCase().trim()} du parc, modifiable`; }
+  else if (m.dataset.auto && !x) { m.value = ''; delete m.dataset.auto; if (h) h.textContent = ''; } });
+document.addEventListener('input', e => { if (e.target.id === 'vf_m') { delete e.target.dataset.auto; const h = document.getElementById('vf_mh'); if (h) h.textContent = ''; } });
 // immatriculation saisie (ou 2 dernières lettres) → complète le reste comme STATADS
 document.addEventListener('change', e => {
   if (e.target.id !== 'vf_r') return; const f = e.target.form; let r = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
