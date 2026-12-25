@@ -21,7 +21,8 @@
   const same = (a, b) => canon(a) === canon(b);
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
   const byId = a => Array.isArray(a) && a.length && a.every(x => isObj(x) && x.id != null);
-  function merge3(b, l, r) {
+  let CONF = null;   // conflits relevés pendant une fusion : même valeur changée différemment des deux côtés
+  function merge3(b, l, r, path = []) {
     if (same(l, r)) return l; if (b !== undefined && same(l, b)) return r; if (b !== undefined && same(r, b)) return l;
     if (l === undefined) return r; if (r === undefined) return l;
     if (isObj(l) && isObj(r)) {
@@ -30,7 +31,7 @@
         const inL = k in l, inR = k in r, inB = k in bb;
         if (!inL && inB && inR && same(r[k], bb[k])) continue;        // supprimé chez moi
         if (!inR && inB && inL && same(l[k], bb[k])) continue;        // supprimé chez le collègue
-        out[k] = merge3(inB ? bb[k] : undefined, inL ? l[k] : undefined, inR ? r[k] : undefined);
+        out[k] = merge3(inB ? bb[k] : undefined, inL ? l[k] : undefined, inR ? r[k] : undefined, path.concat(k));
       }
       return out;
     }
@@ -40,7 +41,7 @@
         const inL = lm.has(id), inR = rm.has(id), inB = bm.has(id);
         if (!inL && inB && inR && same(rm.get(id), bm.get(id))) continue;
         if (!inR && inB && inL && same(lm.get(id), bm.get(id))) continue;
-        out.push(merge3(bm.get(id), lm.get(id), rm.get(id)));
+        out.push(merge3(bm.get(id), lm.get(id), rm.get(id), path.concat({ id })));
       }
       return out;
     }
@@ -49,8 +50,58 @@
       for (const x of l) if (!has(b, x) && !has(out, x)) out.push(x);
       return out;
     }
+    if (CONF && (l === null || typeof l !== 'object') && (r === null || typeof r !== 'object')) CONF.push({ path, mine: l, theirs: r });
     return l;
   }
+
+  // ---------- conflits : une même valeur changée différemment par deux personnes. La mienne est gardée ; on montre les deux pour choisir.
+  const FLAB = { hd: 'heure de départ', ha: "heure d'arrivée", from: 'provenance', to: 'destination', reg: 'immatriculation', cs: 'n° de vol', d: 'date', sens: 'type de mouvement', poste: 'poste', typ: "type d'avion", comp: 'exploitant', prev: 'prévu / réalisé', text: 'texte', time: 'heure' };
+  const showV = v => v === undefined || v === null || v === '' ? '(vide)' : String(v);
+  const at = (o, path) => { for (const p of path) { if (o == null) return undefined; o = typeof p === 'object' ? (Array.isArray(o) ? o.find(x => x && x.id === p.id) : undefined) : o[p]; } return o; };
+  function confLabel(k, c, data) {
+    const last = c.path[c.path.length - 1], fld = FLAB[last] || String(last);
+    if (k.startsWith('vols:')) { const v = at(data, c.path.slice(0, -1)) || {}; return `Vol ${esc(v.cs || v.reg || '')}${v.reg && v.cs !== v.reg ? ' (' + esc(v.reg) + ')' : ''} du ${esc(k.slice(5).split('-').reverse().join('/'))} · ${esc(fld)}`; }
+    if (k.startsWith('day:')) return `PV du ${esc(k.slice(4).split('-').reverse().join('/'))} · ${esc(c.path.filter(p => typeof p !== 'object').join(' › '))}`;
+    return `${esc(k.replace(/^k:/, ''))} · ${esc(c.path.filter(p => typeof p !== 'object').join(' › '))}`;
+  }
+  function keepTheirs(k, path, v) {
+    const S = window.CABB && window.CABB.S; if (!S) return; const enc = encode(S), data = JSON.parse(JSON.stringify(enc[k] === undefined ? null : enc[k])); if (data == null) return;
+    const parent = at(data, path.slice(0, -1)), last = path[path.length - 1]; if (parent == null || typeof parent !== 'object') return;
+    if (v === undefined) delete parent[last]; else parent[last] = v;
+    decodeInto(S, k, data, false); window.CABB.replace(S); schedule();
+  }
+  function showConflicts(list) {
+    const S = window.CABB && window.CABB.S, enc = S ? encode(S) : {}, rows = [];
+    list.forEach(x => x.list.forEach(c => rows.push({ k: x.k, by: x.by || 'un collègue', c })));
+    window.__orcaConf = rows;
+    if (typeof window.orcaModal !== 'function') return toast(`Modifié en même temps par ${rows[0].by} : ${rows.length} valeur(s) différente(s), la tienne est gardée`, 8000);
+    window.orcaModal('Modifié en même temps par un collègue', `<p class="note">Vous avez changé la même valeur différemment. ORCA a gardé la tienne : choisis celle qui est juste.</p>
+      <div class="confl">${rows.map((r, i) => `<div class="confr" id="confr${i}"><p><b>${confLabel(r.k, r.c, enc[r.k])}</b></p><div class="confb"><button type="button" class="pri" data-confok="${i}">Garder la mienne : ${esc(showV(r.c.mine))}</button><button type="button" data-confth="${i}">Prendre celle de ${esc(r.by)} : ${esc(showV(r.c.theirs))}</button></div></div>`).join('')}</div>`, null, '', '');
+  }
+  document.addEventListener('click', e => { const a = e.target.closest('[data-confok],[data-confth]'); if (!a || !window.__orcaConf) return;
+    const i = +(a.dataset.confok ?? a.dataset.confth), r = window.__orcaConf[i]; if (!r) return;
+    if (a.dataset.confth != null) keepTheirs(r.k, r.c.path, r.c.theirs);
+    const el = document.getElementById('confr' + i); if (el) el.innerHTML = `<p class="note">✓ ${confLabel(r.k, r.c, encode(window.CABB.S)[r.k])} : ${esc(showV(a.dataset.confth != null ? r.c.theirs : r.c.mine))} retenu</p>`;
+    window.__orcaConf[i] = null; if (window.__orcaConf.every(x => !x)) { window.__orcaConf = null; const x = document.querySelector('#dlg [data-x]'); if (x) setTimeout(() => x.click(), 600); } });
+
+  // ---------- qui est en ligne : chaque appareil actif se signale toutes les minutes ; on affiche les collègues du même aérodrome vus depuis moins de 2 min
+  let onl = [];
+  const pageName = () => { const h = location.hash || '#'; const a = document.querySelector(`.side a[href="${h}"]`); return (a ? a.textContent : h.slice(1)).replace(/\s+/g, ' ').trim().slice(0, 40); };
+  async function presence() {
+    if (!auth || !profile || document.visibilityState !== 'visible' || !navigator.onLine) return;
+    try { await api('/rest/v1/rpc/touch_presence', { method: 'POST', body: JSON.stringify({ p_page: pageName() }) });
+      const since = new Date(Date.now() - 120000).toISOString(), r = await api(`/rest/v1/presence?select=tri,page,seen_at&seen_at=gt.${encodeURIComponent(since)}&order=tri.asc`);
+      if (r.ok) { onl = await r.json(); paintOnline(); } } catch (e) { }
+  }
+  function paintOnline() {
+    let el = document.getElementById('orca-online'); const pill = document.getElementById('orca-pill');
+    if (!el) { el = document.createElement('div'); el.id = 'orca-online'; document.body.append(el); }
+    const me = profile && profile.tri, l = onl.filter(x => x.tri);
+    if (!l.length || !pill) { el.hidden = true; return; } el.hidden = false;
+    el.innerHTML = '<b>En ligne :</b>' + l.map(x => `<span><i></i><b>${esc(x.tri)}</b><small>· ${x.tri === me ? 'toi' : esc(x.page || '')}</small></span>`).join('');
+    const r = pill.getBoundingClientRect(); el.style.right = (innerWidth - r.left + 8) + 'px'; el.style.bottom = (innerHeight - r.bottom) + 'px'; el.style.height = r.height + 'px';
+  }
+  window.addEventListener('hashchange', () => setTimeout(presence, 300)); window.addEventListener('resize', paintOnline);
   const refPut = async (k, v) => { const db = await idb(); return new Promise(res => { const t = db.transaction('refs', 'readwrite'); v == null ? t.objectStore('refs').delete(k) : t.objectStore('refs').put(v, k); t.oncomplete = res; t.onerror = res; }); };
   const refAll = async () => { const db = await idb(); return new Promise(res => { const out = {}, t = db.transaction('refs'), s = t.objectStore('refs'), c = s.openCursor(); c.onsuccess = () => { const x = c.result; if (x) { out[x.key] = x.value; x.continue(); } else res(out); }; c.onerror = () => res(out); }); };
 
@@ -157,7 +208,7 @@
       if (!r.ok) throw new Error('pull ' + r.status);
       const rows = await r.json(); got.push(...rows); if (rows.length < 500) break; off += 500;
     }
-    const enc = encode(S), recv = [], refs = [];
+    const enc = encode(S), recv = [], refs = [], conflicts = [];
     for (const row of got) {
       const h = row.deleted ? 'x' : hash(canon(row.data));
       if (row.key.startsWith('ref:')) { if (shadow[row.key] !== h) { await refPut(row.key, row.deleted ? null : row.data); shadow[row.key] = h; refs.push(row.key); } continue; }
@@ -166,7 +217,8 @@
       if (local === h) { shadow[row.key] = h; continue; }
       const dirty = shadow[row.key] !== undefined ? local !== shadow[row.key] : false;
       if (dirty && !full) {   // modifié des deux côtés : on fusionne, puis la version fusionnée part au prochain envoi
-        const mine = enc[row.key], merged = row.deleted ? mine : mine === undefined ? row.data : merge3(await baseGet(row.key), mine, row.data);
+        const mine = enc[row.key], b0 = await baseGet(row.key); CONF = []; const merged = row.deleted ? mine : mine === undefined ? row.data : merge3(b0, mine, row.data); const cf = CONF; CONF = null;
+        if (cf.length) conflicts.push({ k: row.key, by: row.updated_tri, list: cf });
         if (merged !== undefined) decodeInto(S, row.key, merged, false);
         shadow[row.key] = h; basePut(row.key, row.deleted ? null : row.data);
         recv.push({ k: row.key, by: row.updated_tri, merged: true }); continue;
@@ -176,7 +228,7 @@
     }
     for (const row of got) if (!lastPull || row.updated_at > lastPull) lastPull = row.updated_at;
     localStorage.setItem(LS.last, lastPull); jset(LS.shadow, shadow);
-    return { recv, refs };
+    return { recv, refs, conflicts };
   }
   async function push(S) {
     const enc = encode(S), rows = [];
@@ -209,7 +261,7 @@
     try {
       const S = getS();
       const before = JSON.stringify(S);
-      const { recv, refs } = await pull(S, false);
+      const { recv, refs, conflicts } = await pull(S, false);
       const { sent, refused } = await push(S);
       if (refused.length) {   // remet la version de la base pour ce qui a été refusé
         const r = await api(`/rest/v1/docs?site=eq.${site()}&key=in.(${refused.map(k => '"' + k.replace(/"/g, '') + '"').join(',')})&select=key,data,deleted`);
@@ -241,6 +293,7 @@
         addLog({ t: new Date().toISOString(), s: sent.length, r: inc.length, txt: parts.join(' · ') });
         const others = [...new Set(recv.map(x => x.by).filter(b => b && b !== profile.tri))];
         if (refused.length) toast('Refusé (réservé au chef) : ' + summary(refused), 6000);
+        else if (conflicts.length) showConflicts(conflicts);
         else if (conf.length) toast('Fusionné avec les modifications de ' + (others.join(', ') || 'un collègue') + ' : ' + summary(conf.map(x => x.k)), 6000);
         else if (others.length && inc.length) toast('Reçu de ' + others.join(', ') + ' : ' + summary(inc.map(x => x.k)), 4000, 'quiet');
         if (refs.length && window.CABB) { status = 'reload'; }
@@ -496,6 +549,7 @@
     if (profile.site === 'DEMO' && window.CABB && window.CABB.S) { const r = (window.CABB.S.roster || []).find(x => x.tri === profile.tri); if (r && r.fn !== 'chef') { r.fn = 'chef'; window.CABB.replace(window.CABB.S); schedule(); } }
     paint(); setTimeout(sync, 800);
     setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
+    setTimeout(presence, 1500); setInterval(presence, 60000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') presence(); });
     window.addEventListener('online', () => { netDown = false; paint(); sync(); });
     setInterval(() => { if (netDown && navigator.onLine) sync(); }, 20000);   // réessaie tant que le réseau est coupé
     window.addEventListener('offline', paint);

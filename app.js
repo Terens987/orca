@@ -3685,6 +3685,7 @@ try { formAuto(); } catch (e) { }
 render();
 setInterval(() => { if (view() === 'pv' && !$('#ov') && !document.activeElement.matches('textarea,input')) render(); }, 60000);
 // passerelle pour l'export Excel (xport.js), qui est hors de ce bloc
+window.orcaModal = modal;
 window.CABB = { replace(n) { S = n; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } if (document.getElementById('dlg')) pendingRender = true; else render(); }, hoursOf: (t, d) => hoursOf(t, d), nightOf: v => nightOf(v), get S() { return S; }, withDate(dt, fn) { const k = date; date = dt; try { return fn(); } finally { date = k; } }, SITE, viewPV, C, F, D, DH, E, longDate, shortDate, weekNo, tdsFor, weekOff, absentsOn, prevAll };
 // ---------- au retour dans l'appli (relance, ou appli restée ouverte en arrière-plan) : on revient au jour, à la semaine et au mois en cours
 (() => { let away = Date.now(), day = todayISO();
