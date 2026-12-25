@@ -78,8 +78,8 @@ function viewVOLS() {
     const g = (f, hd, t, ha) => `<span class="tjg">${h(hd)}${ad(f)}${ar}${ad(t)}${h(ha)}</span>`;
     if (v.sens === 'A') return g(vAD(v.from), '', OACI, v.ha);
     if (v.sens === 'D') return g(OACI, v.hd, vAD(v.to), '');
-    if (v.sens === 'L') return g(OACI, v.hd, OACI, v.ha);
-    return g(vAD(v.from), v.hd, vAD(v.to), v.ha); };
+    if (v.sens === 'L') return g(OACI, v.hd, OACI, v.rd ? 'en vol' : v.ha);
+    return g(vAD(v.from), v.hd, vAD(v.to), v.rd ? '…' : v.ha); };
   const row = v => { const a = avion(v.reg), t = vKey(v), hp = v.prev ? t : v.hp, k = kind(v);
     const typ = v.typ || (a && a.typ) || '', usg = S.usagers[v.comp || (a && a.comp)] || v.comp || '';
     const ck = vSel && vSel.has(v.id);
@@ -117,7 +117,7 @@ function viewVOLS() {
     const ak = x => { const t = ab(x); return isNaN(t) ? Infinity : t; };   // vol sans heure (départ prévu pas encore saisi) : après les vols horodatés, donc après l'arrivée du même avion
     for (const x of L.slice().sort((p, q) => (ak(p) - ak(q)) || ((p.sens === 'D') - (q.sens === 'D')))) {
       if (x.sens === 'A' || x.sens === 'D') { const k = x.reg || x.cs || x.id; (byAc[k] ||= []).push(x); continue; }
-      const s = tm(x, x.hd), e = tm(x, x.ha); items.push({ kind: 'oth', x, s: isNaN(s) ? e : s, e: isNaN(e) || isNaN(s) ? null : e, lab: x.cs || x.reg, title: `${x.cs || x.reg} · ${VSENS[x.sens] || x.sens} ${x.hd || ''}${x.ha ? '–' + x.ha : ''}` }); }
+      const s = tm(x, x.hd), e = x.rd && (x.sens === 'L' || x.sens === 'T') ? (now > s ? now : NaN) : tm(x, x.ha); items.push({ kind: 'oth', x, s: isNaN(s) ? e : s, e: isNaN(e) || isNaN(s) ? null : e, lab: x.cs || x.reg, title: `${x.cs || x.reg} · ${VSENS[x.sens] || x.sens} ${x.hd || ''}${x.ha ? '–' + x.ha : ''}` }); }
     for (const k in byAc) { const l = byAc[k]; let pend = null;
       for (const x of l) { if (x.sens === 'A') { if (pend) items.push({ kind: 'rot', a: pend, s: ab(pend), e: null }); pend = x; }
         else { if (pend) { let e = ab(x), est = 0; if (isNaN(e) && !isNaN(ab(pend))) { const rg = vRegle(pend.reg, pend.comp, pend.typ); if (rg && rg.sol > 0) { e = ab(pend) + rg.sol * 3600000; est = 1; } } items.push({ kind: 'rot', a: pend, d: x, s: ab(pend), e: isNaN(e) ? null : e, est }); pend = null; } else if (!isNaN(ab(x))) items.push({ kind: 'rot', d: x, s: null, e: ab(x) }); } }
@@ -139,7 +139,7 @@ function viewVOLS() {
     for (const g of groups) { const lanes = [];
       for (const it of items.filter(x => grp(x) === g).sort((p, q) => (p.s ?? t0) - (q.s ?? t0))) {
         it.l = it.s == null ? 0 : X(it.s); it.r = it.e == null ? (it.kind === 'rot' ? 100 : it.l) : X(it.e); if (it.r - it.l < MIN) it.r = Math.min(100, it.l + MIN), it.l = Math.min(it.l, 100 - MIN);
-        it.out = it.r - it.l < LAB || !!(it.locs && it.locs.length); const end = it.out ? it.r + (it.locs && it.locs.length ? LAB * 2.2 : LAB) : it.r;
+        it.out = it.r - it.l < LAB || !!(it.locs && it.locs.length && it.r < 75); it.lin = !!(it.locs && it.locs.length && !it.out); const end = it.out ? it.r + (it.locs && it.locs.length ? LAB * 2.2 : LAB) : it.r;
         let i = lanes.findIndex(e => e <= it.l); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = end + .6; it.lane = lane0 + i; }
       glab.push({ g, from: lane0, n: Math.max(1, lanes.length) }); lane0 += Math.max(1, lanes.length); }
     const lanes = { length: lane0 };
@@ -154,7 +154,7 @@ function viewVOLS() {
       const w = it.r - it.l, locs = (it.locs || []).map((o, k) => { const L = Math.max(0, (X(o.s) - it.l) / w * 100), R = Math.min(100, ((o.e == null ? X(o.s) + MIN : X(o.e)) - it.l) / w * 100);
         return `<button type="button" class="fz-loc${o.x.prev ? '' : ' ok'}" style="left:${L}%;width:${Math.max(R - L, 3)}%" data-vgo="${o.x.id}" title="${esc(o.title)}">L${k + 1}</button>`; }).join('');
       const cls = (a ? '' : ' fromL') + (d ? '' : ' toR') + ((a ? !a.prev : true) && (d ? !d.prev : true) ? ' ok' : '');
-      return `<span class="fz-p rot${cls}${it.out ? ' out' : ''}" style="${st}" title="${esc(((a || d).reg || '') + ' · ' + (a ? 'arr. ' + (vKey(a) || '') : 'déjà au sol') + ' → ' + (d ? 'dép. ' + (vKey(d) || '') : 'reste au sol'))}">${dot(a, 'arr')}${locs}<span class="fz-l" data-vgo="${(a || d).id}">${esc(lab)}</span>${dot(d, 'dep')}</span>`; };
+      return `<span class="fz-p rot${cls}${it.out ? ' out' : ''}" style="${st}" title="${esc(((a || d).reg || '') + ' · ' + (a ? 'arr. ' + (vKey(a) || '') : 'déjà au sol') + ' → ' + (d ? 'dép. ' + (vKey(d) || '') : 'reste au sol'))}">${dot(a, 'arr')}${locs}<span class="fz-l${it.lin ? ' fz-lr' : ''}" data-vgo="${(a || d).id}">${esc(lab)}</span>${dot(d, 'dep')}</span>`; };
     return `<section class="frise" aria-label="Frise de la journée"><div class="fz-leg"><span><i class="fz-d arr ok"></i>Arrivée</span><span><i class="fz-d dep ok"></i>Départ</span><span><i class="lg-rot"></i>Au sol</span><span><i class="lg-toR"></i>Reste au sol / déjà là</span><span><i class="lg-oth"></i>Local, transit, hors AD</span><span class="mut">Point plein : réalisé, point creux : à venir. Touche un vol pour aller à sa ligne.</span></div>
       ${hasP ? `<div class="vchips fz-sw"><button type="button" class="vchip" aria-pressed="${byP}" data-vfzp="1">Par poste</button><button type="button" class="vchip" aria-pressed="${!byP}" data-vfzp="0">Compact</button></div>` : ''}
       <div class="fz-wrap">${byP ? `<div class="fz-lab" style="height:${H}px">${glab.map(x => `<span style="top:${24 + x.from * LH}px;height:${x.n * LH}px"><b>${esc(x.g.length === 1 ? 'Poste ' + x.g : x.g)}</b></span>`).join('')}</div>` : ''}
@@ -198,7 +198,7 @@ function volsSetReal(dk, id, raw) {
   const d = [E.addDays(v.d, -1), v.d, E.addDays(v.d, 1)].sort((x, y) => Math.abs(Date.parse(x + 'T' + t + ':00Z') - plan) - Math.abs(Date.parse(y + 'T' + t + ':00Z') - plan))[0];
   const gap = Math.round(Math.abs(Date.parse(d + 'T' + t + ':00Z') - plan) / 60000);
   if (gap > 180 && !volsSetReal.ok) return ask(`${t} UTC pour ${v.cs || v.reg} ?`, `C'est ${Math.floor(gap / 60)} h ${String(gap % 60).padStart(2, '0')} d'écart avec l'heure prévue (${vKey(v)} UTC). Vérifie qu'il s'agit bien de l'heure UTC.`, 'Confirmer', () => { volsSetReal.ok = 1; close(); volsSetReal(dk, id, raw); volsSetReal.ok = 0; });
-  v.hp ||= vKey(v); if (v.sens === 'A' || v.sens === 'R') v.ha = t; else v.hd = t; if (v.sens === 'L' || v.sens === 'T') v.rd = 1; else delete v.prev; v.by = S.user; v.at = stamp();
+  v.hp ||= vKey(v); if (v.sens === 'A' || v.sens === 'R') v.ha = t; else v.hd = t; if (v.sens === 'L' || v.sens === 'T') { v.rd = 1; v.ha = ''; delete v.da; } else delete v.prev; v.by = S.user; v.at = stamp();
   if (d !== dk) { S.vols[dk] = S.vols[dk].filter(x => x !== v); v.d = d; (S.vols[d] ||= []).push(v); }
   learnAvion(v); save(); render(); toast(`${v.cs || v.reg} : ${v.sens === 'A' ? 'atterri' : 'décollé'} à ${t} UTC`);
 }
