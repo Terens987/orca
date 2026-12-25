@@ -2962,7 +2962,7 @@ const vJour = v => { const t = vKey(v); return t && t < vCut() ? E.addDays(v.d, 
 const vUTCDate = (jour, t) => t && t < vCut() ? E.addDays(jour, 1) : jour;
 const vResume = (comp, fr, com, tag) => [S.usagers[comp] || comp, { I: 'IFR', V: 'VFR' }[fr] || fr, +com ? 'commercial' : 'non commercial', +tag ? tag + ' tour(s) de piste' : ''].filter(Boolean).join(', ');
 // libellé du bouton d'enregistrement selon le type de vol
-const vSaveLabel = s => { const b = document.querySelector('#ov .pri, #dlg .pri'); if (b && document.getElementById('vf_main')) b.textContent = s === 'A' ? 'Enregistrer l\'arrivée' : s === 'D' ? 'Enregistrer le départ' : 'Enregistrer'; };
+const vSaveLabel = s => { const b = document.querySelector('#ov .pri, #dlg .pri'); if (b && document.getElementById('vf_main')) b.textContent = s === 'A' ? 'Enregistrer l\'arrivée' : s === 'D' ? 'Enregistrer le départ' : s === 'L' ? 'Enregistrer le vol local' : 'Enregistrer'; };
 function learnAvion(v) { if (!v.reg) return; const a = S.avions[v.reg] ||= {}; for (const k of ['comp', 'typ', 'mtow', 'fr']) if (v[k]) a[k] = v[k]; a.com = v.com ? 1 : 0; }
 
 function viewVOLS() {
@@ -2979,7 +2979,7 @@ function viewVOLS() {
   const next = isToday ? todo.filter(v => vKey(v)).sort((x, y) => abs(x) - abs(y))[0] : null;
   const turn = x => L.find(y => (y.sens === 'D' || y.sens === 'S') && y.reg && y.reg === x.reg && abs(y) >= abs(x));
   const ecart = v => { if (!v.hp || v.prev) return ''; let m = vMin(vKey(v)) - vMin(v.hp); if (m > 720) m -= 1440; if (m < -720) m += 1440; return m ? `<em class="${m > 0 ? 'lt' : 'ad'}">${m > 0 ? '+' : ''}${m} min</em>` : '<em>à l\'heure</em>'; };
-  const verb = v => isA(v) ? 'Atterri' : v.sens === 'D' || v.sens === 'S' ? 'Décollé' : 'Terminé';
+  const verb = v => isA(v) ? 'Atterri' : v.sens === 'D' || v.sens === 'S' ? 'Décollé' : v.sens === 'L' ? (v.rd ? 'Atterri' : 'Décollé') : 'Terminé';
   // arrivée / départ : la couleur dit déjà le sens, pas de flèche ; les autres vols gardent provenance → destination
   const dirAD = v => v.sens === 'A' ? (vAD(v.from) || '?') : v.sens === 'D' ? (vAD(v.to) || '?') : v.sens === 'L' ? 'local' : (vAD(v.from) || '?') + ' → ' + (vAD(v.to) || '?');
   // trajet : l'heure collée au terrain concerné (NTTB pour une arrivée ou un départ, les deux terrains sinon) ; heure réelle si faite, sinon prévue
@@ -2996,12 +2996,12 @@ function viewVOLS() {
     return `<tr class="${k} ${v.prev ? 'todo' : 'done'}${late(v) ? ' late' : ''}${v === next ? ' next' : ''}${ck ? ' sel' : ''}" id="vr_${v.id}" data-vedit="${v.d}|${v.id}">
       <td class="dt mut c-dt">${vSel ? `<span class="vck${ck ? ' on' : ''}" aria-hidden="true">${ck ? '✓' : ''}</span>` : ''}${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</td>
       <td class="c-ty"><span class="vk ${k}">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span></td>
-      <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.cs && v.reg ? ` <span class="vreg">(${esc(v.reg)})</span>` : ''} <span class="vtyp">${esc(typ)}</span>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}${v.src === 'copie' && v.prev ? '<span class="vrec">recopié</span>' : ''}</td>
+      <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.cs && v.reg && v.cs !== v.reg ? ` <span class="vreg">(${esc(v.reg)})</span>` : ''} <span class="vtyp">${esc(typ)}</span>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}${v.src === 'copie' && v.prev ? '<span class="vrec">recopié</span>' : ''}</td>
       <td class="c-tr">${trajet(v)}</td>
       <td class="mut c-usg" title="${esc(usg)}">${esc(v.comp || (a && a.comp) || '')}</td>
       <td class="c-real">${v.prev
         ? `<form class="fc-real" data-vreal="${v.d}|${v.id}"><label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5" data-verb="${verb(v)}"><button type="submit" title="${verb(v)} : sans heure tapée, c'est l'heure actuelle UTC">Maintenant</button></form>${late(v) ? '<span class="late-t">en retard</span>' : ''}`
-        : `<span class="fc-ok">✓ ${isA(v) ? 'atterri' : v.sens === 'D' ? 'décollé' : 'fait'} ${ecart(v)}</span>`}</td>
+        : `<span class="fc-ok">✓ ${isA(v) || v.sens === 'L' ? 'atterri' : v.sens === 'D' ? 'décollé' : 'fait'} ${ecart(v)}</span>`}</td>
       <td class="c-pz">${vSurPlateforme(v) && posteOf(v) ? `poste <b>${esc(posteOf(v))}</b>` : ''}</td></tr>`; };
   // à venir en haut (le prochain d'abord), puis réalisés (le plus récent d'abord)
   const up = todo.slice().sort((x, y) => abs(x) - abs(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
@@ -3091,12 +3091,14 @@ function volsSetReal(dk, id, raw) {
   const v = (S.vols[dk] || []).find(x => x.id === id); if (!v) return;
   let t; const s = (raw || '').replace(/\D/g, '');
   if (!s) t = vNowUTC().t; else { const p = s.padStart(4, '0'); if (s.length < 3 || +p.slice(0, 2) > 23 || +p.slice(2) > 59) return toast('Heure à taper comme 1803 ou 18:03'); t = p.slice(0, 2) + ':' + p.slice(2); }
+  // vol local : 1er appui = décollage (le vol reste en cours), 2e appui = atterrissage
+  if (v.sens === 'L' && v.rd) { v.ha = t; if (v.hd && t < v.hd) v.da = E.addDays(v.d, 1); else delete v.da; delete v.prev; v.by = S.user; v.at = stamp(); save(); render(); return toast(`${v.cs || v.reg} : atterri à ${t} UTC`); }
   const plan = Date.parse(v.d + 'T' + (vKey(v) || t) + ':00Z');
   // jour UTC le plus proche de l'heure prévue (vol qui passe minuit UTC)
   const d = [E.addDays(v.d, -1), v.d, E.addDays(v.d, 1)].sort((x, y) => Math.abs(Date.parse(x + 'T' + t + ':00Z') - plan) - Math.abs(Date.parse(y + 'T' + t + ':00Z') - plan))[0];
   const gap = Math.round(Math.abs(Date.parse(d + 'T' + t + ':00Z') - plan) / 60000);
   if (gap > 180 && !volsSetReal.ok) return ask(`${t} UTC pour ${v.cs || v.reg} ?`, `C'est ${Math.floor(gap / 60)} h ${String(gap % 60).padStart(2, '0')} d'écart avec l'heure prévue (${vKey(v)} UTC). Vérifie qu'il s'agit bien de l'heure UTC.`, 'Confirmer', () => { volsSetReal.ok = 1; close(); volsSetReal(dk, id, raw); volsSetReal.ok = 0; });
-  v.hp ||= vKey(v); if (v.sens === 'A' || v.sens === 'R') v.ha = t; else v.hd = t; delete v.prev; v.by = S.user; v.at = stamp();
+  v.hp ||= vKey(v); if (v.sens === 'A' || v.sens === 'R') v.ha = t; else v.hd = t; if (v.sens === 'L') v.rd = 1; else delete v.prev; v.by = S.user; v.at = stamp();
   if (d !== dk) { S.vols[dk] = S.vols[dk].filter(x => x !== v); v.d = d; (S.vols[d] ||= []).push(v); }
   learnAvion(v); save(); render(); toast(`${v.cs || v.reg} : ${v.sens === 'A' ? 'atterri' : 'décollé'} à ${t} UTC`);
 }
@@ -3175,7 +3177,7 @@ function volsParc() {
     const us = Object.entries(S.usagers).filter(([c, n]) => !uq || c.includes(uq) || String(n).toUpperCase().includes(uq)).sort((a, b) => (cnt[b[0]] || 0) - (cnt[a[0]] || 0) || a[0].localeCompare(b[0]));
     body = `<div class="vptool"><input id="vuq" type="search" placeholder="Rechercher : code ou nom" value="${esc(vFilt.uq || '')}"><button type="button" class="pri" data-vusgnew>+ Ajouter un exploitant</button></div>
     <p class="vcount">${us.length} exploitant(s), les plus présents d'abord. Touche une ligne pour corriger le nom.</p>
-    <div class="vplist"><table class="vptab"><thead><tr><th>Code</th><th>Nom</th><th class="r">Avions</th></tr></thead><tbody>${us.slice(0, 300).map(([c, n]) => `<tr data-vusg="${esc(c)}"><td><b>${esc(c)}</b></td><td>${esc(n)}</td><td class="r">${cnt[c] || '<span class="mut">0</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+    <div class="vplist"><table class="vptab"><thead><tr><th>Code</th><th>Nom</th><th>Début du n° de vol</th><th class="r">Avions</th></tr></thead><tbody>${us.slice(0, 300).map(([c, n]) => `<tr data-vusg="${esc(c)}"><td><b>${esc(c)}</b></td><td>${esc(n)}</td><td>${vPrefix(c) ? `<b>${esc(vPrefix(c))}</b><span class="mut">…</span>` : '<span class="mut">immatriculation</span>'}</td><td class="r">${cnt[c] || '<span class="mut">0</span>'}</td></tr>`).join('')}</tbody></table></div>`;
   }
   const imp = isChef() ? `<details class="vimp"><summary>Reprendre les données de STATADS</summary><p class="note">Fichiers du dossier C:\\Statad : <b>vols_${esc(OACI)}.csv</b> (tous les mouvements), <b>Usagers.csv</b> (exploitants), <b>Avions.csv</b> (avions). Refaire l'import ne crée pas de doublon : les mois déjà repris sont remplacés.</p>
     <div class="acts"><label class="btnlike"><input type="file" accept=".csv,.txt" hidden id="vimpcsv">Importer vols_${esc(OACI)}.csv</label><label class="btnlike"><input type="file" accept=".csv,.txt" hidden id="vimpusg">Importer Usagers.csv</label><label class="btnlike"><input type="file" accept=".csv,.txt" hidden id="vimpav">Importer Avions.csv</label></div>
@@ -3214,13 +3216,13 @@ function volEdit(v, sens, tpl) {
     <div class="f-cs"><label for="vf_c">N° de vol</label><input id="vf_c" name="cs" value="${esc(v.cs)}"></div></div>
     <p class="vtk">Trajet <small>(heures UTC)</small></p>
     <div class="vtrk">
-    <div class="vend vme"><b class="vme-ad">${esc(OACI)}</b><div class="f-d"><label for="vf_d">Date <small>UTC</small></label><input type="date" id="vf_d" name="d" value="${esc(tpl ? tpl.d : isNew ? (vDate === todayISO() ? nu.d : vDate) : v.d)}"></div>
+    <div class="vend vme"><b class="vme-ad">${esc(OACI)}</b><b class="vend-t">🛫 Décollage · ${esc(OACI)}</b><div class="f-d"><label for="vf_d">Date <small>UTC</small></label><input type="date" id="vf_d" name="d" value="${esc(tpl ? tpl.d : isNew ? (vDate === todayISO() ? nu.d : vDate) : v.d)}"></div>
     <div><label for="vf_h" id="vf_hl">${vSpec(v.sens).h} <small>UTC</small></label><div class="vtime"><input id="vf_h" name="h" value="${esc(isA(v.sens) ? v.ha : v.hd)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h">Maintenant</button></div></div></div>
     <span class="varr" aria-hidden="true">→</span>
     <div class="vend vfar" id="vf_xw"${vSpec(v.sens).x ? '' : ' hidden'}><label for="vf_x" id="vf_xl">${vSpec(v.sens).x || ''}</label><input id="vf_x" name="ad" value="${esc(v.sens === 'D' ? v.to : v.from)}" placeholder="NTAA"></div>
     <div id="vf_yw"${vSpec(v.sens).y ? '' : ' hidden'}><label for="vf_y" id="vf_yl">${vSpec(v.sens).y || ''}</label><input id="vf_y" name="ad2" value="${esc('TVSR'.includes(v.sens) ? v.to : '')}" placeholder="NTTR"></div>
-    <div id="vf_h2w"${vSpec(v.sens).h2 ? '' : ' hidden'}><label for="vf_h2" id="vf_h2l">${vSpec(v.sens).h2 || ''} <small>UTC</small></label><div class="vtime"><input id="vf_h2" name="h2" value="${esc(isA(v.sens) ? v.hd : v.ha)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h2">Maintenant</button></div></div>
-    </div><span class="vhint" id="vf_utc"></span>
+    <div id="vf_h2w"${vSpec(v.sens).h2 ? '' : ' hidden'}><b class="vend-t">🛬 Atterrissage · ${esc(OACI)}</b><div class="f-d2"><label for="vf_d2">Date <small>UTC</small></label><input type="date" id="vf_d2" name="d2" value="${esc(v.da || v.d || '')}"></div><label for="vf_h2" id="vf_h2l">${vSpec(v.sens).h2 || ''} <small>UTC</small></label><div class="vtime"><input id="vf_h2" name="h2" value="${esc(isA(v.sens) ? v.hd : v.ha)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h2">Maintenant</button></div></div>
+    </div><div class="vdur" id="vf_dur"></div><span class="vhint" id="vf_utc"></span>
   </div>
   <div class="fg vform vnew" id="vf_new"${v.reg && !avion(v.reg) ? '' : ' hidden'}><p class="vnew-h">Nouvel avion</p><div><label for="vf_t">Type d'avion</label><input id="vf_t" name="typ" value="${esc(v.typ)}" list="vtypes" autocomplete="off" style="text-transform:uppercase" placeholder="ex. AT76"><datalist id="vtypes">${Object.entries(vTypes()).map(([t, x]) => `<option value="${esc(t)}">${x.m ? esc(x.m) + ' t · ' : ''}${x.n} avion${x.n > 1 ? 's' : ''} du parc</option>`).join('')}</datalist></div><div><label for="vf_m">Masse (tonnes)</label><input id="vf_m" name="mtow" value="${esc(v.mtow)}" inputmode="decimal"><p class="note" id="vf_mh"></p></div></div>
   <details class="vmore"><summary>Plus de détails <span class="vres" id="vf_res">${esc(vResume(v.comp, v.fr, v.com, v.tag))}</span></summary><div class="fg vform">
@@ -3237,13 +3239,23 @@ function volEdit(v, sens, tpl) {
       fr: fd.fr, com: fd.com === '1' ? 1 : 0, tag: Math.max(0, parseInt(fd.tag) || 0), by: S.user, at: stamp(),
       hd: A ? h2 : h, ha: A ? h : h2, from: sens === 'D' || sens === 'L' ? OACI : ad, to: sens === 'A' || sens === 'L' ? OACI : sens === 'D' ? ad : ad2 });   // local = décolle et atterrit sur le terrain ; transit = traverse l'espace sans se poser
     if (!fd.prev) delete n.prev;
+    if (sens === 'L') { if (fd.d2 && fd.d2 !== n.d) n.da = fd.d2; else delete n.da; if (h && !h2) { n.prev = 1; n.rd = 1; } else if (h && h2) { delete n.rd; } } else { delete n.da; delete n.rd; }
     if (!isNew) S.vols[v.d] = (S.vols[v.d] || []).filter(x => x.id !== v.id);
     if (isNew) n.ponct = 1; (S.vols[n.d] ||= []).push(n); learnAvion(n); save(); render(); toast(tpl ? 'Départ prévu enregistré' : isNew ? 'Vol enregistré' : 'Vol modifié');
     // arrivée ponctuelle : on propose tout de suite son départ, pré-rempli
     if (isNew && !tpl && sens === 'A') setTimeout(() => volEdit(null, 'D', { id: uid(), d: n.d, jour: vJour(n), sens: 'D', hd: '', ha: '', reg: n.reg, cs: n.cs, comp: n.comp, typ: n.typ, mtow: n.mtow, from: OACI, to: n.from, fr: n.fr, com: n.com, tag: 0, prev: 1 }), 350);
   }, isNew ? '' : `<button type="button" class="danger" data-vdel="${v.d}|${v.id}">Supprimer</button>`, 'Enregistrer');
-  vUtcHint(); vSaveLabel(v.sens);
+  vUtcHint(); vSaveLabel(v.sens); vLocalCalc();
 }
+// vol local : date d'atterrissage automatique (lendemain si l'heure est plus petite) et durée du vol
+function vLocalCalc(e) { const mn = document.getElementById('vf_main'); if (!mn || !mn.classList.contains('s-L')) { const du = document.getElementById('vf_dur'); if (du) du.textContent = ''; return; }
+  const d = document.getElementById('vf_d'), d2 = document.getElementById('vf_d2'), h = document.getElementById('vf_h'), h2 = document.getElementById('vf_h2'), du = document.getElementById('vf_dur'); if (!d || !d2) return;
+  const ok = x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x.value);
+  if (e && e.target === d2) d2.dataset.man = 1;
+  if (!d2.dataset.man && d.value) d2.value = ok(h) && ok(h2) && h2.value < h.value ? E.addDays(d.value, 1) : d.value;
+  if (du) { if (ok(h) && ok(h2) && d.value && d2.value) { const m = Math.round((Date.parse(d2.value + 'T' + h2.value + ':00Z') - Date.parse(d.value + 'T' + h.value + ':00Z')) / 60000); du.innerHTML = m >= 0 ? `<span>Durée du vol</span><b>${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}</b>` : '<span>Durée du vol</span><b class="late-t">atterrissage avant le décollage ?</b>'; } else du.innerHTML = '<span>Durée du vol</span><b>— (atterrissage pas encore saisi)</b>'; } }
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#vf_main')) vLocalCalc(e); });
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#dlg')) setTimeout(() => vLocalCalc(e), 0); });
 // le sens change les libellés du formulaire
 document.addEventListener('change', e => {
   if (!e.target.closest('#dlg') || (e.target.name !== 'sens' && e.target.name !== 'sensx')) return;
@@ -3255,6 +3267,9 @@ document.addEventListener('change', e => {
   show('vf_xw', sp.x, 'vf_xl'); show('vf_yw', sp.y, 'vf_yl'); show('vf_h2w', sp.h2, 'vf_h2l');
   const hl = document.getElementById('vf_hl'); if (hl) hl.innerHTML = sp.h + ' <small>UTC</small>';
 });
+// début du n° de vol par exploitant (paramétrable dans Avions et exploitants) ; vide = l'immatriculation sert de n° de vol
+const VPREF0 = { VTA: 'VT', NTR: 'NTR', TOA: 'TOA', RHL: 'RHL' };
+const vPrefix = c => { const m = Object.assign({}, VPREF0, S.vprefix || {}); return (c && m[c]) || ''; };
 // types d'avion connus du parc, avec la masse la plus courante pour ce type
 function vTypes() { const T = {}; for (const a of Object.values(S.avions || {})) { const t = (a.typ || '').toUpperCase().trim(); if (!t) continue; const x = T[t] ||= { n: 0, ms: {} }; x.n++; if (a.mtow) x.ms[a.mtow] = (x.ms[a.mtow] || 0) + 1; }
   for (const x of Object.values(T)) x.m = Object.entries(x.ms).sort((a, b) => b[1] - a[1])[0]?.[0] || ''; return Object.keys(T).sort().reduce((o, t) => (o[t] = T[t], o), {}); }
@@ -3268,10 +3283,10 @@ document.addEventListener('change', e => {
   if (e.target.id !== 'vf_r') return; const f = e.target.form; let r = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (r.length <= 3) { const m = Object.keys(S.avions).filter(x => x.slice(3).includes(r) || x.endsWith(r)); if (m.length === 1) r = m[0]; }
   e.target.value = r; const a = avion(r), nw = document.getElementById('vf_new'), un0 = document.getElementById('vf_un');
-  if (nw) nw.hidden = !!a || !r; if (!a) { if (un0) un0.textContent = r ? 'Avion inconnu : indique son type et sa masse' : 'Les 2 dernières lettres suffisent'; return; }
+  if (nw) nw.hidden = !!a || !r; if (!a) { const c0 = f.querySelector('[name="cs"]'); if (c0 && !c0.value && r.length >= 5) c0.value = r; if (un0) un0.textContent = r ? 'Avion inconnu : indique son type et sa masse' : 'Les 2 dernières lettres suffisent'; return; }
   const set = (n, val) => { const i = f.querySelector(`[name="${n}"]`); if (i && val != null && val !== '') i.value = val; };
   set('comp', a.comp); set('fr', a.fr); set('com', a.com ? '1' : '0');
-  const cs = f.querySelector('[name="cs"]'); if (cs && !cs.value) cs.value = a.comp === 'VTA' ? 'VT' : a.comp === 'NTR' ? 'NTR' : r;
+  const cs = f.querySelector('[name="cs"]'); if (cs && !cs.value) cs.value = vPrefix(a.comp) || r;
   if (un0) un0.textContent = vFiche(a);
 });
 document.addEventListener('change', e => {
@@ -3324,7 +3339,7 @@ document.addEventListener('click', e => {
       fd => { S.avions[r] = { comp: fd.comp.toUpperCase().trim(), typ: fd.typ.toUpperCase().trim(), mtow: fd.mtow.trim(), fr: fd.fr, com: fd.com === '1' ? 1 : 0 }; save(); render(); }, `<button type="button" class="danger" data-vavdel="${esc(r)}">Retirer l'avion</button>`); }
   const pp = e.target.closest('[data-vparc]'); if (pp) { vParc = pp.dataset.vparc; return render(); }
   if (e.target.closest('[data-vusgnew]')) return modal('Nouvel exploitant', `<div class="fg"><div><label for="vu_c">Code (3 lettres)</label><input id="vu_c" name="c" maxlength="4" style="text-transform:uppercase"></div><div><label for="vu_nn">Nom</label><input id="vu_nn" name="n"></div></div>`, fd => { const c = (fd.c || '').toUpperCase().trim(); if (!c || !fd.n.trim()) return toast('Indique le code et le nom'), false; S.usagers[c] = fd.n.trim(); save(); render(); toast('Exploitant ' + c + ' ajouté'); }, '', 'Ajouter');
-  const us = e.target.closest('[data-vusg]'); if (us) { const c = us.dataset.vusg; return modal('Usager ' + c, `<div><label for="vu_n">Nom de l'exploitant</label><input id="vu_n" name="n" value="${esc(S.usagers[c] || '')}"></div>`, fd => { if (fd.n.trim()) S.usagers[c] = fd.n.trim().toUpperCase(); else delete S.usagers[c]; save(); render(); }); }
+  const us = e.target.closest('[data-vusg]'); if (us) { const c = us.dataset.vusg; return modal('Exploitant ' + c, `<div class="fg"><div><label for="vu_n">Nom de l'exploitant</label><input id="vu_n" name="n" value="${esc(S.usagers[c] || '')}"></div><div><label for="vu_p">Début du n° de vol</label><input id="vu_p" name="p" value="${esc(vPrefix(c))}" placeholder="vide = immatriculation" style="text-transform:uppercase"><p class="note">Ex. VT pour Air Tahiti : le n° de vol est pré-rempli « VT » et tu complètes. Vide : l'immatriculation sert de n° de vol.</p></div></div>`, fd => { if (fd.n.trim()) S.usagers[c] = fd.n.trim().toUpperCase(); else delete S.usagers[c]; S.vprefix = Object.assign({}, VPREF0, S.vprefix || {}); S.vprefix[c] = (fd.p || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); save(); render(); }); }
   if (e.target.closest('[data-vavnew]')) return modal('Nouvel aéronef', `<div><label for="vn_r">Immatriculation</label><input id="vn_r" name="r" style="text-transform:uppercase"></div>`, fd => { const r = fd.r.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!r) return toast('Immatriculation requise'), false; S.avions[r] ||= { com: 0 }; vFilt.pq = r; save(); render(); });
   const avd = e.target.closest('[data-vavdel]'); if (avd) { delete S.avions[avd.dataset.vavdel]; save(); close(); return render(); }
 });
