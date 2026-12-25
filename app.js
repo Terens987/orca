@@ -2950,6 +2950,8 @@ const vCut = () => F(((-SITE.utcOff * 60) % 1440 + 1440) % 1440);
 const vJour = v => { const t = vKey(v); return t && t < vCut() ? E.addDays(v.d, -1) : v.d; };
 const vUTCDate = (jour, t) => t && t < vCut() ? E.addDays(jour, 1) : jour;
 const vResume = (comp, fr, com, tag) => [S.usagers[comp] || comp, { I: 'IFR', V: 'VFR' }[fr] || fr, +com ? 'commercial' : 'non commercial', +tag ? tag + ' tour(s) de piste' : ''].filter(Boolean).join(', ');
+// libellé du bouton d'enregistrement selon le type de vol
+const vSaveLabel = s => { const b = document.querySelector('#ov .pri, #dlg .pri'); if (b && document.getElementById('vf_main')) b.textContent = s === 'A' ? 'Enregistrer l\'arrivée' : s === 'D' ? 'Enregistrer le départ' : 'Enregistrer'; };
 function learnAvion(v) { if (!v.reg) return; const a = S.avions[v.reg] ||= {}; for (const k of ['comp', 'typ', 'mtow', 'fr']) if (v[k]) a[k] = v[k]; a.com = v.com ? 1 : 0; }
 
 function viewVOLS() {
@@ -3177,14 +3179,18 @@ function volEdit(v, sens, tpl) {
   ${tpl ? '<p class="vinfo">Départ préparé à partir de l\'arrivée : vérifie et enregistre. Il reste « prévu » jusqu\'à ce que tu valides l\'heure réelle dans le tableau. Si l\'avion repart un autre jour, ferme simplement cette fenêtre.</p>' : ''}
   <div class="vseg" role="radiogroup" aria-label="Sens">${[['A', 'Arrivée'], ['D', 'Départ'], ['L', 'Local'], ['T', 'Transit']].map(([k, l]) => `<label><input type="radio" name="sens" value="${k}" ${v.sens === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}
     <select name="sensx" aria-label="Autre sens"><option value="">Autre…</option>${['S', 'R', 'V'].map(k => `<option value="${k}" ${v.sens === k ? 'selected' : ''}>${VSENS[k]}</option>`).join('')}</select></div>
-  <div class="vmain">
-    <div class="f-reg"><label for="vf_r">Immatriculation</label><input id="vf_r" name="reg" list="vregs" value="${esc(v.reg)}" placeholder="FORVX, ou juste VX" autocomplete="off"><span class="vhint" id="vf_un">${avion(v.reg) ? esc(vFiche(avion(v.reg))) : v.reg ? 'Avion inconnu : indique son type et sa masse' : 'Les 2 dernières lettres suffisent'}</span></div>
-    <div><label for="vf_c">N° de vol</label><input id="vf_c" name="cs" value="${esc(v.cs)}"></div>
-    <div><label for="vf_d">Date <small>UTC</small></label><input type="date" id="vf_d" name="d" value="${esc(tpl ? tpl.d : isNew ? (vDate === todayISO() ? nu.d : vDate) : v.d)}"></div>
-    <div id="vf_xw"${vSpec(v.sens).x ? '' : ' hidden'}><label for="vf_x" id="vf_xl">${vSpec(v.sens).x || ''}</label><input id="vf_x" name="ad" value="${esc(v.sens === 'D' ? v.to : v.from)}" placeholder="NTAA"></div>
+  <div class="vmain s-${v.sens}" id="vf_main">
+    <div class="vrow"><div class="f-reg"><label for="vf_r">Immatriculation</label><input id="vf_r" name="reg" list="vregs" value="${esc(v.reg)}" placeholder="FORVX, ou juste VX" autocomplete="off"><span class="vhint" id="vf_un">${avion(v.reg) ? esc(vFiche(avion(v.reg))) : v.reg ? 'Avion inconnu : indique son type et sa masse' : 'Les 2 dernières lettres suffisent'}</span></div>
+    <div class="f-cs"><label for="vf_c">N° de vol</label><input id="vf_c" name="cs" value="${esc(v.cs)}"></div></div>
+    <p class="vtk">Trajet <small>(heures UTC)</small></p>
+    <div class="vtrk">
+    <div class="vend vme"><b class="vme-ad">${esc(OACI)}</b><div class="f-d"><label for="vf_d">Date <small>UTC</small></label><input type="date" id="vf_d" name="d" value="${esc(tpl ? tpl.d : isNew ? (vDate === todayISO() ? nu.d : vDate) : v.d)}"></div>
+    <div><label for="vf_h" id="vf_hl">${vSpec(v.sens).h} <small>UTC</small></label><div class="vtime"><input id="vf_h" name="h" value="${esc(isA(v.sens) ? v.ha : v.hd)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h">Maintenant</button></div></div></div>
+    <span class="varr" aria-hidden="true">→</span>
+    <div class="vend vfar" id="vf_xw"${vSpec(v.sens).x ? '' : ' hidden'}><label for="vf_x" id="vf_xl">${vSpec(v.sens).x || ''}</label><input id="vf_x" name="ad" value="${esc(v.sens === 'D' ? v.to : v.from)}" placeholder="NTAA"></div>
     <div id="vf_yw"${vSpec(v.sens).y ? '' : ' hidden'}><label for="vf_y" id="vf_yl">${vSpec(v.sens).y || ''}</label><input id="vf_y" name="ad2" value="${esc('TVSR'.includes(v.sens) ? v.to : '')}" placeholder="NTTR"></div>
-    <div><label for="vf_h" id="vf_hl">${vSpec(v.sens).h} <small>UTC</small></label><div class="vtime"><input id="vf_h" name="h" value="${esc(isA(v.sens) ? v.ha : v.hd)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h">Maintenant</button></div><span class="vhint" id="vf_utc"></span></div>
     <div id="vf_h2w"${vSpec(v.sens).h2 ? '' : ' hidden'}><label for="vf_h2" id="vf_h2l">${vSpec(v.sens).h2 || ''} <small>UTC</small></label><div class="vtime"><input id="vf_h2" name="h2" value="${esc(isA(v.sens) ? v.hd : v.ha)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h2">Maintenant</button></div></div>
+    </div><span class="vhint" id="vf_utc"></span>
   </div>
   <div class="fg vform" id="vf_new"${v.reg && !avion(v.reg) ? '' : ' hidden'}><div><label for="vf_t">Type (nouvel avion)</label><input id="vf_t" name="typ" value="${esc(v.typ)}"></div><div><label for="vf_m">Masse en tonnes (nouvel avion)</label><input id="vf_m" name="mtow" value="${esc(v.mtow)}" inputmode="decimal"></div></div>
   <details class="vmore"><summary>Plus de détails <span class="vres" id="vf_res">${esc(vResume(v.comp, v.fr, v.com, v.tag))}</span></summary><div class="fg vform">
@@ -3206,7 +3212,7 @@ function volEdit(v, sens, tpl) {
     // arrivée ponctuelle : on propose tout de suite son départ, pré-rempli
     if (isNew && !tpl && sens === 'A') setTimeout(() => volEdit(null, 'D', { id: uid(), d: n.d, jour: vJour(n), sens: 'D', hd: '', ha: '', reg: n.reg, cs: n.cs, comp: n.comp, typ: n.typ, mtow: n.mtow, from: OACI, to: n.from, fr: n.fr, com: n.com, tag: 0, prev: 1 }), 350);
   }, isNew ? '' : `<button type="button" class="danger" data-vdel="${v.d}|${v.id}">Supprimer</button>`, 'Enregistrer');
-  vUtcHint();
+  vUtcHint(); vSaveLabel(v.sens);
 }
 // le sens change les libellés du formulaire
 document.addEventListener('change', e => {
@@ -3214,6 +3220,7 @@ document.addEventListener('change', e => {
   const f = e.target.form, s = f.querySelector('[name="sensx"]').value || (f.querySelector('[name="sens"]:checked') || {}).value, A = s === 'A' || s === 'R';
   if (e.target.name === 'sens') f.querySelector('[name="sensx"]').value = '';
   if (e.target.name === 'sensx' && e.target.value) f.querySelectorAll('[name="sens"]').forEach(r => r.checked = false);
+  const mn = document.getElementById('vf_main'); if (mn) mn.className = 'vmain s-' + s; vSaveLabel(s);
   const sp = vSpec(s), show = (id, lab, lid) => { const w = document.getElementById(id), l = document.getElementById(lid); if (w) w.hidden = !lab; if (l && lab) l.innerHTML = lab + (lid.startsWith('vf_h') ? ' <small>UTC</small>' : ''); };
   show('vf_xw', sp.x, 'vf_xl'); show('vf_yw', sp.y, 'vf_yl'); show('vf_h2w', sp.h2, 'vf_h2l');
   const hl = document.getElementById('vf_hl'); if (hl) hl.innerHTML = sp.h + ' <small>UTC</small>';
