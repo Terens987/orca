@@ -3067,9 +3067,9 @@ function viewVOLS() {
   <section class="vsum">
     <div class="vs-l"><p><b>${done.length}</b> mouvement${done.length > 1 ? 's' : ''} réalisé${done.length > 1 ? 's' : ''} sur <b>${L.length}</b> prévu${L.length > 1 ? 's' : ''} ce jour${todo.length ? ` · <b>${todo.length}</b> encore à venir` : ''}</p><div class="vbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
       <div class="vcnt">${[['arr', 'Arrivées'], ['dep', 'Départs'], ['oth', 'Autres']].map(([k, l]) => { const all = L.filter(x => kind(x) === k); return k === 'oth' && !all.length ? '' : `<span><i class="d-${k}"></i>${l} <b>${all.filter(x => !x.prev).length}</b> / ${all.length}</span>`; }).join('')}</div></div>
-    <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Vol ponctuel</button><button type="button" data-vprog title="Programme des vols, planning des postes ou fichier STATADS (PDF ou CSV)">Importer un document</button><button type="button" data-vcopy title="Recopie comme prévus les vols Air Tahiti et Air Moana du même jour la semaine dernière (montre la liste avant)">Recopier les vols de J-7</button></div>
+    <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Ajouter un vol</button><button type="button" data-vprog title="Programme des vols, planning des postes ou fichier STATADS (PDF ou CSV)">Importer un document</button><button type="button" data-vcopy title="Recopie comme prévus les vols Air Tahiti et Air Moana du même jour la semaine dernière (montre la liste avant)">Recopier les vols de J-7</button></div>
   </section>
-  ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol ponctuel.</p></div>` : frise + selBar + table('À venir', up) + table('Réalisés', past) + selBot}
+  ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol.</p></div>` : frise + selBar + table('À venir', up) + table('Réalisés', past) + selBot}
   <p class="vfoot">Heures en UTC. Case vide : le bouton enregistre l'heure UTC actuelle. Pour une autre heure, tape-la (1803 ou 18:03) puis appuie sur le bouton. Touche une ligne pour tout modifier.</p>`;
 }
 // horaires ATS du jour, en UTC (semaine type du NOTAM, corrigée par une ouverture anticipée ou une extension saisie)
@@ -3205,7 +3205,7 @@ function volEdit(v, sens, tpl) {
   const isA = s => s === 'A' || s === 'R';
   if (isNew && !tpl && vDate === todayISO()) { if (isA(v.sens)) v.ha = nu.t; else v.hd = nu.t; }
   const regs = Object.keys(S.avions).sort(), oth = isNew ? '' : (isA(v.sens) ? v.from : v.to);
-  modal(tpl ? `Départ de ${esc(tpl.reg || tpl.cs)}` : isNew ? 'Vol ponctuel' : `${v.cs || v.reg}`, `<datalist id="vregs">${regs.map(r => `<option value="${esc(r)}">${esc((S.usagers[S.avions[r].comp] || S.avions[r].comp || '') + ' ' + (S.avions[r].typ || ''))}</option>`).join('')}</datalist>
+  modal(tpl ? `Départ de ${esc(tpl.reg || tpl.cs)}` : isNew ? 'Ajouter un vol' : `${v.cs || v.reg}`, `<datalist id="vregs">${regs.map(r => `<option value="${esc(r)}">${esc((S.usagers[S.avions[r].comp] || S.avions[r].comp || '') + ' ' + (S.avions[r].typ || ''))}</option>`).join('')}</datalist>
   ${tpl ? '<p class="vinfo">Départ préparé à partir de l\'arrivée : vérifie et enregistre. Il reste « prévu » jusqu\'à ce que tu valides l\'heure réelle dans le tableau. Si l\'avion repart un autre jour, ferme simplement cette fenêtre.</p>' : ''}
   <div class="vseg" role="radiogroup" aria-label="Sens">${[['A', 'Arrivée'], ['D', 'Départ'], ['L', 'Local'], ['T', 'Transit']].map(([k, l]) => `<label><input type="radio" name="sens" value="${k}" ${v.sens === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}
     <select name="sensx" aria-label="Autre sens"><option value="">Autre…</option>${['S', 'R', 'V'].map(k => `<option value="${k}" ${v.sens === k ? 'selected' : ''}>${VSENS[k]}</option>`).join('')}</select></div>
