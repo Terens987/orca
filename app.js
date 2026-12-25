@@ -3028,7 +3028,8 @@ function viewVOLS() {
     t0 = Math.floor(t0 / 3600000 - .3) * 3600000; t1 = Math.ceil(t1 / 3600000 + .3) * 3600000; if (t1 - t0 < 3 * 3600000) t1 = t0 + 3 * 3600000;
     const X = t => Math.max(0, Math.min(100, (t - t0) / (t1 - t0) * 100)), tm = (x, h) => h ? Date.parse(x.d + 'T' + h + ':00Z') : NaN;
     const items = [], byAc = {};
-    for (const x of L.slice().sort((p, q) => abs(p) - abs(q))) {
+    const ak = x => { const t = abs(x); return isNaN(t) ? Infinity : t; };   // vol sans heure (départ prévu pas encore saisi) : après les vols horodatés, donc après l'arrivée du même avion
+    for (const x of L.slice().sort((p, q) => (ak(p) - ak(q)) || ((p.sens === 'D') - (q.sens === 'D')))) {
       if (x.sens === 'A' || x.sens === 'D') { const k = x.reg || x.cs || x.id; (byAc[k] ||= []).push(x); continue; }
       const s = tm(x, x.hd), e = tm(x, x.ha); items.push({ kind: 'oth', x, s: isNaN(s) ? e : s, e: isNaN(e) || isNaN(s) ? null : e, lab: x.cs || x.reg, title: `${x.cs || x.reg} · ${VSENS[x.sens] || x.sens} ${x.hd || ''}${x.ha ? '–' + x.ha : ''}` }); }
     for (const k in byAc) { const l = byAc[k]; let pend = null;
