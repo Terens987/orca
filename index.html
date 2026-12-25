@@ -286,7 +286,7 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:8px;gap:2px;z-index:5}.brand{padding:6px 10px;font-size:14px;white-space:nowrap;flex:none}.brand small{display:none}.side a{white-space:nowrap;flex:none}.side a i{display:none}.side .who{display:none}}
 </style>
 <div class="app">
-<script>window.ORCA_V = 63;</script>
+<script>window.ORCA_V = 64;</script>
 <nav class="side" id="nav">
   <div class="brand">ORCA<small>NTTB · Bora Bora</small><small class="ver" id="orca-ver"></small><span class="mcur"></span><button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
   <a href="#notifs" data-v="notifs"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications</span> <i class="cnt"></i></a>
@@ -750,6 +750,16 @@ select.tsel.rqhit{outline:3px solid #e08a00;outline-offset:1px}
 .calg .cd{position:relative;padding:8px 0!important;border-radius:8px!important;border:1px solid #e1e6ec!important;background:#fff!important;font-variant-numeric:tabular-nums;font-weight:600}
 .calg .cd i,.cdot{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:#2e8540}.cdot{position:static;display:inline-block;transform:none;vertical-align:1px}
 .calg .cd.tdy{border-color:#101418!important}.calg .cd.sel{background:#101418!important;color:#fff!important}.calg .cd.sel i{background:#fff}.calg .cd.fut{color:#9aa5b1}
+.tdlg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.tdl{display:flex!important;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:#fff!important;border:1px solid #e1e6ec!important;border-radius:14px!important;padding:14px 16px!important;cursor:pointer}
+.tdl:hover{border-color:#9aa5b1!important}.tdl.tdl-now{border:2px solid #101418!important}.tdl.tdl-past{opacity:.75}
+.tdl-r{font-size:18px;font-weight:800}.tdl-v{font-size:12px;font-weight:700;background:#eef1f4;border-radius:6px;padding:1px 7px}.tdl-d{font-size:14px;color:#33414e;font-variant-numeric:tabular-nums}.tdl-w{font-size:12px;color:#8792a0}.tdl-p{font-size:12px;font-weight:700;color:#fff;background:#101418;border-radius:8px;padding:1px 8px}
+.pvyr{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:10px}
+.pvm{background:#fff;border:1px solid #e1e6ec;border-radius:14px;padding:12px 14px}.pvm h3{margin:0 0 8px;font-size:15px;text-transform:capitalize;display:flex;justify-content:space-between}.pvm h3 span{font-size:12px;color:#2e8540;font-weight:700;text-transform:none}
+.pvmg{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.pvmg .dw{text-align:center;font-size:10px;color:#8792a0;font-weight:700}
+.pvd{padding:5px 0!important;font-size:12px!important;border-radius:6px!important;border:0!important;background:#f2f4f6!important;color:#52606d!important;font-variant-numeric:tabular-nums;cursor:pointer}
+.pvd.on{background:#d9efdd!important;color:#1f5d2c!important;font-weight:700}.pvd.tdy{outline:2px solid #101418}.pvd.fut{background:transparent!important;color:#b3bcc6!important}
+.hc-plan{color:#33465c!important}.hc-plan b{color:#14202b}
 </style>
 <script>
 window.ORCA_CFG = {

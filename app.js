@@ -192,7 +192,7 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-calgo]'); if (g) { date = g.dataset.calgo; close(); render(); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'caltds' && e.target.value) { calM = e.target.value.slice(0, 7); date = e.target.value; close(); render(); } });
-const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="Jour précédent">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="Jour suivant">▶</button><button data-d="0">Aujourd'hui</button><button type="button" data-cal aria-label="Calendrier pour parcourir les jours passés">Calendrier</button></div>`;
+const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="Jour précédent">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="Jour suivant">▶</button><button data-d="0">Aujourd'hui</button>${(location.hash || '#pv') === '#pv' ? '<a class="btnlike" href="#pvlist">Tous les PV</a>' : location.hash === '#tds' ? '<a class="btnlike" href="#tdslist">Tous les TdS</a>' : '<button type="button" data-cal aria-label="Calendrier pour parcourir les jours passés">Calendrier</button>'}</div>`;
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-d]'); if (!b) return;
   date = b.dataset.d === '0' ? todayISO() : E.addDays(date, +b.dataset.d); render();
@@ -581,6 +581,19 @@ function editLundi(i) {
   });
 }
 
+
+// ---------- tous les PV : les 12 mois de l'année en mini-calendriers ; vert = PV renseigné, gris = rien de saisi
+let pvYear = null;
+VIEWS.pvlist = () => {
+  const y = pvYear || +todayISO().slice(0, 4), t = todayISO();
+  const has = dt => { const x = S.days[dt]; return x && ((x.events || []).length || (x.ats || []).length || (x.med || []).length || Object.values(x.insp || {}).some(i => i && i.time)); };
+  const month = mo => { const m = `${y}-${pad(mo)}`, nd = new Date(y, mo, 0).getDate(), lead = (new Date(y, mo - 1, 1).getDay() + 6) % 7; let n = 0, cells = '<span></span>'.repeat(lead);
+    for (let i = 1; i <= nd; i++) { const dt = `${m}-${pad(i)}`, h = has(dt); if (h) n++; cells += `<button type="button" class="pvd${h ? ' on' : ''}${dt === t ? ' tdy' : ''}${dt > t ? ' fut' : ''}" data-pvlgo="${dt}" title="${shortDate(dt)}${h ? ' · PV renseigné' : ''}">${i}</button>`; }
+    return `<section class="pvm"><h3>${new Date(y, mo - 1, 1).toLocaleDateString('fr-FR', { month: 'long' })} <span>${n ? n + ' PV' : ''}</span></h3><div class="pvmg">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span class="dw">${x}</span>`).join('')}${cells}</div></section>`; };
+  return `<div class="vhead"><div><h1>Tous les PV ${y}</h1><p class="vdate">Vert : PV renseigné. Touche un jour pour l'ouvrir.</p></div><div class="vnav"><button type="button" data-pvly="${y - 1}" aria-label="Année précédente">‹ ${y - 1}</button><button type="button" data-pvly="${y + 1}" aria-label="Année suivante">${y + 1} ›</button><a class="btnlike" href="#pv">← Retour au PV</a></div></div>
+    <div class="pvyr">${Array.from({ length: 12 }, (_, i) => month(i + 1)).join('')}</div>`;
+};
+document.addEventListener('click', e => { const g = e.target.closest('[data-pvlgo]'); if (g) { date = g.dataset.pvlgo; location.hash = '#pv'; return; } const yb = e.target.closest('[data-pvly]'); if (yb) { pvYear = +yb.dataset.pvly; render(); } });
 // =====================================================================
 // TDS
 // =====================================================================
@@ -843,6 +856,19 @@ function applyRef() {
   log(d, 'pv', 'Chargement du scénario de test', '', '');
 }
 
+
+// ---------- tous les tableaux de service : en cours, à venir, passés ; un clic ouvre le TdS à son premier jour
+VIEWS.tdslist = () => {
+  const today = todayISO(), endOf = d => E.addDays(d.from, d.weeks.length * 7 - 1);
+  const docs = (TD.docs || []).map(d => ({ d, v0: false })).concat((S.props || []).filter(p => p.status === 'prop' && !(TD.docs || []).some(x => x.ref === p.ref)).map(d => ({ d, v0: true })));
+  const card = ({ d, v0 }) => { const e = endOf(d), now = d.from <= today && e >= today, ver = String(d.version || '').split(' ')[0];
+    return `<button type="button" class="tdl${now ? ' tdl-now' : ''}${e < today ? ' tdl-past' : ''}" data-tdlgo="${d.from}"><span class="tdl-r">${esc(d.ref)}</span><span class="tdl-v">${esc(v0 ? 'V0 en discussion' : ver)}</span><span class="tdl-d">${shortDate(d.from)} → ${shortDate(e)}</span>${now ? '<span class="tdl-p">En cours</span>' : ''}<span class="tdl-w">${d.weeks.length} semaines</span></button>`; };
+  const cur = docs.filter(x => x.d.from <= today && endOf(x.d) >= today), fut = docs.filter(x => x.d.from > today).sort((a, b) => a.d.from.localeCompare(b.d.from)), past = docs.filter(x => endOf(x.d) < today).sort((a, b) => b.d.from.localeCompare(a.d.from));
+  const sec = (t, l) => l.length ? `<h2 class="vsec">${t} <span>${l.length}</span></h2><div class="tdlg">${l.map(card).join('')}</div>` : '';
+  return `<div class="vhead"><div><h1>Tous les tableaux de service</h1><p class="vdate">Touche un TdS pour l'ouvrir à son premier jour.</p></div><div class="vnav"><a class="btnlike" href="#tds">← Retour au TdS</a></div></div>
+    ${sec('En cours', cur)}${sec('À venir', fut)}${sec('Passés', past)}${docs.length ? '' : '<p class="vempty">Aucun tableau de service enregistré.</p>'}`;
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-tdlgo]'); if (!b) return; date = b.dataset.tdlgo; location.hash = '#tds'; });
 // =====================================================================
 // HORAIRES ATS (extensions + ouvertures anticipées)
 // =====================================================================
@@ -1969,10 +1995,11 @@ function viewHRS() {
   if (!people.includes(hSel)) hSel = people.includes(S.user) ? S.user : people[0];
   const stat = tri => { let tot = 0, nOk = 0, nW = 0; const list = []; for (const dt of days) { const v = hoursOf(tri, dt); if (!v) continue; const h = hRec(dt, tri); const val = h.val != null && h.val !== '' ? +h.val : v.effective / 60; nW++; if (dt <= today) tot += val; if (h.ok) nOk++; list.push({ dt, v, h, val }); }
     const ex = dg.filter(x => x.tri === tri), exMin = ex.filter(x => x.fin != null && x.motif !== 'EVAH').reduce((t, x) => t + x.fin - x.deb, 0), ev = ex.filter(x => x.motif === 'EVAH');
-    return { tri, tot, nOk, nW, list, ex, exMin, ev }; };
+    let plan = 0, planTD = 0; for (const dt of days) { const p = planOf(tri, dt); plan += p; if (dt <= today) planTD += p; }
+    return { tri, tot, nOk, nW, list, ex, exMin, ev, plan, planTD }; };
   const stats = people.map(stat), cur = stats.find(s => s.tri === hSel);
   const cards = stats.map(s => `<button type="button" class="hcard${s.tri === hSel ? ' on' : ''}" data-hsel="${s.tri}"><div class="hc-h">${triTag(s.tri)}<span>${esc((nameOf(s.tri) || '').split(' ')[0] || '')}</span></div>
-    <b class="hc-t">${s.tot.toFixed(2).replace('.', ',')} h</b><span class="hc-s">effectives à ce jour</span>${(() => { const ts = toSaisir(s.tri, base); return ts.length ? `<span class="hc-s hc-todo">${ts.length} jour(s) passé(s) à saisir</span>${isChef() && s.tri !== S.user ? `<span class="hc-relance" role="button" tabindex="0" data-hrel="${s.tri}|${base}">Relancer</span>` : ''}` : `<span class="hc-s hc-ok">✓ jours passés saisis</span>`; })()}
+    <b class="hc-t">${s.tot.toFixed(2).replace('.', ',')} h</b><span class="hc-s">effectives à ce jour</span><span class="hc-s hc-plan">prévu ${s.planTD.toFixed(2).replace('.', ',')} h à ce jour · <b>${s.plan.toFixed(2).replace('.', ',')} h</b> sur le mois</span>${(() => { const ts = toSaisir(s.tri, base); return ts.length ? `<span class="hc-s hc-todo">${ts.length} jour(s) passé(s) à saisir</span>${isChef() && s.tri !== S.user ? `<span class="hc-relance" role="button" tabindex="0" data-hrel="${s.tri}|${base}">Relancer</span>` : ''}` : `<span class="hc-s hc-ok">✓ jours passés saisis</span>`; })()}
     ${licAll() ? `<span class="hc-x">${s.ex.filter(x => x.motif !== 'EVAH').length ? `${s.ex.filter(x => x.motif !== 'EVAH').length} extension(s) · ${s.exMin}'` : 'Aucune extension'}${s.ev.length ? ` · <b class="ev">${s.ev.length} EVAH</b>` : ''}</span>` : ''}</button>`).join('');
   const cpt = !cur ? '' : (() => { const t = cur.tri, d0 = dow(today), mon = E.addDays(today, -((d0 + 6) % 7)), ds = dataStart(), q = ((S.lic || {})[t] || {}).mu ? S.lic[t].mu.anniv : null;
     const fmt = s => `<b>${DH(s.min)}</b><span class="nt">☾ ${DH(s.night)} de nuit</span>`;

@@ -260,3 +260,16 @@ function applyRef() {
   log(d, 'pv', 'Chargement du scénario de test', '', '');
 }
 
+
+// ---------- tous les tableaux de service : en cours, à venir, passés ; un clic ouvre le TdS à son premier jour
+VIEWS.tdslist = () => {
+  const today = todayISO(), endOf = d => E.addDays(d.from, d.weeks.length * 7 - 1);
+  const docs = (TD.docs || []).map(d => ({ d, v0: false })).concat((S.props || []).filter(p => p.status === 'prop' && !(TD.docs || []).some(x => x.ref === p.ref)).map(d => ({ d, v0: true })));
+  const card = ({ d, v0 }) => { const e = endOf(d), now = d.from <= today && e >= today, ver = String(d.version || '').split(' ')[0];
+    return `<button type="button" class="tdl${now ? ' tdl-now' : ''}${e < today ? ' tdl-past' : ''}" data-tdlgo="${d.from}"><span class="tdl-r">${esc(d.ref)}</span><span class="tdl-v">${esc(v0 ? 'V0 en discussion' : ver)}</span><span class="tdl-d">${shortDate(d.from)} → ${shortDate(e)}</span>${now ? '<span class="tdl-p">En cours</span>' : ''}<span class="tdl-w">${d.weeks.length} semaines</span></button>`; };
+  const cur = docs.filter(x => x.d.from <= today && endOf(x.d) >= today), fut = docs.filter(x => x.d.from > today).sort((a, b) => a.d.from.localeCompare(b.d.from)), past = docs.filter(x => endOf(x.d) < today).sort((a, b) => b.d.from.localeCompare(a.d.from));
+  const sec = (t, l) => l.length ? `<h2 class="vsec">${t} <span>${l.length}</span></h2><div class="tdlg">${l.map(card).join('')}</div>` : '';
+  return `<div class="vhead"><div><h1>Tous les tableaux de service</h1><p class="vdate">Touche un TdS pour l'ouvrir à son premier jour.</p></div><div class="vnav"><a class="btnlike" href="#tds">← Retour au TdS</a></div></div>
+    ${sec('En cours', cur)}${sec('À venir', fut)}${sec('Passés', past)}${docs.length ? '' : '<p class="vempty">Aucun tableau de service enregistré.</p>'}`;
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-tdlgo]'); if (!b) return; date = b.dataset.tdlgo; location.hash = '#tds'; });

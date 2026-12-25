@@ -376,3 +376,16 @@ function editLundi(i) {
   });
 }
 
+
+// ---------- tous les PV : les 12 mois de l'année en mini-calendriers ; vert = PV renseigné, gris = rien de saisi
+let pvYear = null;
+VIEWS.pvlist = () => {
+  const y = pvYear || +todayISO().slice(0, 4), t = todayISO();
+  const has = dt => { const x = S.days[dt]; return x && ((x.events || []).length || (x.ats || []).length || (x.med || []).length || Object.values(x.insp || {}).some(i => i && i.time)); };
+  const month = mo => { const m = `${y}-${pad(mo)}`, nd = new Date(y, mo, 0).getDate(), lead = (new Date(y, mo - 1, 1).getDay() + 6) % 7; let n = 0, cells = '<span></span>'.repeat(lead);
+    for (let i = 1; i <= nd; i++) { const dt = `${m}-${pad(i)}`, h = has(dt); if (h) n++; cells += `<button type="button" class="pvd${h ? ' on' : ''}${dt === t ? ' tdy' : ''}${dt > t ? ' fut' : ''}" data-pvlgo="${dt}" title="${shortDate(dt)}${h ? ' · PV renseigné' : ''}">${i}</button>`; }
+    return `<section class="pvm"><h3>${new Date(y, mo - 1, 1).toLocaleDateString('fr-FR', { month: 'long' })} <span>${n ? n + ' PV' : ''}</span></h3><div class="pvmg">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span class="dw">${x}</span>`).join('')}${cells}</div></section>`; };
+  return `<div class="vhead"><div><h1>Tous les PV ${y}</h1><p class="vdate">Vert : PV renseigné. Touche un jour pour l'ouvrir.</p></div><div class="vnav"><button type="button" data-pvly="${y - 1}" aria-label="Année précédente">‹ ${y - 1}</button><button type="button" data-pvly="${y + 1}" aria-label="Année suivante">${y + 1} ›</button><a class="btnlike" href="#pv">← Retour au PV</a></div></div>
+    <div class="pvyr">${Array.from({ length: 12 }, (_, i) => month(i + 1)).join('')}</div>`;
+};
+document.addEventListener('click', e => { const g = e.target.closest('[data-pvlgo]'); if (g) { date = g.dataset.pvlgo; location.hash = '#pv'; return; } const yb = e.target.closest('[data-pvly]'); if (yb) { pvYear = +yb.dataset.pvly; render(); } });

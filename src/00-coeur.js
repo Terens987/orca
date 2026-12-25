@@ -189,7 +189,7 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-calgo]'); if (g) { date = g.dataset.calgo; close(); render(); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'caltds' && e.target.value) { calM = e.target.value.slice(0, 7); date = e.target.value; close(); render(); } });
-const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="Jour précédent">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="Jour suivant">▶</button><button data-d="0">Aujourd'hui</button><button type="button" data-cal aria-label="Calendrier pour parcourir les jours passés">Calendrier</button></div>`;
+const dateNav = () => `<div class="datenav"><button data-d="-1" aria-label="Jour précédent">◀</button><input type="date" id="dpick" value="${date}" aria-label="Date"><button data-d="1" aria-label="Jour suivant">▶</button><button data-d="0">Aujourd'hui</button>${(location.hash || '#pv') === '#pv' ? '<a class="btnlike" href="#pvlist">Tous les PV</a>' : location.hash === '#tds' ? '<a class="btnlike" href="#tdslist">Tous les TdS</a>' : '<button type="button" data-cal aria-label="Calendrier pour parcourir les jours passés">Calendrier</button>'}</div>`;
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-d]'); if (!b) return;
   date = b.dataset.d === '0' ? todayISO() : E.addDays(date, +b.dataset.d); render();
