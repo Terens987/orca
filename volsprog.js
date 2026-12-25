@@ -72,6 +72,23 @@
     }
     return { postes: out, days: days.map(d => d.d) };
   }
-  const api = { linesFromItems, parseProgramme, parseStatads, toStatadsLine, utcDate, addDays, parsePostes };
+  // Programme des vols au format tableur de la compagnie (ex. PgVolVTA_25_décembre.csv d'Air Tahiti) :
+  // DATE;N°;CIE;VOL;BIG;IMMAT;TYPE;DEP;HEURE;ARR;HEURE;CDB — date locale, heures UTC, une ligne par tronçon
+  const TYPES = { ATR72600: 'AT76', ATR72500: 'AT75', ATR42600: 'AT46', ATR42500: 'AT45', DHT6300: 'DHC6', DHC6300: 'DHC6', BET200: 'BE20' };
+  function parseVolsCsv(txt, oaci, utcOff) {
+    const rows = txt.split(/\r?\n/).map(l => l.split(';').map(c => c.trim())), h = rows.findIndex(r => r[0] && /^DATE$/i.test(r[0]) && r.some(c => /^IMMAT$/i.test(c)) && r.some(c => /^DEP$/i.test(c)) && r.some(c => /^ARR$/i.test(c)));
+    if (h < 0) return { err: 'format inconnu' };
+    const H = rows[h].map(c => c.toUpperCase()), col = n => H.indexOf(n), iDep = col('DEP'), iArr = col('ARR'), iCie = col('CIE'), iVol = col('VOL'), iReg = col('IMMAT'), iTyp = col('TYPE');
+    const iHd = iDep + 1, iHa = iArr + 1, out = [], seen = new Set(); let dMin = null, cie = '';
+    for (const r of rows.slice(h + 1)) { const dLoc = dmy2iso(r[0] || ''); if (!dLoc || !/^\d{1,2}:\d{2}$/.test(r[iHd] || '') || !/^\d{1,2}:\d{2}$/.test(r[iHa] || '')) continue;
+      const dep = (r[iDep] || '').toUpperCase(), arr = (r[iArr] || '').toUpperCase(), isD = dep === oaci, isA = arr === oaci; if (!isD && !isA) continue;
+      const c = (r[iCie] || '').toUpperCase(), num = (r[iVol] || '').replace(/\D/g, '').padStart(3, '0'), cs = c + num, hd = r[iHd].padStart(5, '0'), ha = r[iHa].padStart(5, '0');
+      const sens = isD ? 'D' : 'A', d = utcDate(dLoc, isD ? hd : ha, utcOff), k = sens + cs + d; if (seen.has(k)) continue; seen.add(k);
+      if (!dMin || dLoc < dMin) dMin = dLoc; cie ||= c;
+      out.push({ d, sens, cs, comp: COMP[c] || c, reg: (r[iReg] || '').replace('-', ''), typ: TYPES[(r[iTyp] || '').toUpperCase()] || '', from: dep, to: arr, hd, ha }); }
+    if (!dMin) return { err: 'aucun vol pour ' + oaci };
+    return { date: dMin, vols: out, cie: cie === 'VT' ? 'Air Tahiti' : cie === 'NTR' || cie === 'NT' ? 'Air Moana' : cie };
+  }
+  const api = { linesFromItems, parseProgramme, parseStatads, toStatadsLine, utcDate, addDays, parsePostes, parseVolsCsv };
   if (typeof module !== 'undefined') module.exports = api; else window.VolsProg = api;
 })();

@@ -3399,6 +3399,7 @@ async function vAnalyse(f) {
     } else {
       const txt = new TextDecoder('windows-1252').decode(await f.arrayBuffer()), rows = VolsProg.parseStatads(txt);
       if (rows.length) { const ms = [...new Set(rows.map(x => x.d.slice(0, 7)))].sort(); return Object.assign(r, { kind: 'stat', label: `Historique STATADS · ${rows.length} mouvements (${ms[0]} → ${ms.at(-1)})`, chef: isChef() }); }
+      const q = VolsProg.parseVolsCsv(txt, OACI, SITE.utcOff); if (!q.err) return vProgRes(r, q);
       const p = VolsProg.parseProgramme(txt.split(/\r?\n/).map(l => l.replace(/[;,\t]+/g, ' ')), OACI, SITE.utcOff); if (!p.err && p.vols.length) return vProgRes(r, p);
     }
   } catch (e) { r.readErr = true; }
