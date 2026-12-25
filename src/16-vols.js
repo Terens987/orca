@@ -110,20 +110,22 @@ function viewVOLS() {
         else { if (pend) { items.push({ kind: 'rot', a: pend, d: x, s: abs(pend), e: abs(x) }); pend = null; } else items.push({ kind: 'rot', d: x, s: null, e: abs(x) }); } }
       if (pend) items.push({ kind: 'rot', a: pend, s: abs(pend), e: null }); }
     // placement en pistes sans chevauchement (largeur mini pour lire l'indicatif)
-    const MIN = 9.5, lanes = [];
+    // la barre a sa vraie longueur (elle suit les heures réelles) ; si elle est trop courte, l'indicatif s'écrit juste à droite
+    const MIN = 2.6, LAB = 7.5, lanes = [];
     for (const it of items.sort((p, q) => (p.s ?? t0) - (q.s ?? t0))) {
       it.l = it.s == null ? 0 : X(it.s); it.r = it.e == null ? (it.kind === 'rot' ? 100 : it.l) : X(it.e); if (it.r - it.l < MIN) it.r = Math.min(100, it.l + MIN), it.l = Math.min(it.l, 100 - MIN);
-      let i = lanes.findIndex(e => e <= it.l); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = it.r + .6; it.lane = i; }
+      it.out = it.r - it.l < LAB; const end = it.out ? it.r + LAB : it.r;
+      let i = lanes.findIndex(e => e <= it.l); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = end + .6; it.lane = i; }
     const LH = 30, H = lanes.length * LH + 30;
     let hrs = ''; for (let t = t0; t <= t1; t += 3600000) hrs += `<span class="fz-h" style="left:${X(t)}%"><i>${new Date(t).toISOString().slice(11, 13)}</i></span>`;
     const atsBand = ats ? `<span class="fz-ats" style="left:${X(at(ats[0]))}%;width:${X(at(ats[1])) - X(at(ats[0]))}%"></span>` : '';
     const nowL = now > t0 && now < t1 ? `<span class="fz-now" style="left:${X(now)}%"><b>${new Date(now).toISOString().slice(11, 16)}</b></span>` : '';
     const dot = (x, c) => x ? `<i class="fz-d ${c}${x.prev ? '' : ' ok'}${late(x) ? ' late' : ''}" data-vgo="${x.id}" title="${esc((x.cs || x.reg) + ' ' + (x.sens === 'A' ? 'arrivée' : 'départ') + ' ' + (vKey(x) || ''))}"></i>` : '';
     const pill = it => { const st = `left:${it.l}%;width:${it.r - it.l}%;top:${24 + it.lane * LH}px`;
-      if (it.kind === 'oth') { const x = it.x; return `<button type="button" class="fz-p oth${x.prev ? '' : ' ok'}${it.e == null ? ' pt' : ''}" style="${st}" data-vgo="${x.id}" title="${esc(it.title)}"><span>${esc(it.lab)}</span><small>${esc(x.sens === 'L' ? 'local' : x.sens === 'T' ? 'transit' : 'hors AD')}</small></button>`; }
+      if (it.kind === 'oth') { const x = it.x; return `<button type="button" class="fz-p oth${x.prev ? '' : ' ok'}${it.e == null ? ' pt' : ''}${it.out ? ' out' : ''}" style="${st}" data-vgo="${x.id}" title="${esc(it.title)}"><span class="fz-l">${esc(it.lab)}</span></button>`; }
       const a = it.a, d = it.d, lab = [...new Set([a && a.cs, d && d.cs].filter(Boolean))].join(' / ') || (a || d).reg;
       const cls = (a ? '' : ' fromL') + (d ? '' : ' toR') + ((a ? !a.prev : true) && (d ? !d.prev : true) ? ' ok' : '');
-      return `<span class="fz-p rot${cls}" style="${st}" title="${esc(((a || d).reg || '') + ' · ' + (a ? 'arr. ' + (vKey(a) || '') : 'déjà au sol') + ' → ' + (d ? 'dép. ' + (vKey(d) || '') : 'reste au sol'))}">${dot(a, 'arr')}<span data-vgo="${(a || d).id}">${esc(lab)}</span>${dot(d, 'dep')}</span>`; };
+      return `<span class="fz-p rot${cls}${it.out ? ' out' : ''}" style="${st}" title="${esc(((a || d).reg || '') + ' · ' + (a ? 'arr. ' + (vKey(a) || '') : 'déjà au sol') + ' → ' + (d ? 'dép. ' + (vKey(d) || '') : 'reste au sol'))}">${dot(a, 'arr')}<span class="fz-l" data-vgo="${(a || d).id}">${esc(lab)}</span>${dot(d, 'dep')}</span>`; };
     return `<section class="frise" aria-label="Frise de la journée"><div class="fz-leg"><span><i class="fz-d arr ok"></i>Arrivée</span><span><i class="fz-d dep ok"></i>Départ</span><span><i class="lg-rot"></i>Au sol</span><span><i class="lg-toR"></i>Reste au sol / déjà là</span><span><i class="lg-oth"></i>Local, transit, hors AD</span><span class="mut">Point plein : réalisé, point creux : à venir. Touche un vol pour aller à sa ligne.</span></div>
       <div class="fz-scroll"><div class="fz" style="height:${H}px">${atsBand}${hrs}${items.map(pill).join('')}${nowL}</div></div></section>`; })();
   const pct = L.length ? Math.round(100 * done.length / L.length) : 0;
