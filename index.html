@@ -286,7 +286,7 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:8px;gap:2px;z-index:5}.brand{padding:6px 10px;font-size:14px;white-space:nowrap;flex:none}.brand small{display:none}.side a{white-space:nowrap;flex:none}.side a i{display:none}.side .who{display:none}}
 </style>
 <div class="app">
-<script>window.ORCA_V = 91;</script>
+<script>window.ORCA_V = 92;</script>
 <nav class="side" id="nav">
   <div class="brand">ORCA<small>NTTB · Bora Bora</small><small class="ver" id="orca-ver"></small><span class="mcur"></span><button type="button" class="navpin" id="navpin" aria-label="Garder le menu déplié" title="Garder le menu déplié">📌</button><button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
   <a href="#notifs" data-v="notifs"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications</span> <i class="cnt"></i></a>
@@ -882,6 +882,24 @@ body.nav-mini:not(.nav-pinned) .side:not(:hover) .nl .ic{color:#cfd6dd}body.nav-
 .vseg{flex-wrap:wrap}.vsub{display:flex;gap:6px;margin:-4px 0 12px;flex-wrap:wrap}.vsub[hidden]{display:none}.vsub label{cursor:pointer}.vsub input{position:absolute;opacity:0}.vsub span{display:inline-block;border:1px solid #d5dbe1;border-radius:16px;padding:5px 12px;font-size:13px;font-weight:600;color:#33465c;background:#fff}.vsub input:checked+span{background:#e08a1e;border-color:#e08a1e;color:#fff}
 @media(max-width:560px){#vf_main.s-T .vtrk{grid-template-columns:1fr;grid-template-areas:"a" "x" "r" "b" "y"}}
 .vseg input[value="H"]:checked+span{background:#e08a00!important;border-color:#e08a00!important;color:#fff!important}
+.vrel{font-size:12px;font-weight:800;border-radius:7px;padding:2px 8px;text-transform:uppercase;letter-spacing:.3px;vertical-align:2px}.vrel-td{background:#ffd84d;color:#3d3200}.vrel-tm{background:#dbe8ff;color:#1e4fa3}.vrel-yd{background:#e3e7eb;color:#445}
+.vdnav{align-items:center;gap:4px}.vdays{display:flex;border:1px solid #d5dbe1;border-radius:10px;overflow:hidden;background:#fff}.vdays button{border:0!important;border-right:1px solid #e3e7eb!important;border-radius:0!important;background:#fff;font-weight:600;color:#5b6774;padding:7px 12px;white-space:nowrap;min-height:0}.vdays button:last-child{border-right:0!important}
+.vdays button.vtd{background:#ffd84d!important;color:#3d3200}.vdays button.vsel{box-shadow:inset 0 -3px 0 #14202b;color:#14202b;font-weight:800}
+.vcal{position:relative;display:inline-flex}.vcal input{position:absolute;inset:0;opacity:0;pointer-events:none;width:100%}
+#vf_main .vend-t.t-H{display:none!important}#vf_main.s-H .vend-t.t-H{display:block!important;font-size:15px;margin-bottom:8px}
+#vf_main.s-H .vtrk{display:grid!important;grid-template-columns:1fr 30px 1fr;grid-template-areas:"a r b" "x r y";align-items:stretch;gap:0}
+#vf_main.s-H .vme{grid-area:a}#vf_main.s-H #vf_xw{grid-area:x;display:block!important}#vf_main.s-H .varr{grid-area:r;display:flex;align-items:center;justify-content:center;transform:none!important}#vf_main.s-H #vf_h2w{grid-area:b;display:block!important}#vf_main.s-H #vf_yw{grid-area:y;display:block!important}
+#vf_main.s-H .vme,#vf_main.s-H #vf_h2w{border:2px solid #e08a1e!important;border-bottom:0!important;border-radius:12px 12px 0 0;padding:12px 12px 6px;background:#fffaf3}
+#vf_main.s-H #vf_xw,#vf_main.s-H #vf_yw{border:2px solid #e08a1e!important;border-top:0!important;border-radius:0 0 12px 12px;padding:0 12px 12px;background:#fffaf3;margin:0!important}
+#vf_main.s-H .vme-ad{display:none}#vf_main.s-H .f-d2{display:block;margin-bottom:8px}
+#vf_main.s-H .vtrk{grid-template-areas:"a r b" "x r y"}#vf_main.s-H .vme{display:flex;flex-direction:column}
+.vdet{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff4e0;border:1px solid #f0c78a;border-radius:10px;padding:10px 12px;margin:10px 0 4px}.vdet b{font-size:15px}.vdet span{color:#6b7684;font-size:13px}.vdet.warn{background:#fdecea;border-color:#f3b4ad}
+@media(max-width:560px){#vf_main.s-H .vtrk{grid-template-columns:1fr;grid-template-areas:"a" "x" "r" "b" "y"}}
+#vf_main.s-H .vend-t.t-H{display:none!important}#vf_main.s-H .vtrk{grid-template-areas:"x r y" "a r b"!important}
+#vf_main.s-H #vf_xw,#vf_main.s-H #vf_yw{border:2px solid #e08a1e!important;border-bottom:0!important;border-radius:12px 12px 0 0!important;padding:12px 12px 4px!important}
+#vf_main.s-H .vme,#vf_main.s-H #vf_h2w{border:2px solid #e08a1e!important;border-top:0!important;border-radius:0 0 12px 12px!important;padding:4px 12px 12px!important}
+#vf_main.s-H #vf_xw label,#vf_main.s-H #vf_yw label{font-size:15px;font-weight:800;color:#14202b}
+@media(max-width:560px){#vf_main.s-H .vtrk{grid-template-areas:"x" "a" "r" "y" "b"!important}}
 </style>
 <script>
 window.ORCA_CFG = {

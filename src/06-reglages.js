@@ -26,6 +26,7 @@ function viewSet() {
   ${can ? `<div class="box"><h2>Contrôleurs</h2><p class="note">La couleur du trigramme est reprise partout : PV, vacations, TDS.</p><div class="vacs" id="rost">${S.roster.map((r, i) => rosterRow(r, i)).join('')}</div>
   <div class="acts" style="margin-top:8px"><button type="button" id="addr">+ Ajouter un contrôleur</button></div>
   <h2 style="margin-top:14px">Compléments d'inspection</h2><label for="comps">Un par ligne</label><textarea id="comps" rows="3">${esc(S.comps.join('\n'))}</textarea>
+  <h2 style="margin-top:14px">Lieux des vols hors aérodrome</h2><label for="lieux">Un par ligne : code ; nom ; dans la CTR (oui, non ou ? pour demander)</label><textarea id="lieux" rows="6">${esc(S.lieux != null ? S.lieux : (typeof LIEUX0 !== 'undefined' && LIEUX0[OACI]) || '')}</textarea>
   <h2 style="margin-top:14px">Essais du lundi</h2><label for="lundi">Un par ligne</label><textarea id="lundi" rows="3">${esc(S.lundi.join('\n'))}</textarea>
   <div class="acts" style="margin-top:10px"><button class="pri" id="saveset">Enregistrer les réglages</button></div></div>` : '<div class="box note">Les listes (contrôleurs, compléments, essais du lundi) sont réglées par le chef CA.</div>'}
   <div class="box"><h2>Données</h2><p class="note">Les données sont gardées dans ce navigateur (utilisables hors ligne)${saveOk ? '' : ' (enregistrement actuellement impossible)'} et synchronisées avec la base ORCA dès qu'il y a du réseau : voir la pastille en bas de l'écran. L'export reste possible pour une sauvegarde.</p>
@@ -60,7 +61,7 @@ document.addEventListener('click', async e => {
     if (rs.some(r => !/^[A-Z]{3}$/.test(r.tri))) return toast('Trigramme : 3 lettres');
     if (new Set(rs.map(r => r.tri)).size !== rs.length) return toast('Trigramme en double');
     S.roster = rs;
-    S.comps = lines($('#comps').value); S.lundi = lines($('#lundi').value);
+    S.comps = lines($('#comps').value); S.lundi = lines($('#lundi').value); if ($('#lieux')) S.lieux = lines($('#lieux').value).join('\n');
     save(); toast('Réglages enregistrés'); render();
   }
   if (id === 'addr') { $('#rost').insertAdjacentHTML('beforeend', rosterRow({ tri: '', first: '', last: '', color: COLORS[S.roster.length % COLORS.length] }, 'n' + uid())); }
