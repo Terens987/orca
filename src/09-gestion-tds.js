@@ -118,7 +118,7 @@ function auditGroups(issues) {
   return [...G.values()];
 }
 function auditBox(is) {
-  const gs = auditGroups(is), conf = '<span class="aconf">à confirmer</span>';
+  const gs = auditGroups(is), conf = '';
   const card = g => {
     if (g.key === 'vac7' || g.key === 'eff7') { const eff = g.key === 'eff7', lim = eff ? MAX_EFF7 : MAX_VAC7, byT = {};
       for (const x of g.items) for (const w of win7(x.tri, x.dt, eff)) (byT[x.tri] ||= new Map()).set(w.a, w);
