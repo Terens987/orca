@@ -233,7 +233,11 @@
   async function push(S) {
     const enc = encode(S), rows = [];
     for (const k in enc) { const h = hash(canon(enc[k])); if (h !== shadow[k] && shadow[k] !== 'refused:' + h) rows.push({ k, h, row: { site: site(), key: k, data: enc[k], deleted: false } }); }
-    for (const k in shadow) if (!(k in enc) && !k.startsWith('ref:') && shadow[k] !== 'x') rows.push({ k, h: 'x', row: { site: site(), key: k, data: null, deleted: true } });
+    const dels = []; for (const k in shadow) if (!(k in enc) && !k.startsWith('ref:') && shadow[k] !== 'x' && !String(shadow[k]).startsWith('refused:')) dels.push(k);
+    // garde-fou : un appareil dont la mémoire locale a été vidée ne doit jamais effacer la base. Plus de 3 documents supprimés d'un coup
+    // (journées de vols, PV, heures…) sans action explicite (reprise STATADS) → rien n'est supprimé, la version de la base est remise sur l'appareil.
+    const bulkOk = window.ORCA_BULKDEL && Date.now() - window.ORCA_BULKDEL < 120000, blocked = dels.length > 3 && !bulkOk ? dels : [];
+    for (const k of dels) if (!blocked.includes(k)) rows.push({ k, h: 'x', row: { site: site(), key: k, data: null, deleted: true } });
     const sent = [], refused = [];
     for (let i = 0; i < rows.length; i += 40) {
       const part = rows.slice(i, i + 40);
@@ -248,13 +252,14 @@
       } else throw new Error('push ' + r.status);
     }
     jset(LS.shadow, shadow);
-    return { sent, refused };
+    return { sent, refused, blocked };
   }
   function addLog(e) { const l = jget(LS.log, []); l.unshift(e); jset(LS.log, l.slice(0, 30)); }
   function summary(list, max = 4) { const names = [...new Set(list.map(label))]; return names.slice(0, max).join(', ') + (names.length > max ? ` et ${names.length - max} autre${names.length - max > 1 ? 's' : ''}` : ''); }
 
   async function sync(manual) {
     if (!auth || !profile || profile.status !== 'active') return;
+    if (!(window.CABB && window.CABB.S)) return;   // l'appli n'est pas encore chargée : jamais de synchro depuis une copie locale incomplète
     if (busy) { again = true; return; }
     if (!navigator.onLine) { status = 'offline'; paint(); if (manual) toast('Hors ligne : tes saisies sont gardées sur cet appareil et partiront dès le retour du réseau.'); return; }
     busy = true; status = 'sync'; paint();
@@ -262,9 +267,10 @@
       const S = getS();
       const before = JSON.stringify(S);
       const { recv, refs, conflicts } = await pull(S, false);
-      const { sent, refused } = await push(S);
-      if (refused.length) {   // remet la version de la base pour ce qui a été refusé
-        const r = await api(`/rest/v1/docs?site=eq.${site()}&key=in.(${refused.map(k => '"' + k.replace(/"/g, '') + '"').join(',')})&select=key,data,deleted`);
+      const { sent, refused, blocked } = await push(S);
+      if (blocked.length) { addLog({ t: new Date().toISOString(), s: 0, r: 0, txt: `suppression massive bloquée (${blocked.length} documents) : version de la base remise sur cet appareil` }); toast(`Protection : ${blocked.length} documents allaient être supprimés d'un coup depuis cet appareil. Rien n'a été supprimé, la version de la base est remise.`, 9000); }
+      if (refused.length || blocked.length) {   // remet la version de la base pour ce qui a été refusé ou bloqué
+        const back = refused.concat(blocked); const r = await api(`/rest/v1/docs?site=eq.${site()}&key=in.(${back.map(k => '"' + k.replace(/"/g, '') + '"').join(',')})&select=key,data,deleted`);
         if (r.ok) for (const row of await r.json()) { decodeInto(S, row.key, row.data, row.deleted); shadow[row.key] = row.deleted ? 'x' : hash(canon(row.data)); }
         jset(LS.shadow, shadow);
       }
@@ -521,6 +527,12 @@
     // données de l'appli : récupère la dernière version avant de démarrer (si réseau)
     const S = jget(LS.state, {});
     const firstTime = !lastPull;
+    // copie locale incomplète (mémoire du navigateur pleine : l'état n'a pas pu être enregistré alors que la liste des documents synchronisés, elle, l'a été) :
+    // les documents connus mais absents de cette copie sont repris dans la base, jamais considérés comme supprimés
+    if (!firstTime && online()) { try { const enc0 = encode(S), miss = Object.keys(shadow).filter(k => !k.startsWith('ref:') && shadow[k] !== 'x' && !String(shadow[k]).startsWith('refused:') && !(k in enc0));
+      for (let i = 0; i < miss.length; i += 60) { const part = miss.slice(i, i + 60), r = await quick(api(`/rest/v1/docs?site=eq.${site()}&key=in.(${part.map(k => '"' + k.replace(/"/g, '') + '"').join(',')})&select=key,data,deleted`), 8000);
+        if (r.ok) for (const row of await r.json()) { decodeInto(S, row.key, row.data, row.deleted); shadow[row.key] = row.deleted ? 'x' : hash(canon(row.data)); } }
+      if (miss.length) { jset(LS.shadow, shadow); addLog({ t: new Date().toISOString(), s: 0, r: miss.length, txt: `copie locale incomplète : ${miss.length} documents repris dans la base` }); } } catch (e) { } }
     if (!localStorage.getItem('orca.hv2')) {   // passage aux empreintes à clés triées : ce qui était synchronisé le reste
       const enc = encode(S); for (const k in enc) if (shadow[k] === hash(JSON.stringify(enc[k]))) shadow[k] = hash(canon(enc[k]));
       jset(LS.shadow, shadow); localStorage.setItem('orca.hv2', '1');

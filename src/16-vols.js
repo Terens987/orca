@@ -691,7 +691,7 @@ async function volsImportStatads(file) {
   const byM = {}; for (const v of rows) (byM[v.d.slice(0, 7)] ||= []).push(v);
   const archM = Object.keys(byM).filter(m => m < live).sort(), liveM = Object.keys(byM).filter(m => m >= live);
   ask('Reprendre l\'historique STATADS ?', `${rows.length} mouvements : ${archM.length} mois archivés (lecture seule) et ${liveM.join(', ')} modifiables dans ORCA. Les mois déjà repris sont remplacés ; le parc aérien est complété.`, 'Importer', async () => {
-    close(); let n = 0;
+    close(); let n = 0; window.ORCA_BULKDEL = Date.now();   // reprise explicite : la synchro peut remplacer ces mois en bloc
     try {
       for (const m of archM) { await ORCA.putRef('ref:volsarch:' + m, byM[m].map(v => [v.d, v.hd, v.reg, v.cs, v.comp, v.typ, v.mtow, v.from, v.to, v.ha, v.fr, v.com, v.prev ? 999 : v.tag, v.sens])); n++; toast(`Archives : ${n}/${archM.length} mois envoyés…`); }
     } catch (err) { return toast('Envoi des archives refusé : il faut un compte chef CA et du réseau'); }
