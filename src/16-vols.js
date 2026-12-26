@@ -655,23 +655,27 @@ function vStatCmp(rows) {
   const k = v => v.d + '|' + v.sens + '|' + String(v.reg || v.cs || '').toUpperCase();
   for (const m of Object.keys(byM).sort()) {
     const pool = {}; for (const v of volsOfMonth(m)) if (!v.prev) (pool[k(v)] ||= []).push(v);
-    let add = 0;
-    for (const v of byM[m]) { if (v.tag === 999) continue; const L = pool[k(v)] || [], t = vMin(vKey(v));
-      const i = L.findIndex(x => { const u = vMin(vKey(x)); return t == null || u == null ? true : Math.abs(u - t) <= 15; });
-      if (i >= 0) { L.splice(i, 1); ok.push(v); } else { fresh.push(v); add++; } }
+    const near = (x, t) => { const u = vMin(vKey(x)); return t == null || u == null ? true : Math.abs(u - t) <= 15; };
+    let add = 0; const left = [];
+    for (const v of byM[m]) { if (v.tag === 999) continue; const L = pool[k(v)] || [], t = vMin(vKey(v)), i = L.findIndex(x => near(x, t));
+      if (i >= 0) { L.splice(i, 1); ok.push(v); } else left.push(v); }
+    // second passage : même vol avec un autre avion (immatriculation changée) → même jour, même sens, même indicatif, même heure
+    for (const v of left) { const t = vMin(vKey(v)), cs = String(v.cs || '').toUpperCase(); let hit = null;
+      for (const key in pool) { if (!key.startsWith(v.d + '|' + v.sens + '|')) continue; const L = pool[key], i = L.findIndex(x => cs && String(x.cs || '').toUpperCase() === cs && near(x, t)); if (i >= 0) { hit = L.splice(i, 1)[0]; break; } }
+      if (hit) ok.push(v); else { fresh.push(v); add++; } }
     const rest = Object.values(pool).flat(); extra.push(...rest);
     months[m] = { add, extra: rest.length, n: byM[m].length };
   }
   return { fresh, upd: [], same: ok, extra, months };
 }
-// liste compacte des mouvements d'un programme, pour vérifier avant d'intégrer (heures locales)
+// liste compacte des mouvements d'un programme, pour vérifier avant d'intégrer (date et heures UTC)
 function vImpList(r) {
-  const L = r.fresh.map(v => ({ v, k: 'n' })).concat(r.upd.map(v => ({ v, k: 'u' }))).sort((a, b) => (vJour(a.v) + vLoc(a.v.d, vKey(a.v))).localeCompare(vJour(b.v) + vLoc(b.v.d, vKey(b.v))));
+  const L = r.fresh.map(v => ({ v, k: 'n' })).concat(r.upd.map(v => ({ v, k: 'u' }))).sort((a, b) => (a.v.d + (vKey(a.v) || '')).localeCompare(b.v.d + (vKey(b.v) || '')));
   if (!L.length) return '';
   const row = ({ v, k }) => { const arr = v.sens === 'A' || v.sens === 'R', o = v._old || {}, ok = arr ? o.ha : o.hd;
-    return `<tr class="${k}"><td>${esc(vDm(vJour(v)))}</td><td class="t">${k === 'u' && ok ? `<s>${esc(vLoc(v.d, ok))}</s> → ` : ''}<b>${esc(vLoc(v.d, vKey(v)))}</b></td><td class="${arr ? 'a' : 'd'}">${arr ? '↓ Arrivée' : '↑ Départ'}</td><td><b>${esc(v.cs || v.reg || '')}</b>${k === 'u' && v.reg && o.reg && o.reg !== v.reg ? ` <span class="note">${esc(o.reg)} → ${esc(v.reg)}</span>` : ''}</td><td>${esc(arr ? (v.from ? 'de ' + vAD(v.from) : '') : (v.to ? 'vers ' + vAD(v.to) : ''))}</td><td class="k">${k === 'u' ? 'mis à jour' : 'nouveau'}</td></tr>`; };
+    return `<tr class="${k}"><td>${esc(vDm(v.d))}</td><td class="t">${k === 'u' && ok ? `<s>${esc(ok)}</s> → ` : ''}<b>${esc(vKey(v) || '')}</b></td><td class="${arr ? 'a' : 'd'}">${arr ? '↓ Arrivée' : '↑ Départ'}</td><td><b>${esc(v.cs || v.reg || '')}</b>${k === 'u' && v.reg && o.reg && o.reg !== v.reg ? ` <span class="note">${esc(o.reg)} → ${esc(v.reg)}</span>` : ''}</td><td>${esc(arr ? (v.from ? 'de ' + vAD(v.from) : '') : (v.to ? 'vers ' + vAD(v.to) : ''))}</td><td class="k">${k === 'u' ? 'mis à jour' : 'nouveau'}</td></tr>`; };
   const head = L.slice(0, 12), rest = L.slice(12);
-  return `<table class="imv"><tbody>${head.map(row).join('')}</tbody></table>${rest.length ? `<details class="imvm"><summary>Voir les ${rest.length} autres mouvements</summary><table class="imv"><tbody>${rest.map(row).join('')}</tbody></table></details>` : ''}<p class="note">Heures locales.</p>`;
+  return `<table class="imv"><tbody>${head.map(row).join('')}</tbody></table>${rest.length ? `<details class="imvm"><summary>Voir les ${rest.length} autres mouvements</summary><table class="imv"><tbody>${rest.map(row).join('')}</tbody></table></details>` : ''}<p class="note">Dates et heures UTC.</p>`;
 }
 const vPl = (n, s, p) => n + ' ' + (n > 1 ? p || s + 's' : s);
 function vImpCard(r, i) {
