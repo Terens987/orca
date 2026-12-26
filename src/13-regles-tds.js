@@ -401,7 +401,7 @@ document.addEventListener('click', e => {
     if (act === 'new') { const n = newProp(); toast(`Brouillon ${n.ref} créé`); return render(); }
     if (act === 'edit') { propEdit = propEdit === p.id ? null : p.id; return render(); }
     if (act === 'regen') { const r0 = document.querySelector('input[name="gcsac"]:checked'); p.genSac = r0 && r0.value ? [r0.value] : []; act = 'gen'; }
-    if (act === 'gen') { const run = () => { const t0 = Date.now(), r = generateTds(p); close(); if (r) v0Changed(p); if (!r) { toast('Aucune solution trouvée : trop d\'absences pour respecter toutes les règles'); return render(); }
+    if (act === 'gen') { const run = () => { const t0 = Date.now(), r = generateTdsBest(p); close(); if (r) v0Changed(p); if (!r) { toast('Aucune solution trouvée : trop d\'absences pour respecter toutes les règles'); return render(); }
         toast('TdS généré'); save(); render(); setTimeout(() => { const g = document.getElementById('gconf'); if (g) g.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); };
       return p.weeks.some(w => w.days.some(d => d[0] || d[1])) ? ask('Générer automatiquement', 'Les vacations déjà saisies dans ce brouillon seront remplacées par une nouvelle proposition.', 'Générer', run) : run(); }
     if (act === 'copy') { const prev = BASE_DOCS.concat(S.props).filter(d => d.from < p.from).sort((x, y) => x.from < y.from ? 1 : -1)[0]; if (!prev) return toast('Pas de TdS précédent');
@@ -566,6 +566,15 @@ function offTags(x) {
 }
 const WDN = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const dayN = dt => `${WDN[new Date(dt + 'T12:00:00').getDay()]} ${shortDate(dt)}`;
+// plusieurs générations complètes si un off n'est pas donné : on garde celle qui en manque le moins (les règles restent obligatoires)
+function generateTdsBest(p) {
+  const offMissed = () => { const m = (p.genStats && p.genStats.offMiss) || []; return m.filter(x => !(p.genSac || []).some(k => k.startsWith(String(x).split(' ')[0] + '|'))).length; };
+  let best = null, tries = 0;
+  for (let k = 0; k < 6; k++) { const r = generateTds(p); if (!r) { if (!best) return null; break; } tries += r.tries; const n = offMissed();
+    if (!best || n < best.n) best = { n, weeks: JSON.parse(JSON.stringify(p.weeks)), stats: JSON.parse(JSON.stringify(p.genStats)) };
+    if (n === 0) break; }
+  p.weeks = best.weeks; p.genStats = best.stats; return { tries };
+}
 function genConfHTML(p, issues) {
   const g = p.genStats, [gd, gt] = String(g.at || '').split(' '), today = gd === String(stamp()).split(' ')[0];
   const pairOf = dt => { const i = daysBetween(p.from, dt); return (p.weeks[Math.floor(i / 7)] || { days: [] }).days[i % 7] || []; };
