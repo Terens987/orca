@@ -100,6 +100,11 @@ h2{font-size:17px;margin:0 0 10px;font-weight:700}
 .dgt td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}.dgt td.rem{white-space:normal;min-width:280px;color:var(--mut)}.dgt tr{cursor:pointer}.dgt tr:hover td{background:var(--soft)}.dgt tr.vfy td:nth-child(2){color:#a84f00}
 .dcatxt{width:100%;box-sizing:border-box;min-height:220px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--soft);resize:vertical}
 .danger{color:#b3261e;border-color:#e8b4b0}
+.gconf{border:1.5px solid #2e7d4f;background:#eef8f1;font-size:14px}.gconf.warn{border-color:#c98a00;background:#fff8e6}
+.gc-h{font-weight:700;color:#1f5e3a;font-size:15px}.gconf.warn .gc-h{color:#8a5a00}.gc-l{margin-top:4px}.gc-w{color:#8a5a00}
+.gc-pick{margin-top:10px;border-top:1px solid rgba(0,0,0,.1);padding-top:10px}.gc-pick>.note{margin:2px 0 6px}
+.gc-o{display:flex;gap:8px;align-items:flex-start;margin:4px 0;padding:6px 8px;border-radius:8px;background:#fff;cursor:pointer}.gc-o.lost{background:#fff4dc}.gc-o input{margin-top:4px}
+.gc-why{font-size:13px;color:#444}.gc-tag{font-size:11.5px;border:1px solid #c9c9c9;border-radius:99px;padding:1px 7px;margin-left:4px;color:#555;white-space:nowrap}.gc-pick .pri{margin-top:8px}
 .gs-h{display:flex;gap:8px;align-items:baseline;margin-bottom:8px}.gs-h b{font-size:16px}
 .gs-t{font-weight:700;font-size:13px;margin:12px 0 6px}
 .gs-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
@@ -286,7 +291,7 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:8px;gap:2px;z-index:5}.brand{padding:6px 10px;font-size:14px;white-space:nowrap;flex:none}.brand small{display:none}.side a{white-space:nowrap;flex:none}.side a i{display:none}.side .who{display:none}}
 </style>
 <div class="app">
-<script>window.ORCA_V = 134;</script>
+<script>window.ORCA_V = 135;</script>
 <nav class="side" id="nav">
   <div class="brand">ORCA<small>NTTB · Bora Bora</small><small class="ver" id="orca-ver"></small><span class="mcur"></span><button type="button" class="navpin" id="navpin" aria-label="Garder le menu déplié" title="Garder le menu déplié">📌</button><button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
   <a href="#notifs" data-v="notifs"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications</span> <i class="cnt"></i></a>

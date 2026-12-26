@@ -2458,7 +2458,7 @@ function propEditor(p) {
   const issues = auditDoc(p);
   return `<div class="peditor"><h3>${esc(p.ref)} · ${shortDate(p.from)} → ${shortDate(E.addDays(p.from, 27))}</h3>
   <div class="acts"><button type="button" class="pri" data-prop="gen" data-id="${p.id}">Générer automatiquement</button><button type="button" data-prop="copy" data-id="${p.id}">Copier les vacations du TdS précédent</button></div>
-  ${p.genStats ? genStatsHTML(p) : ''}
+  ${p.genStats ? genConfHTML(p, issues) + genStatsHTML(p) : ''}
   <div class="pgrid phead"><div class="pcol"></div>${WDL.map(x => `<div class="phd">${x}</div>`).join('')}</div>
   ${p.weeks.map((w, wi) => { const mon = E.addDays(p.from, wi * 7);
     const pills = key => w[key].map(t => `<button type="button" class="tri tx" data-pchip="${wi}|${key}|${t}" style="background:${color(t)}" title="Retirer ${t}">${esc(t)}<i>✕</i></button>`).join('');
@@ -2539,11 +2539,12 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-rqad
 const propById = id => (S.props || []).find(p => p.id === id);
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-prop]');
-  if (b) { if (!isChef()) return toast('Réservé au chef CA'); const act = b.dataset.prop, p = propById(b.dataset.id);
+  if (b) { if (!isChef()) return toast('Réservé au chef CA'); let act = b.dataset.prop; const p = propById(b.dataset.id);
     if (act === 'new') { const n = newProp(); toast(`Brouillon ${n.ref} créé`); return render(); }
     if (act === 'edit') { propEdit = propEdit === p.id ? null : p.id; return render(); }
+    if (act === 'regen') { const r0 = document.querySelector('input[name="gcsac"]:checked'); p.genSac = r0 && r0.value ? [r0.value] : []; act = 'gen'; }
     if (act === 'gen') { const run = () => { const t0 = Date.now(), r = generateTds(p); close(); if (r) v0Changed(p); if (!r) { toast('Aucune solution trouvée : trop d\'absences pour respecter toutes les règles'); return render(); }
-        toast(`TdS généré (${r.tries} essais, ${Date.now() - t0} ms)`); save(); render(); };
+        toast('TdS généré'); save(); render(); setTimeout(() => { const g = document.getElementById('gconf'); if (g) g.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); };
       return p.weeks.some(w => w.days.some(d => d[0] || d[1])) ? ask('Générer automatiquement', 'Les vacations déjà saisies dans ce brouillon seront remplacées par une nouvelle proposition.', 'Générer', run) : run(); }
     if (act === 'copy') { const prev = BASE_DOCS.concat(S.props).filter(d => d.from < p.from).sort((x, y) => x.from < y.from ? 1 : -1)[0]; if (!prev) return toast('Pas de TdS précédent');
       p.weeks.forEach((w, wi) => { const pw = prev.weeks[wi]; if (pw) w.days = pw.days.map(x => x.slice()); }); v0Changed(p); save(); toast(`Vacations copiées depuis ${prev.ref}`); return render(); }
@@ -2588,7 +2589,9 @@ function generateTds(p, tries = 1500) {
   const tour = S.roster.filter(r => r.tri !== chef).map(r => r.tri), all = S.roster.map(r => r.tri), R0 = Object.fromEntries(S.roster.map(r => [r.tri, r]));
   // vide le brouillon pour que la disponibilité ne dépende pas d'un ancien remplissage
   p.weeks.forEach(w => { w.days = w.days.map(() => ['', '']); w.bureau = []; });
-  const offWish = (t, dt) => prevAll().some(x => x.who === t && x.cat === 'off' && x.from <= dt && x.to >= dt);
+  const sac = new Set(p.genSac || []);
+  // poids d'un off demandé : 400 ; off accepté comme sacrifiable : 40 (pris seulement si ça aide vraiment)
+  const offWish = (t, dt) => { const xs = prevAll().filter(x => x.who === t && x.cat === 'off' && x.from <= dt && x.to >= dt); return !xs.length ? 0 : xs.every(x => sac.has(offKey(x))) ? 40 : 400; };
   const av = {}; for (const dt of days) { av[dt] = {}; for (const t of all) av[dt][t] = !absentOn(t, dt).length; }
   // off demandé : souhait respecté si possible (priorité la plus faible), pas une interdiction
   const ow = {}; for (const dt of days) { ow[dt] = {}; for (const t of all) ow[dt][t] = offWish(t, dt); }
@@ -2625,7 +2628,7 @@ function generateTds(p, tries = 1500) {
         if (y) { c -= pref === 'groupe' ? 4 : 1.5; if (y.s === s) c -= 1.5; } else if (pref === 'groupe') { let off = 0; for (let k = 1; k <= 3 && !at(t, E.addDays(dt, -k)); k++) off++; c += off < 2 ? 4 : 0; }
         if (pref === 'proche') c += 0.8;
         if (t === chef) c += 8;
-        if (ow[dt][t]) c += 400;
+        c += ow[dt][t];
         c += near[dt][t];
         return c + Math.random() * 3; };
       const opts = [];
@@ -2655,7 +2658,7 @@ function generateTds(p, tries = 1500) {
         let run = 1; for (let k = 1; k <= 5; k++) if (at2(t, i - k)) run++; else break; if (run > 5) return null; if (run === 5) cost += 100; // 5 vacations d'affilée : autorisé mais à éviter
         { let h = SL[dt][s].en - SL[dt][s].st, n = 1; for (let k = 1; k <= 6; k++) { const z = at2(t, i - k); if (z) { h += z.en - z.st; n++; } } if (h > MAX_VAC7 || h + 15 * n > MAX_EFF7) return null; }
         if (++cnt2[t] > 14) return null;
-        if (t === chef) cost += 8; if (ow[dt][t]) cost += 400; cost += near[dt][t];
+        if (t === chef) cost += 8; cost += ow[dt][t]; cost += near[dt][t];
         if (y) { if (R0[t].gpref === 'groupe') cost -= 4; if (y.s === s) cost -= 1.5; } } }
     for (let wi = 0; wi < 4; wi++) for (const t of all) { let bestRun = 0, run = 0, c = 0; for (let k = wi * 7; k < wi * 7 + 7; k++) { const w = A[k].includes(t); if (w) c++; run = w ? 0 : run + 1; bestRun = Math.max(bestRun, run); } if (bestRun < 2) return null; if (c > 5) return null; if (tour.includes(t) && av[days[wi * 7]][t] !== undefined) { const avail = days.slice(wi * 7, wi * 7 + 7).filter(d => av[d][t]).length; if (avail >= 5) { if (c > 4) cost += 25 * (c - 4); if (c < 3) cost += 15 * (3 - c); } } }
     for (const t of tour) { const w = [0, 1, 2, 3].map(k => A.slice(k * 7, k * 7 + 7).filter(x => x.includes(t)).length); const full = [0, 1, 2, 3].map(k => days.slice(k * 7, k * 7 + 7).filter(d => av[d][t]).length >= 5);
@@ -2684,8 +2687,46 @@ function generateTds(p, tries = 1500) {
   const miss = []; for (const dt of days) for (const t of all) if (ow[dt][t] && best.asg[dt][t]) miss.push(`${t} le ${shortDate(dt)}`);
   const around = cg.map(x => { const cnt = (from, step) => { let n = 0; for (let k = 1; k <= 7; k++) { const d = E.addDays(from, step * k); const inP = d >= p.from && d <= days[27]; const w = inP ? !!(best.asg[d] && best.asg[d][x.who]) : !!(ctrlsWith(d) || []).some(c => c.tri === x.who); if (w || absentOn(x.who, d).length) break; n++; } return n; };
     const pre = x.from > p.from && !absentOn(x.who, E.addDays(x.from, -1)).length, post = x.to < days[27] && !absentOn(x.who, E.addDays(x.to, 1)).length; return `${x.who} (${x.cat === 'conge' ? 'congé' : x.cat === 'mission_hors' ? 'mission' : 'absence'} du ${shortDate(x.from)} au ${shortDate(x.to)}) : ${pre ? cnt(x.from, -1) + ' j de repos avant' : ''}${pre && post ? ', ' : ''}${post ? cnt(x.to, 1) + ' j de repos après' : ''}`; }).filter(s => /j /.test(s));
-  p.genStats = { at: stamp(), tries, cost: Math.round(best.cost), offMiss: miss, around, offAsked: days.reduce((n, dt) => n + all.filter(t => ow[dt][t]).length, 0) };
+  p.genStats = { at: stamp(), v: window.ORCA_V || 0, sac: (p.genSac || []).slice(), tries, cost: Math.round(best.cost), offMiss: miss, around, offAsked: days.reduce((n, dt) => n + all.filter(t => ow[dt][t]).length, 0) };
   return { tries };
+}
+// demandes d'off de la période (une par demande, doublons retirés)
+const offKey = x => `${x.who}|${x.from}|${x.to}`;
+function propOffs(p) {
+  const end = E.addDays(p.from, p.weeks.length * 7 - 1), seen = new Set(), out = [];
+  for (const x of prevAll()) if (x.cat === 'off' && x.to >= p.from && x.from <= end && !seen.has(offKey(x))) { seen.add(offKey(x)); out.push(x); }
+  return out.sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : a.who < b.who ? -1 : 1);
+}
+function offTags(x) {
+  const tags = [], n = daysBetween(x.from, x.to) + 1, all = prevAll().filter(y => y.who === x.who && offKey(y) !== offKey(x));
+  if (n > 1) tags.push(`${n} offs collés`);
+  if (/\b(vol|vols|avion|voyage|billet|bateau|ferry)\b|\bNT[A-Z]{2}\b/i.test(x.note || '')) tags.push('voyage');
+  const lab = { conge: 'congé', mission_hors: 'mission', mission_bora: 'mission' };
+  for (const y of all) { if (y.from === E.addDays(x.to, 1)) tags.push(y.cat === 'off' ? 'collé à un autre off' : lab[y.cat] ? `juste avant ${lab[y.cat] === 'congé' ? 'son congé' : 'sa mission'} du ${shortDate(y.from)}` : '');
+    if (y.to === E.addDays(x.from, -1)) tags.push(y.cat === 'off' ? 'collé à un autre off' : lab[y.cat] ? `juste après ${lab[y.cat] === 'congé' ? 'son congé' : 'sa mission'}` : ''); }
+  return [...new Set(tags.filter(Boolean))];
+}
+const WDN = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const dayN = dt => `${WDN[new Date(dt + 'T12:00:00').getDay()]} ${shortDate(dt)}`;
+function genConfHTML(p, issues) {
+  const g = p.genStats, [gd, gt] = String(g.at || '').split(' '), today = gd === String(stamp()).split(' ')[0];
+  const pairOf = dt => { const i = daysBetween(p.from, dt); return (p.weeks[Math.floor(i / 7)] || { days: [] }).days[i % 7] || []; };
+  const offs = propOffs(p).map(x => { const ds = []; for (let d = x.from; d <= x.to; d = E.addDays(d, 1)) if (d >= p.from && daysBetween(p.from, d) < p.weeks.length * 7) ds.push(d); return { x, ds, miss: ds.filter(d => pairOf(d).includes(x.who)) }; });
+  const nDays = offs.reduce((n, o) => n + o.ds.length, 0), nMiss = offs.reduce((n, o) => n + o.miss.length, 0);
+  const sac = new Set(p.genSac || []), ok = !issues.length;
+  const rules = ok ? `<div class="gc-l">Toutes les règles sont respectées (durées, repos, 44 h et 48 h sur 7 jours glissants, 2 jours de repos par semaine).</div>`
+    : `<div class="gc-l gc-w"><b>${issues.length} point${issues.length > 1 ? 's' : ''} à revoir</b> dans les règles : voir « Points à revoir » plus bas.</div>`;
+  const missTxt = offs.filter(o => o.miss.length).map(o => `${o.x.who} travaille le ${o.miss.map(dayN).join(' et le ')}`).join(', ');
+  const offL = !nDays ? `<div class="gc-l">Aucun off demandé sur la période.</div>`
+    : !nMiss ? `<div class="gc-l">${nDays > 1 ? `Les ${nDays} jours d'off demandés sont respectés.` : `Le jour d'off demandé est respecté.`}</div>`
+    : `<div class="gc-l gc-w"><b>${nDays - nMiss} jour${nDays - nMiss > 1 ? 's' : ''} d'off sur ${nDays} respecté${nDays - nMiss > 1 ? 's' : ''}.</b> ${!ok ? 'Non respecté' : offs.every(o => !o.miss.length || sac.has(offKey(o.x))) ? 'Off sacrifié comme choisi' : 'Les règles ne permettent pas de tous les donner'} : ${esc(missTxt)}.</div>`;
+  const chosen = offs.find(o => sac.has(offKey(o.x)));
+  const row = o => { const k = offKey(o.x), tags = offTags(o.x), lost = o.miss.length > 0, d = o.x.from === o.x.to ? dayN(o.x.from) : o.ds.length === 2 && daysBetween(o.x.from, o.x.to) === 1 ? `${dayN(o.x.from)} et ${dayN(o.x.to)}` : `${dayN(o.x.from)} → ${dayN(o.x.to)}`;
+    return `<label class="gc-o${lost ? ' lost' : ''}"><input type="radio" name="gcsac" value="${esc(k)}" ${(chosen ? sac.has(k) : lost) ? 'checked' : ''}><span>${triTag(o.x.who)} <b>${esc(d)}</b>${lost ? ' <span class="note">(sacrifié dans cette proposition)</span>' : ''}<br><span class="gc-why">${o.x.note ? '« ' + esc(o.x.note) + ' »' : 'Pas de raison notée'}</span>${tags.map(t => `<span class="gc-tag">${esc(t)}</span>`).join('')}</span></label>`; };
+  const pick = (nMiss || chosen) && offs.length ? `<div class="gc-pick"><b>Choisir l'off qu'on peut sacrifier</b><div class="note">Le générateur garde tous les autres offs et respecte toujours les règles.</div>
+    ${offs.map(row).join('')}<label class="gc-o"><input type="radio" name="gcsac" value="" ${chosen || nMiss ? '' : 'checked'}><span><b>Aucun</b> : garder tous les offs si possible</span></label>
+    <button type="button" class="pri" data-prop="regen" data-id="${p.id}">Régénérer avec ce choix</button></div>` : '';
+  return `<div class="box gconf${ok && !nMiss ? '' : ' warn'}" id="gconf"><div class="gc-h">${ok ? '✓' : '⚠'} TdS généré ${today ? '' : 'le ' + esc(shortDate(gd)) + ' '}à ${esc(gt || '')}</div>${rules}${offL}${pick}</div>`;
 }
 function genStatsHTML(p) {
   const g = p.genStats, [gd, gt] = String(g.at || '').split(' ');
