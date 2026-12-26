@@ -2614,7 +2614,7 @@ function generateTds(p, tries = 1500) {
         if (R0[t].only === 'AM' && s === 1) return false; if (R0[t].only === 'PM' && s === 0) return false;
         const y = at(t, prev); if (y && 1440 - y.en + sl[s].st < 660) return false; // 11 h de repos
         let run = 1; for (let k = 1; k <= 5; k++) if (at(t, E.addDays(dt, -k))) run++; else break; if (run > 5) return false;
-        let h = sl[s].wk; for (let k = 1; k <= 6; k++) { const z = at(t, E.addDays(dt, -k)); if (z) h += z.wk; } if (h > 46 * 60) return false;
+        { let h = sl[s].en - sl[s].st, n = 1; for (let k = 1; k <= 6; k++) { const z = at(t, E.addDays(dt, -k)); if (z) { h += z.en - z.st; n++; } } if (h > MAX_VAC7 || h + 15 * n > MAX_EFF7) return false; }   // 7 jours glissants : 44 h de vacations, 48 h de travail effectif (arrêté art. 25)
         if (cnt[t] >= 14) return false;
         if (wkCount(t, wi, i) >= 5) return false;
         return true; };
@@ -2653,7 +2653,7 @@ function generateTds(p, tries = 1500) {
       for (const [t, s] of [[a0, 0], [b0, 1]]) { if (!av[dt][t]) return null; if (t === chef && !chefDay(dt)) return null; if (R0[t].only === 'AM' && s === 1 || R0[t].only === 'PM' && s === 0) return null;
         const y = at2(t, i - 1); if (y && 1440 - y.en + SL[dt][s].st < 660) return null;
         let run = 1; for (let k = 1; k <= 5; k++) if (at2(t, i - k)) run++; else break; if (run > 5) return null; if (run === 5) cost += 100; // 5 vacations d'affilée : autorisé mais à éviter
-        let h = SL[dt][s].wk; for (let k = 1; k <= 6; k++) { const z = at2(t, i - k); if (z) h += z.wk; } if (h > 46 * 60) return null;
+        { let h = SL[dt][s].en - SL[dt][s].st, n = 1; for (let k = 1; k <= 6; k++) { const z = at2(t, i - k); if (z) { h += z.en - z.st; n++; } } if (h > MAX_VAC7 || h + 15 * n > MAX_EFF7) return null; }
         if (++cnt2[t] > 14) return null;
         if (t === chef) cost += 8; if (ow[dt][t]) cost += 400; cost += near[dt][t];
         if (y) { if (R0[t].gpref === 'groupe') cost -= 4; if (y.s === s) cost -= 1.5; } } }
