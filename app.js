@@ -3488,7 +3488,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'vuq') { vFilt.uq = e.target.value; return render(); }
   if (e.target.id === 'vpick' && /^\d{4}-\d\d-\d\d$/.test(e.target.value)) { vDate = e.target.value; return render(); }
   if (e.target.id === 'vprogf') return volsImportDocs([...e.target.files]);
-  if (e.target.id === 'vimpcsv' && e.target.files[0]) return volsImportStatads(e.target.files[0]);
+  if (e.target.id === 'vimpcsv' && e.target.files[0]) return volsImportDocs([...e.target.files]);
   if (e.target.id === 'vimpav' && e.target.files[0]) return e.target.files[0].arrayBuffer().then(b => { const t = new TextDecoder('windows-1252').decode(b); let n = 0;
     for (const l of t.split(/\r?\n/)) { const c = l.split(';').map(x => x.trim()); if (c.length < 5 || !c[0]) continue; const a = S.avions[c[0].toUpperCase()] ||= {}; if (c[1]) a.comp = c[1]; if (c[2]) a.typ = c[2]; if (c[3]) a.mtow = c[3].includes('.') ? String(parseFloat(c[3])).replace('.', ',') : c[3]; a.com = c[4] === '1' ? 1 : 0; n++; }
     save(); render(); toast(n + ' aéronefs importés'); });
@@ -3655,7 +3655,7 @@ async function vAnalyse(f) {
       if (!p.err && p.cie) return vProgRes(r, p);
     } else {
       const txt = new TextDecoder('windows-1252').decode(await f.arrayBuffer()), rows = VolsProg.parseStatads(txt);
-      if (rows.length) { const ms = [...new Set(rows.map(x => x.d.slice(0, 7)))].sort(); return Object.assign(r, { kind: 'stat', label: `Historique STATADS · ${rows.length} mouvements (${ms[0]} → ${ms.at(-1)})`, chef: isChef() }); }
+      if (rows.length) { const ms = [...new Set(rows.map(x => x.d.slice(0, 7)))].sort(); return Object.assign(r, vStatCmp(rows), { kind: 'stat', label: `Fichier des vols STATADS · ${rows.length} mouvements (${vDm(rows.map(x => x.d).sort()[0])}/${ms[0].slice(2, 4)} → ${vDm(rows.map(x => x.d).sort().at(-1))}/${ms.at(-1).slice(2, 4)})`, chef: isChef(), rows }); }
       const q = VolsProg.parseVolsCsv(txt, OACI, SITE.utcOff); if (!q.err) return vProgRes(r, q);
       const p = VolsProg.parseProgramme(txt.split(/\r?\n/).map(l => l.replace(/[;,\t]+/g, ' ')), OACI, SITE.utcOff); if (!p.err && p.vols.length) return vProgRes(r, p);
     }
@@ -3681,6 +3681,22 @@ function vProgApply(r) {
   return [n, nu];
 }
 let vImpRes = [];
+// fichier STATADS : comparaison avec ORCA, mouvement par mouvement (même jour UTC, même sens, même avion, heure à 15 min près)
+function vStatCmp(rows) {
+  const byM = {}; for (const v of rows) (byM[v.d.slice(0, 7)] ||= []).push(v);
+  const fresh = [], extra = [], ok = [], months = {};
+  const k = v => v.d + '|' + v.sens + '|' + String(v.reg || v.cs || '').toUpperCase();
+  for (const m of Object.keys(byM).sort()) {
+    const pool = {}; for (const v of volsOfMonth(m)) if (!v.prev) (pool[k(v)] ||= []).push(v);
+    let add = 0;
+    for (const v of byM[m]) { if (v.tag === 999) continue; const L = pool[k(v)] || [], t = vMin(vKey(v));
+      const i = L.findIndex(x => { const u = vMin(vKey(x)); return t == null || u == null ? true : Math.abs(u - t) <= 15; });
+      if (i >= 0) { L.splice(i, 1); ok.push(v); } else { fresh.push(v); add++; } }
+    const rest = Object.values(pool).flat(); extra.push(...rest);
+    months[m] = { add, extra: rest.length, n: byM[m].length };
+  }
+  return { fresh, upd: [], same: ok, extra, months };
+}
 // liste compacte des mouvements d'un programme, pour vérifier avant d'intégrer (heures locales)
 function vImpList(r) {
   const L = r.fresh.map(v => ({ v, k: 'n' })).concat(r.upd.map(v => ({ v, k: 'u' }))).sort((a, b) => (vJour(a.v) + vLoc(a.v.d, vKey(a.v))).localeCompare(vJour(b.v) + vLoc(b.v.d, vKey(b.v))));
@@ -3698,24 +3714,27 @@ function vImpCard(r, i) {
   let L = [];
   if (r.kind === 'prog') L = [[r.fresh.length, 'n', vPl(r.fresh.length, 'mouvement nouveau', 'mouvements nouveaux') + ', ajouté' + (r.fresh.length > 1 ? 's' : '') + ' comme prévu' + (r.fresh.length > 1 ? 's' : '')], [r.upd.length, 'u', vPl(r.upd.length, 'mouvement prévu', 'mouvements prévus') + ' mis à jour (heure ou avion changé)'], [r.same.length, 's', vPl(r.same.length, 'mouvement déjà dans ORCA', 'mouvements déjà dans ORCA') + ', ignoré' + (r.same.length > 1 ? 's' : '')]];
   if (r.kind === 'postes') L = [[r.fresh.length, 'n', 'postes de ' + vPl(r.fresh.length, 'jour') + ' pas encore importé' + (r.fresh.length > 1 ? 's' : '') + ` (${r.fresh.map(vDm).join(', ')})`], [r.upd.length, 'u', vPl(r.upd.length, 'jour') + ' où les postes ont changé, mis à jour' + ` (${r.upd.map(vDm).join(', ')})`], [r.same.length, 's', vPl(r.same.length, 'jour') + ' identique' + (r.same.length > 1 ? 's' : '') + ', ignoré' + (r.same.length > 1 ? 's' : '')]];
-  if (r.kind === 'stat') L = r.chef ? [[1, 'u', 'reprise de l\'historique : une confirmation te sera demandée juste après']] : [[1, 's', 'réservé au chef CA : rien ne sera intégré']];
-  const sh = L.filter(x => x[0]), nothing = r.kind !== 'stat' && !r.fresh.length && !r.upd.length;
+  if (r.kind === 'stat') { const ms = Object.entries(r.months), up = ms.filter(([, x]) => !x.add && !x.extra).map(([m]) => m), miss = ms.filter(([, x]) => x.add).map(([m]) => m), ex = ms.filter(([, x]) => x.extra).map(([m]) => m), mn = m => ST_MOIS[+m.slice(5) - 1] + ' ' + m.slice(2, 4);
+    L = [[up.length, 's', `${vPl(up.length, 'mois', 'mois')} identique${up.length > 1 ? 's' : ''} dans ORCA (${up.map(mn).join(', ')})`], [r.fresh.length, 'n', `${vPl(r.fresh.length, 'mouvement manquant', 'mouvements manquants')} dans ORCA, à ajouter (${miss.map(mn).join(', ')})`],
+      [r.extra.length, 'u', `${vPl(r.extra.length, 'mouvement')} dans ORCA absent${r.extra.length > 1 ? 's' : ''} du fichier (${ex.map(mn).join(', ')}) : gardé${r.extra.length > 1 ? 's' : ''} tel${r.extra.length > 1 ? 's' : ''} quel${r.extra.length > 1 ? 's' : ''}`]];
+    if (!r.chef && r.fresh.length) L.push([1, 's', 'réservé au chef CA : rien ne sera intégré']); }
+  const sh = L.filter(x => x[0]), nothing = !r.fresh.length && !r.upd.length;
   return `<div class="imf ok"><div class="imh"><span class="imb">Reconnu</span><b>${esc(r.name)}</b></div><p class="imt">${esc(r.label)}</p>
-    ${r.kind === 'prog' && !r.found.length ? `<p class="note">Aucun mouvement pour ${OACI} dans ce programme.</p>` : `<ul class="iml">${sh.map(x => `<li class="${x[1]}">${esc(x[2])}</li>`).join('')}</ul>${r.kind === 'prog' ? vImpList(r) : ''}`}${nothing && (r.kind !== 'prog' || r.found.length) ? '<p class="note">Tout est déjà dans ORCA : rien à intégrer.</p>' : ''}</div>`;
+    ${r.kind === 'prog' && !r.found.length ? `<p class="note">Aucun mouvement pour ${OACI} dans ce programme.</p>` : `<ul class="iml">${sh.map(x => `<li class="${x[1]}">${esc(x[2])}</li>`).join('')}</ul>${r.kind === 'prog' || (r.kind === 'stat' && r.chef) ? vImpList(r) : ''}`}${nothing && (r.kind !== 'prog' || r.found.length) ? '<p class="note">Tout est déjà dans ORCA : rien à intégrer.</p>' : ''}</div>`;
 }
 async function volsImportDocs(files) {
   if (!files || !files.length) return; toast('Lecture du document…');
   files = await extIntercept(files); if (!files.length) return;   // notifications d'extension d'horaires : page dédiée
   vImpRes = []; for (const f of files) vImpRes.push(await vAnalyse(f));
-  const R = vImpRes, nv = R.filter(r => r.kind === 'prog').reduce((s, r) => s + r.fresh.length + r.upd.length, 0), np = R.filter(r => r.kind === 'postes').reduce((s, r) => s + r.fresh.length + r.upd.length, 0), st = R.filter(r => r.kind === 'stat' && r.chef);
-  const what = [nv && vPl(nv, 'mouvement'), np && 'postes de ' + vPl(np, 'jour'), st.length && 'historique STATADS'].filter(Boolean);
+  const R = vImpRes, nv = R.filter(r => r.kind === 'prog').reduce((s, r) => s + r.fresh.length + r.upd.length, 0), np = R.filter(r => r.kind === 'postes').reduce((s, r) => s + r.fresh.length + r.upd.length, 0), st = R.filter(r => r.kind === 'stat' && r.chef && r.fresh.length);
+  const what = [nv && vPl(nv, 'mouvement'), np && 'postes de ' + vPl(np, 'jour'), st.length && vPl(st.reduce((t, r) => t + r.fresh.length, 0), 'mouvement manquant', 'mouvements manquants')].filter(Boolean);
   modal(R.length > 1 ? 'Vérification des documents' : 'Vérification du document', `<div class="imw">${R.map(vImpCard).join('')}</div><p class="note">Seules les informations qui ne sont pas encore dans ORCA sont intégrées. Rien n'est fait avant « Intégrer ».</p>`,
     what.length ? () => { let n = 0, nu = 0, nd = 0;
       for (const r of R) { if (r.kind === 'prog') { const [a, b] = vProgApply(r); n += a; nu += b; }
         if (r.kind === 'postes') { S.postes ||= {}; for (const d of r.fresh.concat(r.upd)) { S.postes[d] = r.postes[d]; nd++; } } }
       const lim = E.addDays(todayISO(), -60); for (const d in S.postes || {}) if (d < lim) delete S.postes[d];
       save(); render(); const msg = [n && vPl(n, 'vol prévu', 'vols prévus') + ' ajouté' + (n > 1 ? 's' : ''), nu && nu + ' mis à jour', nd && 'postes de ' + vPl(nd, 'jour')].filter(Boolean).join(', ');
-      if (msg) toast('Intégré : ' + msg); if (st.length) setTimeout(() => volsImportStatads(st[0].f), 300);
+      if (msg) toast('Intégré : ' + msg); if (st.length) volsStatAdd(st);
     } : null, '', what.length ? 'Intégrer (' + what.join(', ') + ')' : 'Fermer');
 }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-imsend]'); if (!b) return; const r = vImpRes[+b.dataset.imsend]; if (!r || b.disabled) return;
@@ -3724,6 +3743,22 @@ document.addEventListener('click', async e => { const b = e.target.closest('[dat
   try { const path = await ORCA.sendFile(r.f); notify('chef', `Document non reconnu à l'import des vols : « ${r.name} ». À ajouter aux documents reconnus.`, 'notifs'); Object.assign(S.notifs.at(-1), { file: path, fname: r.name }); save();
     b.textContent = '✓ Envoyé à l\'administrateur'; b.classList.add('sent'); }
   catch (err) { b.disabled = false; b.textContent = 'Envoyer le document à l\'administrateur'; toast('Envoi impossible (' + (err.message === 'net' ? 'pas de réseau' : err.message) + ')'); } });
+// fichier STATADS : on n'ajoute que les mouvements absents d'ORCA (rien n'est remplacé ni supprimé)
+async function volsStatAdd(st) {
+  if (!isChef()) return toast('Réservé au chef CA');
+  const t = todayISO(), p = new Date(+t.slice(0, 4), +t.slice(5, 7) - 2, 1), live = p.getFullYear() + '-' + pad(p.getMonth() + 1);
+  const add = st.flatMap(r => r.fresh), byM = {}; for (const v of add) (byM[v.d.slice(0, 7)] ||= []).push(v);
+  let n = 0;
+  for (const m of Object.keys(byM).sort()) {
+    if (m < live && (window.VOLS_ARCH || {})[m]) {
+      if (!window.ORCA || !ORCA.putRef || !ORCA.online()) { toast('Il faut être connecté à internet pour compléter les mois archivés'); continue; }
+      try { await ORCA.putRef('ref:volsarch:' + m, window.VOLS_ARCH[m].concat(byM[m].map(v => [v.d, v.hd, v.reg, v.cs, v.comp, v.typ, v.mtow, v.from, v.to, v.ha, vForceI(v.typ, v.comp) ? 'I' : v.fr, v.com, v.tag, v.sens]))); n += byM[m].length; }
+      catch (err) { toast('Archives non complétées : il faut un compte chef CA et du réseau'); }
+    } else for (const v of byM[m]) { const x = vJ(Object.assign({ id: uid() }, v, { from: vAD(v.from), to: vAD(v.to) })); (S.vols[x.d] ||= []).push(x); n++; }
+  }
+  for (const v of add) if (v.reg) learnAvion(v);
+  save(); render(); toast(`Fichier STATADS : ${vPl(n, 'mouvement ajouté', 'mouvements ajoutés')}`);
+}
 // ---------- reprise de l'historique STATADS : mois passés en archives (lecture seule), mois en cours et précédent modifiables
 async function volsImportStatads(file) {
   if (!isChef()) return toast('Réservé au chef CA');
