@@ -218,7 +218,10 @@ document.addEventListener('input', e => { const i = e.target; if (!i.matches || 
 function vUtcHint() { const o = document.getElementById('vf_utc'), d = document.getElementById('vf_d'), h = document.getElementById('vf_h'); if (!o || !d || !h) return;
   const t = /^\d\d:\d\d$/.test(h.value) ? h.value : ''; if (!d.value || !t) return o.textContent = '';
   const j = t < vCut() ? E.addDays(d.value, -1) : d.value; o.textContent = `Rangé dans la journée locale du ${new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}` + (j !== vDate ? ' (autre page que celle affichée)' : ''); }
-document.addEventListener('input', e => { if (e.target.matches && e.target.matches('#vf_h, #vf_d')) vUtcHint(); });
+// la date UTC suit l'heure tapée, pour rester dans la journée locale affichée (l'après-midi à Tahiti, c'est déjà le lendemain en UTC) — sauf si la date a été changée à la main
+document.addEventListener('input', e => { if (!e.target.matches) return; if (e.target.matches('#vf_d')) e.target.dataset.touched = 1;
+  if (e.target.matches('#vf_h')) { const d = document.getElementById('vf_d'), t = e.target.value; if (d && !d.dataset.touched && vDate && /^\d\d:\d\d$/.test(t) && document.querySelector('#dlg h2') && /^(Ajouter un vol|Départ de|Vol local de)/.test(document.querySelector('#dlg h2').textContent.trim())) { const nd = vUTCDate(vDate, t); if (d.value !== nd) { d.value = nd; d.dispatchEvent(new Event('change', { bubbles: true })); } } }
+  if (e.target.matches('#vf_h, #vf_d')) vUtcHint(); });
 document.addEventListener('change', e => { if (e.target.matches && e.target.matches('#vf_d')) vUtcHint(); });
 document.addEventListener('click', e => { if (e.target.closest('[data-vnow="vf_h"]')) setTimeout(vUtcHint); });
 // résumé de « Plus de détails » mis à jour pendant la saisie
@@ -326,7 +329,7 @@ function volEdit(v, sens, tpl) {
   v ||= (typeof ctxT !== 'undefined' && ctxT ? Object.assign({ comp: '', typ: '', mtow: '', fr: 'I', com: 1 }, ctxT, { ctxNew: undefined }) : null) || tpl || { id: uid(), d: vDate || nu.d, sens: sens || 'A', hd: '', ha: '', reg: '', cs: '', comp: '', typ: '', mtow: '', from: '', to: '', fr: 'I', com: 1, tag: 0 };
   const isA = s => s === 'A' || s === 'R';
   if (isNew && !tpl && !ctxT && vDate === todayISO()) { if (isA(v.sens)) v.ha = nu.t; else v.hd = nu.t; }
-  const regs = Object.keys(S.avions).sort(), oth = isNew ? '' : (isA(v.sens) ? v.from : v.to);
+  const nMv = vRegCount(), regs = Object.keys(S.avions).sort((a, b) => (nMv[b] || 0) - (nMv[a] || 0) || a.localeCompare(b)), oth = isNew ? '' : (isA(v.sens) ? v.from : v.to);
   modal(tpl ? `${tpl.apL ? 'Vol local de' : 'Départ de'} ${esc(tpl.reg || tpl.cs)}` : isNew ? 'Ajouter un vol' : `${v.cs || v.reg}`, `<datalist id="vregs">${regs.map(r => `<option value="${esc(r)}">${esc((S.usagers[S.avions[r].comp] || S.avions[r].comp || '') + ' ' + (S.avions[r].typ || ''))}</option>`).join('')}</datalist>
   ${tpl && tpl.apL ? '<p class="vinfo">Vol local préparé après l\'arrivée (règle de cet avion). S\'il repart directement, ferme cette fenêtre et ajoute son départ.</p>' : tpl ? '<p class="vinfo">Départ préparé à partir de l\'arrivée : vérifie et enregistre. Il reste « prévu » jusqu\'à ce que tu valides l\'heure réelle dans le tableau. Si l\'avion repart un autre jour, ferme simplement cette fenêtre.</p>' : ''}
   <div class="vseg" role="radiogroup" aria-label="Type de vol">${[['A', 'Arrivée'], ['D', 'Départ'], ['L', 'Local'], ['T', 'Transit'], ['H', 'Hors AD']].map(([k, l]) => `<label><input type="radio" name="sens" value="${k}" ${v.sens === k || (k === 'H' && 'SRV'.includes(v.sens)) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
@@ -430,7 +433,7 @@ document.addEventListener('input', e => { if (e.target.id === 'vf_m') { delete e
 document.addEventListener('input', e => { if (e.target.id !== 'vf_r') return; const r = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), nw = document.getElementById('vf_new'); if (nw && r.length >= 5) nw.hidden = !!avion(r); else if (nw && !r) nw.hidden = true; });
 document.addEventListener('change', e => {
   if (e.target.id !== 'vf_r') return; const f = e.target.form; let r = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (r.length <= 3) { const m = Object.keys(S.avions).filter(x => x.slice(3).includes(r) || x.endsWith(r)); if (m.length === 1) r = m[0]; }
+  if (r.length <= 3 && r) { const n = vRegCount(), m = Object.keys(S.avions).filter(x => x.endsWith(r) || x.slice(3).includes(r)).sort((a, b) => (b.endsWith(r) - a.endsWith(r)) || (n[b] || 0) - (n[a] || 0)); if (m.length) r = m[0]; }   // plusieurs avions possibles : celui qui a le plus de mouvements ici
   e.target.value = r; const a = avion(r), nw = document.getElementById('vf_new'), un0 = document.getElementById('vf_un');
   if (nw) nw.hidden = !!a || !r; if (!a) { const c0 = f.querySelector('[name="cs"]'); if (c0 && !c0.value && r.length >= 5) c0.value = r; if (un0) un0.textContent = r ? 'Avion inconnu : indique son type et sa masse' : 'Les 2 dernières lettres suffisent'; return; }
   const set = (n, val) => { const i = f.querySelector(`[name="${n}"]`); if (i && val != null && val !== '') i.value = val; };
@@ -799,7 +802,7 @@ function vShift(v, mn) { const sh = h => { if (!h) return h; let m = vMin(h) + m
   const k0 = vMin(vKey(v)); v.hd = sh(v.hd); v.ha = sh(v.ha); const k1 = k0 + mn; if (k1 >= 1440 || k1 < 0) { const dk = v.d, nd = E.addDays(v.d, k1 >= 1440 ? 1 : -1); S.vols[dk] = S.vols[dk].filter(x => x !== v); v.d = nd; (S.vols[nd] ||= []).push(v); }
   v.by = S.user; v.at = stamp(); }
 function vCtxClose() { document.querySelectorAll('.vctx').forEach(m => m.remove()); }
-function vCtxOpen(x, y, html) { vCtxClose(); const m = document.createElement('div'); m.className = 'vctx'; m.innerHTML = html; document.body.append(m);
+function vCtxOpen(x, y, html) { vCtxClose(); vCtxT = Date.now(); const m = document.createElement('div'); m.className = 'vctx'; m.innerHTML = html; document.body.append(m);
   const r = m.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px'; }
 function vCtxFlight(v, x, y) {
   const nowVerb = v.sens === 'A' || v.sens === 'R' ? 'Atterri' : v.sens === 'L' ? (v.rd ? 'Atterri' : 'Décollé') : v.sens === 'T' ? (v.rd ? 'Sorti' : 'Entré') : 'Parti';
@@ -824,7 +827,7 @@ let vLong = null; document.addEventListener('touchstart', e => { const f = e.tar
   vLong = setTimeout(() => { const id = f.dataset.vgo || f.dataset.vctx || f.dataset.vedit.split('|')[1], v = vFind(id); if (v) { vCtxFlight(v, t.clientX, t.clientY); vLong = 'open'; } }, 550); }, { passive: true });
 document.addEventListener('touchend', e => { if (vLong === 'open') { e.preventDefault(); } else clearTimeout(vLong); vLong = null; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') vCtxClose(); });
-document.addEventListener('scroll', vCtxClose, true);
+let vCtxT = 0; document.addEventListener('scroll', () => { if (Date.now() - vCtxT > 400) vCtxClose(); }, true);
 document.addEventListener('click', e => {
   const m = e.target.closest('.vctx'); if (!m) { if (document.querySelector('.vctx')) { vCtxClose(); } return; }
   const b = e.target.closest('[data-vca]'); if (!b) return; e.stopPropagation(); const a = b.dataset.vca;
@@ -845,3 +848,10 @@ function vPair(v) { if (!v || !v.reg || (v.sens !== 'A' && v.sens !== 'D')) retu
   const all = Object.values(S.vols).flat().filter(x => x !== v && x.reg === v.reg && x.sens === (v.sens === 'A' ? 'D' : 'A'));
   if (v.sens === 'A') return all.filter(x => isNaN(t) || isNaN(T(x)) ? x.d === v.d : T(x) > t && T(x) - t < 20 * 3600000).sort((p, q) => (T(p) || 9e15) - (T(q) || 9e15))[0] || null;
   return all.filter(x => isNaN(t) || isNaN(T(x)) ? x.d === v.d : T(x) < t && t - T(x) < 20 * 3600000).sort((p, q) => T(q) - T(p))[0] || null; }
+
+// nombre de mouvements par immatriculation sur la plateforme (pour proposer d'abord les avions les plus fréquents)
+let vRegN = null, vRegNk = '';
+function vRegCount() { const k = Object.keys(S.vols).length + ':' + Object.values(S.vols).reduce((n, l) => n + l.length, 0); if (vRegN && vRegNk === k) return vRegN; const n = {}; for (const d in S.vols) for (const v of S.vols[d]) if (v.reg) n[v.reg] = (n[v.reg] || 0) + 1; vRegNk = k; return vRegN = n; }
+
+// après le choix du type de vol : le curseur revient dans l'immatriculation si elle est vide, sinon dans l'heure
+document.addEventListener('change', e => { if (e.target.name !== 'sens' || !e.target.closest('#dlg')) return; setTimeout(() => { const r = document.getElementById('vf_r'), h = document.getElementById('vf_h'); const i = r && !r.value ? r : h; if (i) { i.focus(); if (i.select) i.select(); } }, 30); });
