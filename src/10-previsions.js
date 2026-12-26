@@ -327,7 +327,7 @@ document.addEventListener('click', e => {
   const id = p.dataset.id, act = p.dataset.pv;
   { const fo = formOfPrev(prevAll().find(x => x.id === id) || {}); if (fo) { if (!formCan(fo)) return toast('Réservé au chef CA');
     if (act === 'ann') return formDrop(fo, prevAll().find(x => x.id === id).who);
-    if (act === 'ok' || act === 'off') { fo.status = act === 'ok' ? 'confirmee' : 'demandee'; save(); toast(act === 'ok' ? 'Formation confirmée' : 'Formation demandée'); return render(); }
+    if (act === 'ok' || act === 'off') { const a0 = formSnap(fo); fo.status = act === 'ok' ? 'confirmee' : 'demandee'; formNotify(a0, fo); save(); toast(act === 'ok' ? 'Formation confirmée' : 'Formation demandée'); return render(); }
     return formEdit(fo); } }
   if (act === 'ann') { setPrev(id, { status: 'annule' }); return render(); }
   const itp = prevAll().find(x => x.id === id);

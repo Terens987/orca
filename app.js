@@ -1857,7 +1857,7 @@ document.addEventListener('click', e => {
   const id = p.dataset.id, act = p.dataset.pv;
   { const fo = formOfPrev(prevAll().find(x => x.id === id) || {}); if (fo) { if (!formCan(fo)) return toast('Réservé au chef CA');
     if (act === 'ann') return formDrop(fo, prevAll().find(x => x.id === id).who);
-    if (act === 'ok' || act === 'off') { fo.status = act === 'ok' ? 'confirmee' : 'demandee'; save(); toast(act === 'ok' ? 'Formation confirmée' : 'Formation demandée'); return render(); }
+    if (act === 'ok' || act === 'off') { const a0 = formSnap(fo); fo.status = act === 'ok' ? 'confirmee' : 'demandee'; formNotify(a0, fo); save(); toast(act === 'ok' ? 'Formation confirmée' : 'Formation demandée'); return render(); }
     return formEdit(fo); } }
   if (act === 'ann') { setPrev(id, { status: 'annule' }); return render(); }
   const itp = prevAll().find(x => x.id === id);
@@ -2874,8 +2874,9 @@ const formsFor = (tri, key) => (S.forms || []).filter(f => (f.lic === key || (f.
 const formOfPrev = p => p && p.src === 'form' ? (S.forms || []).find(f => p.id === 'f' + f.id + p.who) : null;
 // retirer quelqu'un d'une formation depuis les prévisions (seul participant : la formation est annulée)
 function formDrop(f, who) {
+  if (!formCan()) return toast('Réservé au chef CA');
   ask('Retirer de la formation ?', `${who} · ${f.titre || FTYPE[f.type]} · ${fDates(f)}`, 'Retirer', () => {
-    if (f.who.length > 1) f.who = f.who.filter(w => w !== who); else f.status = 'annulee';
+    const a = formSnap(f); if (f.who.length > 1) f.who = f.who.filter(w => w !== who); else f.status = 'annulee'; formNotify(a, f);
     save(); close(); render(); toast(f.status === 'annulee' ? 'Formation annulée' : who + ' retiré de la formation'); });
 }
 const fAbs = f => f.abs != null ? !!f.abs : f.lieu === 'hors';
@@ -2887,6 +2888,7 @@ const fGuess = l => /angl|oto\b|ecl\b|immersion|pifa|langu/i.test(l) ? 'ml' : /\
 const F_AUTO = /fsau|fpps|\bpps\b|\bsau\b|stage|enac|angl|\boto\b|\bfh\b|\becl\b|immersion|formation|pifa|habilitation|e-learning|\bexa\b|recyclage|icna|soutenance/i, F_NOT = /forum|spectacle|\bvm/i;
 const fHash = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return 'a' + (h >>> 0).toString(36); };
 function formAuto() {
+  if (!isChef()) return 0;   // seul le compte chef crée les fiches automatiques
   let n = 0; const today = todayISO();
   for (const c of formCands()) { if (!F_AUTO.test(c.label) || F_NOT.test(c.label)) continue; const id = fHash(c.key); if (S.forms.some(f => f.id === id)) continue;
     S.forms.push({ id, who: c.who, from: c.from, to: c.to, titre: c.label, lieu: c.lieu, type: fGuess(c.label), lic: fLicGuess(c.label, fGuess(c.label)), status: c.to < today ? 'effectuee' : c.st === 'valide' ? 'confirmee' : 'envisagee', note: '', cand: c.key, pids: c.pids, auto: 1, by: S.user || '', at: stamp() }); n++; }
@@ -2908,7 +2910,23 @@ function formCands() {
   }
   return out.filter(c => !linkedK.has(c.key) && !S.formIgn.includes(c.key)).sort((x, y) => x.from.localeCompare(y.from));
 }
-const formCan = f => isChef() || (f ? f.who.length === 1 && f.who[0] === S.user : true);
+// formations gérées par le chef CA seulement ; chaque participant est averti dans ORCA (sauf celui qui fait la modification)
+const formCan = () => isChef();
+const formTxt = f => `${f.titre || FTYPE[f.type]}, ${f.from ? fDates(f) : 'dates à définir'}`;
+const formTell = (who, txt) => { for (const w of new Set(who)) if (w && w !== S.user) notify(w, txt, 'formations'); };
+// compare la fiche avant / après et prévient qui de droit ; a = null pour une nouvelle formation
+function formNotify(a, f) {
+  if (f.status === 'effectuee') return;
+  const was = a ? a.who : [], conf = f.status === 'confirmee', cancel = f.status === 'annulee';
+  formTell(was.filter(w => !f.who.includes(w)), `Tu es retiré de la formation par le chef CA : ${formTxt(a || f)}`);
+  formTell(f.who.filter(w => !was.includes(w)), `Formation ${conf ? 'confirmée' : 'planifiée'} par le chef CA : ${formTxt(f)}`);
+  const kept = f.who.filter(w => was.includes(w)); if (!kept.length) return;
+  const moved = a.from !== f.from || a.to !== f.to, prev = moved ? ` (avant : ${a.from ? fDates(a) : 'dates à définir'})` : '';
+  if (cancel) { if (a.status !== 'annulee') formTell(kept, `Formation annulée par le chef CA : ${formTxt(f)}`); }
+  else if (conf && a.status !== 'confirmee') formTell(kept, `Formation confirmée par le chef CA : ${formTxt(f)}${prev}`);
+  else if (moved) formTell(kept, `Dates modifiées par le chef CA : ${formTxt(f)}${prev}`);
+}
+const formSnap = f => ({ titre: f.titre, type: f.type, from: f.from, to: f.to, status: f.status, who: f.who.slice() });
 // une formation = une absence par participant (hors Bora : mission hors ; sur Bora : mission sur Bora)
 function formPrev() { return (S.forms || []).filter(f => f.status !== 'annulee' && f.from && f.to).flatMap(f => f.who.map(w => ({ id: 'f' + f.id + w, who: w, from: f.from, to: f.to,
   cat: fAbs(f) ? (f.lieu === 'hors' ? 'mission_hors' : 'mission_bora') : 'evt', note: f.titre || FTYPE[f.type], status: ['confirmee', 'effectuee'].includes(f.status) ? 'valide' : 'prevu', src: 'form', at: f.at || '' }))); }
@@ -2940,13 +2958,13 @@ function viewFORM() {
   const tabs = [['avenir', `À venir${up.length ? ` <span class="tag">${up.length}</span>` : ''}`], ['besoins', `À programmer${needs.length ? ` <span class="tag">${needs.length}</span>` : ''}`], ['prev', `À relier${cands.length ? ` <span class="tag">${cands.length}</span>` : ''}`], ['passees', 'Historique']];
   let body = '';
   if (fTab === 'besoins') body = needs.length ? `<div class="box"><h2>Formations à programmer</h2><p class="note">Échéances de licences qui demandent une session ou un stage, et pour lesquelles aucune formation n'est encore prévue.</p>
-    <div class="fneeds">${needs.map(n => `<div class="fneed ${n.st}">${triTag(n.tri)}<div><b>${esc(n.label)}</b><div class="note">${n.exp ? 'Échéance ' + shortDate(n.exp) + ' · ' : ''}${esc(n.act)}</div></div>${isChef() || n.tri === S.user ? `<button type="button" data-fnew="${n.tri}|${n.key}">Planifier</button>` : ''}</div>`).join('')}</div></div>`
+    <div class="fneeds">${needs.map(n => `<div class="fneed ${n.st}">${triTag(n.tri)}<div><b>${esc(n.label)}</b><div class="note">${n.exp ? 'Échéance ' + shortDate(n.exp) + ' · ' : ''}${isChef() ? esc(n.act) : 'planifiée par le chef CA'}</div></div>${isChef() ? `<button type="button" data-fnew="${n.tri}|${n.key}">Planifier</button>` : ''}</div>`).join('')}</div></div>`
     : `<div class="box"><p>Rien à programmer : aucune échéance de licence ne demande de formation pour l'instant.</p></div>`;
   else if (fTab === 'prev') body = cands.length ? `<div class="box"><h2>Repérées dans le TdS et les prévisions</h2><p class="note">Stages, missions et événements déjà posés. « Relier » en fait une formation (elle remplace l'entrée des prévisions, sans compter l'absence deux fois) ; « Pas une formation » la retire de cette liste.</p>
-    <div class="fneeds">${cands.map(c => `<div class="fneed" style="border-left-color:#2f7de1">${c.who.map(triTag).join(' ')}<div><b>${esc(c.label)}</b><div class="note">${c.from === c.to ? longDate(c.from) : 'du ' + shortDate(c.from) + ' au ' + shortDate(c.to)} · ${c.lieu === 'hors' ? cap(horsSite) : cap(surSite)}${c.to < today ? ' · passée' : ''}</div></div>${isChef() || (c.who.length === 1 && c.who[0] === S.user) ? `<button type="button" class="pri" data-flink="${esc(c.key)}">Relier</button><button type="button" data-fign="${esc(c.key)}">Pas une formation</button>` : ''}</div>`).join('')}</div></div>`
+    <div class="fneeds">${cands.map(c => `<div class="fneed" style="border-left-color:#2f7de1">${c.who.map(triTag).join(' ')}<div><b>${esc(c.label)}</b><div class="note">${c.from === c.to ? longDate(c.from) : 'du ' + shortDate(c.from) + ' au ' + shortDate(c.to)} · ${c.lieu === 'hors' ? cap(horsSite) : cap(surSite)}${c.to < today ? ' · passée' : ''}</div></div>${isChef() ? `<button type="button" class="pri" data-flink="${esc(c.key)}">Relier</button><button type="button" data-fign="${esc(c.key)}">Pas une formation</button>` : ''}</div>`).join('')}</div></div>`
     : `<div class="box"><p>Tout ce qui est posé dans le TdS et les prévisions est déjà relié ou écarté.</p>${S.formIgn.length && isChef() ? `<p><button type="button" data-fign="*">Revoir les ${S.formIgn.length} entrée(s) écartée(s)</button></p>` : ''}</div>`;
-  else { const L = fTab === 'passees' ? past : up; body = L.length ? `<div class="fcards">${L.map(formCard).join('')}</div>` : `<div class="box"><p>${fTab === 'passees' ? 'Aucune formation passée.' : 'Aucune formation prévue pour l\'instant.'}</p>${fTab !== 'passees' && cands.length ? `<p>${cands.length} stage(s) et mission(s) déjà posés dans le TdS et les prévisions attendent d\'être reliés : <button type="button" class="pri" data-ftab="prev">Voir les formations à relier</button></p>` : ''}</div>`; }
-  return `<div class="top"><h1>Formations</h1><button type="button" class="pri" data-fnew="">+ Ajouter une formation</button></div>
+  else { const L = fTab === 'passees' ? past : up; body = L.length ? `<div class="fcards">${L.map(formCard).join('')}</div>` : `<div class="box"><p>${fTab === 'passees' ? 'Aucune formation passée.' : 'Aucune formation prévue pour l\'instant.'}</p>${isChef() && fTab !== 'passees' && cands.length ? `<p>${cands.length} stage(s) et mission(s) déjà posés dans le TdS et les prévisions attendent d\'être reliés : <button type="button" class="pri" data-ftab="prev">Voir les formations à relier</button></p>` : ''}</div>`; }
+  return `<div class="top"><h1>Formations</h1>${isChef() ? '<button type="button" class="pri" data-fnew="">+ Ajouter une formation</button>' : ''}</div>
   <div class="tdsbar"><div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${fTab === k}" data-ftab="${k}">${l}</button>`).join('')}</div><span class="note">${cap(horsSite)} : compte comme absence (${MAX_ABS} maximum par jour) · ${surSite} : affichée au TdS sans compter comme absence</span></div>${body}`;
 }
 // aperçu des absences autour d'une formation (mis à jour pendant la saisie)
@@ -2976,6 +2994,7 @@ function fPrevRefresh() {
 document.addEventListener('input', e => { if (e.target.closest('#dlg') && document.getElementById('fpv')) fPrevRefresh(); });
 document.addEventListener('change', e => { if (e.target.closest('#dlg') && document.getElementById('fpv')) { if (e.target.name === 'lieu') { const c = document.querySelector('#dlg input[name="abs"]'); if (c) c.checked = e.target.value === 'hors'; } fPrevRefresh(); } });
 function formEdit(f, pre) {
+  if (!formCan()) return toast('Réservé au chef CA');
   const isNew = !f; if (isNew && pre && pre.to && pre.to < todayISO() && !pre.status) pre.status = 'effectuee'; f ||= Object.assign({ id: uid(), who: [S.user], type: 'autre', lieu: 'hors', status: 'envisagee', from: '', to: '', titre: '', note: '' }, pre || {});
   const ppl = (S.roster || []).filter(r => isChef() || r.tri === S.user);
   fpvId = f.id;
@@ -2994,8 +3013,10 @@ function formEdit(f, pre) {
     const who = isChef() ? ppl.map(r => r.tri).filter(t => fd['w_' + t]) : [S.user];
     if (!who.length) return toast('Choisis au moins un participant'), false;
     if (fd.from && fd.to && fd.to < fd.from) return toast('La date de fin est avant la date de début'), false;
+    const a = isNew ? null : formSnap(f);
     Object.assign(f, { type: fd.type, titre: fd.titre.trim(), from: fd.from || '', to: fd.to || fd.from || '', lieu: fd.lieu, abs: !!fd.abs, lic: fd.lic || '', status: fd.status, note: fd.note.trim(), who, by: f.by || S.user, at: f.at || stamp() });
     if (isNew) S.forms.push(f);
+    formNotify(a, f);
     const over = f.from && fAbs(f) ? f.who.flatMap(w => overDays({ who: w, from: f.from, to: f.to })) : [];
     save(); render(); toast(over.length ? `Enregistré · attention : plus de 2 absents le ${[...new Set(over)].map(shortDate).join(', ')}` : 'Formation enregistrée');
   });
@@ -3023,12 +3044,12 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-go2f]')) { fTab = 'avenir'; location.hash = '#formations'; return; }
   const lk = e.target.closest('[data-flink]'); if (lk) { const c = formCands().find(x => x.key === lk.dataset.flink); if (!c) return;
     return formEdit(null, { who: c.who, from: c.from, to: c.to, titre: c.label, lieu: c.lieu, type: fGuess(c.label), status: c.to < todayISO() ? 'effectuee' : c.st === 'valide' ? 'confirmee' : 'envisagee', cand: c.key, pids: c.pids }); }
-  const ig = e.target.closest('[data-fign]'); if (ig) { if (ig.dataset.fign === '*') S.formIgn = []; else S.formIgn.push(ig.dataset.fign); save(); return render(); }
+  const ig = e.target.closest('[data-fign]'); if (ig) { if (!isChef()) return; if (ig.dataset.fign === '*') S.formIgn = []; else S.formIgn.push(ig.dataset.fign); save(); return render(); }
   const n = e.target.closest('[data-fnew]'); if (n) { const [tri, key] = n.dataset.fnew.split('|'); if (!tri) return formEdit(null);
     const it = licItems(tri).find(i => i.key === key) || {}; return formEdit(null, { who: [tri], lic: key, type: FLIC[key] || 'autre', titre: it.label || '', lieu: ['he', 'ml', 'pifa'].includes(key) ? 'bora' : 'hors' }); }
   const b = e.target.closest('[data-fact]'); if (b) { const [k, id] = b.dataset.fact.split('|'), f = S.forms.find(x => x.id === id); if (!f || !formCan(f)) return;
     if (k === 'edit') return formEdit(f); if (k === 'done') return formDone(f);
-    if (k === 'cancel') return ask('Annuler cette formation ?', `${f.titre || FTYPE[f.type]} · ${fDates(f)}`, 'Annuler la formation', () => { f.status = 'annulee'; save(); render(); }); }
+    if (k === 'cancel') return ask('Annuler cette formation ?', `${f.titre || FTYPE[f.type]} · ${fDates(f)}`, 'Annuler la formation', () => { const a = formSnap(f); f.status = 'annulee'; formNotify(a, f); close(); save(); render(); }); }
 });
 
 
