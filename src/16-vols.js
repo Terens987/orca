@@ -159,8 +159,8 @@ function viewVOLS() {
       const w = it.r - it.l, locs = (it.locs || []).map((o, k) => { const L = Math.max(0, (X(o.s) - it.l) / w * 100), R = Math.min(100, ((o.e == null ? X(o.s) + MIN : X(o.e)) - it.l) / w * 100);
         return `<button type="button" class="fz-loc${o.x.prev ? '' : ' ok'}" style="left:${L}%;width:${Math.max(R - L, 3)}%" data-vgo="${o.x.id}" title="${esc(o.title)}">L${k + 1}</button>`; }).join('');
       const cls = (a ? '' : ' fromL') + (d ? '' : ' toR') + ((a ? !a.prev : true) && (d ? !d.prev : true) ? ' ok' : '');
-      return `<span class="fz-p rot${cls}${it.out ? ' out' : ''}" style="${st}" title="${esc(((a || d).reg || '') + ' · ' + (a ? 'arr. ' + (vKey(a) || '') : 'déjà au sol') + ' → ' + (d ? 'dép. ' + (vKey(d) || '') : 'reste au sol'))}">${dot(a, 'arr')}${locs}<span class="fz-l${it.lin ? ' fz-lr' : ''}" data-vgo="${(a || d).id}">${esc(lab)}</span>${dot(d, 'dep')}</span>`; };
-    return `<section class="frise" aria-label="Frise de la journée"><div class="fz-leg"><span><i class="fz-d arr ok"></i>Arrivée</span><span><i class="fz-d dep ok"></i>Départ</span><span><i class="lg-rot"></i>Au sol</span><span><i class="lg-toR"></i>Reste au sol / déjà là</span><span><i class="lg-oth"></i>Local, transit, hors AD</span><span class="mut">Point plein : réalisé, point creux : à venir. Touche un vol pour aller à sa ligne.</span></div>
+      return `<span class="fz-p rot${cls}${it.out ? ' out' : ''}" style="${st}" data-vctx="${a && a.prev ? a.id : d ? d.id : (a || d).id}" title="${esc(((a || d).reg || '') + ' · ' + (a ? 'arr. ' + (vKey(a) || '') : 'déjà au sol') + ' → ' + (d ? 'dép. ' + (vKey(d) || '') : 'reste au sol'))}">${dot(a, 'arr')}${locs}<span class="fz-l${it.lin ? ' fz-lr' : ''}" data-vgo="${(a || d).id}">${esc(lab)}</span>${dot(d, 'dep')}</span>`; };
+    return `<section class="frise" aria-label="Frise de la journée" data-t0="${t0}" data-t1="${t1}"><div class="fz-leg"><span><i class="fz-d arr ok"></i>Arrivée</span><span><i class="fz-d dep ok"></i>Départ</span><span><i class="lg-rot"></i>Au sol</span><span><i class="lg-toR"></i>Reste au sol / déjà là</span><span><i class="lg-oth"></i>Local, transit, hors AD</span><span class="mut">Point plein : réalisé, point creux : à venir. Touche un vol pour aller à sa ligne.</span></div>
       ${hasP ? `<div class="vchips fz-sw"><button type="button" class="vchip" aria-pressed="${byP}" data-vfzp="1">Par poste</button><button type="button" class="vchip" aria-pressed="${!byP}" data-vfzp="0">Compact</button></div>` : ''}
       <div class="fz-wrap">${byP ? `<div class="fz-lab" style="height:${H}px">${glab.map(x => `<span style="top:${24 + x.from * LH}px;height:${x.n * LH}px"><b>${esc(x.g.length === 1 ? 'Poste ' + x.g : x.g)}</b></span>`).join('')}</div>` : ''}
       <div class="fz-scroll"><div class="fz" style="height:${H}px">${byP ? glab.map(x => `<i class="fz-gl" style="top:${22 + x.from * LH}px"></i>`).join('') : ''}${atsBand}${hrs}${items.map(pill).join('')}${nowL}</div></div></div></section>`; })();
@@ -322,9 +322,10 @@ function volsCharts(ym, b) {
 // ---------- saisie d'un mouvement
 function volEdit(v, sens, tpl) {
   const isNew = !v, nu = vNowUTC();
-  v ||= tpl || { id: uid(), d: vDate || nu.d, sens: sens || 'A', hd: '', ha: '', reg: '', cs: '', comp: '', typ: '', mtow: '', from: '', to: '', fr: 'I', com: 1, tag: 0 };
+  if (tpl && tpl.ctxNew) { const t = tpl; tpl = null; v = null; var ctxT = t; }   // clic droit sur la frise : nouveau vol à l'heure cliquée
+  v ||= (typeof ctxT !== 'undefined' && ctxT ? Object.assign({ comp: '', typ: '', mtow: '', fr: 'I', com: 1 }, ctxT, { ctxNew: undefined }) : null) || tpl || { id: uid(), d: vDate || nu.d, sens: sens || 'A', hd: '', ha: '', reg: '', cs: '', comp: '', typ: '', mtow: '', from: '', to: '', fr: 'I', com: 1, tag: 0 };
   const isA = s => s === 'A' || s === 'R';
-  if (isNew && !tpl && vDate === todayISO()) { if (isA(v.sens)) v.ha = nu.t; else v.hd = nu.t; }
+  if (isNew && !tpl && !ctxT && vDate === todayISO()) { if (isA(v.sens)) v.ha = nu.t; else v.hd = nu.t; }
   const regs = Object.keys(S.avions).sort(), oth = isNew ? '' : (isA(v.sens) ? v.from : v.to);
   modal(tpl ? `${tpl.apL ? 'Vol local de' : 'Départ de'} ${esc(tpl.reg || tpl.cs)}` : isNew ? 'Ajouter un vol' : `${v.cs || v.reg}`, `<datalist id="vregs">${regs.map(r => `<option value="${esc(r)}">${esc((S.usagers[S.avions[r].comp] || S.avions[r].comp || '') + ' ' + (S.avions[r].typ || ''))}</option>`).join('')}</datalist>
   ${tpl && tpl.apL ? '<p class="vinfo">Vol local préparé après l\'arrivée (règle de cet avion). S\'il repart directement, ferme cette fenêtre et ajoute son départ.</p>' : tpl ? '<p class="vinfo">Départ préparé à partir de l\'arrivée : vérifie et enregistre. Il reste « prévu » jusqu\'à ce que tu valides l\'heure réelle dans le tableau. Si l\'avion repart un autre jour, ferme simplement cette fenêtre.</p>' : ''}
@@ -791,3 +792,50 @@ document.addEventListener('click', e => {
   const r = e.target.closest('[data-vrest]'); if (r) { const n = vRestore(x => x.id === r.dataset.vrest); toast(n ? 'Vol restauré' : 'Ce vol est déjà dans la journée'); const li = r.closest('li'); if (li) li.remove(); if (!document.querySelector('.vcorbt li')) close(); return; }
   if (e.target.closest('[data-vrestall]')) { const ids = new Set(vCorbDay(vDate).map(x => x.id)); const n = vRestore(x => ids.has(x.id)); close(); toast(`${n} vol${n > 1 ? 's' : ''} restauré${n > 1 ? 's' : ''}`); }
 });
+
+// ---------- clic droit (ou appui long) sur un vol de la frise / de la liste, ou sur une zone vide de la frise
+function vFind(id) { for (const d in S.vols) { const v = S.vols[d].find(x => x.id === id); if (v) return v; } return null; }
+function vShift(v, mn) { const sh = h => { if (!h) return h; let m = vMin(h) + mn; return String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0') + ':' + String(((m % 60) + 60) % 60).padStart(2, '0'); };
+  const k0 = vMin(vKey(v)); v.hd = sh(v.hd); v.ha = sh(v.ha); const k1 = k0 + mn; if (k1 >= 1440 || k1 < 0) { const dk = v.d, nd = E.addDays(v.d, k1 >= 1440 ? 1 : -1); S.vols[dk] = S.vols[dk].filter(x => x !== v); v.d = nd; (S.vols[nd] ||= []).push(v); }
+  v.by = S.user; v.at = stamp(); }
+function vCtxClose() { document.querySelectorAll('.vctx').forEach(m => m.remove()); }
+function vCtxOpen(x, y, html) { vCtxClose(); const m = document.createElement('div'); m.className = 'vctx'; m.innerHTML = html; document.body.append(m);
+  const r = m.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px'; }
+function vCtxFlight(v, x, y) {
+  const nowVerb = v.sens === 'A' || v.sens === 'R' ? 'Atterri' : v.sens === 'L' ? (v.rd ? 'Atterri' : 'Décollé') : v.sens === 'T' ? (v.rd ? 'Sorti' : 'Entré') : 'Parti';
+  const todo = v.prev || v.rd, it = (a, l, c = '') => `<button type="button" class="${c}" data-vca="${a}">${l}</button>`;
+  vCtxOpen(x, y, `<p class="vctx-h">${esc(v.cs || v.reg)}${v.reg && v.cs !== v.reg ? ' · ' + esc(v.reg) : ''} · ${esc((VSENS[v.sens] || v.sens).toLowerCase())}${vKey(v) ? ' ' + esc(vKey(v)) + ' UTC' : ''}${v.prev ? ' (prévu)' : ''}</p>
+    ${todo ? it('now', `✓ ${nowVerb} maintenant`, 'go') + it('at', `🕐 ${nowVerb} à une autre heure…`) + '<hr>' : ''}
+    ${v.prev ? `<div class="vctx-r"><span>⏱ Retarder</span>${[15, 30, 60].map(n => `<button type="button" data-vca="+${n}">+${n} min</button>`).join('')}</div>` : ''}
+    ${vSurPlateforme(v) ? `<div class="vctx-r"><span>🅿 Poste</span>${['A', 'B', 'C', 'D'].map(p => `<button type="button" data-vca="p${p}"${posteOf(v) === p ? ' aria-pressed="true"' : ''}>${p}</button>`).join('')}</div>` : ''}
+    <hr>${it('edit', '✎ Modifier le vol…')}${it('strip', '📄 Strip de ce vol')}<hr>${it('del', '🗑 Supprimer (annulable)', 'danger')}`);
+  document.querySelector('.vctx').dataset.id = v.id;
+}
+document.addEventListener('contextmenu', e => {
+  if (!document.querySelector('.vhead')) return;
+  const f = e.target.closest('.frise [data-vgo], .frise [data-vctx], .vft tr[data-vedit]');
+  if (f) { const id = f.dataset.vgo || f.dataset.vctx || f.dataset.vedit.split('|')[1], v = vFind(id); if (!v) return; e.preventDefault(); return vCtxFlight(v, e.clientX, e.clientY); }
+  const fz = e.target.closest('.frise'); if (!fz || !fz.dataset.t0) return;
+  const tr = fz.querySelector('.fz-h') && fz.querySelector('.fz-h').parentElement; if (!tr) return; const b = tr.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right) return;
+  e.preventDefault(); const t = +fz.dataset.t0 + (e.clientX - b.left) / b.width * (+fz.dataset.t1 - +fz.dataset.t0), r = Math.round(t / 300000) * 300000, iso = new Date(r).toISOString(), hh = iso.slice(11, 16);
+  vCtxOpen(e.clientX, e.clientY, `<p class="vctx-h">Frise · vers ${hh} UTC</p><button type="button" data-vca="newA" data-t="${iso}">+ Ajouter une arrivée à ${hh} UTC…</button><button type="button" data-vca="newD" data-t="${iso}">+ Ajouter un départ à ${hh} UTC…</button><button type="button" data-vca="newL" data-t="${iso}">+ Ajouter un vol local à ${hh} UTC…</button>`);
+});
+let vLong = null; document.addEventListener('touchstart', e => { const f = e.target.closest('.frise [data-vgo], .frise [data-vctx], .vft tr[data-vedit]'); if (!f) return; const t = e.touches[0];
+  vLong = setTimeout(() => { const id = f.dataset.vgo || f.dataset.vctx || f.dataset.vedit.split('|')[1], v = vFind(id); if (v) { vCtxFlight(v, t.clientX, t.clientY); vLong = 'open'; } }, 550); }, { passive: true });
+document.addEventListener('touchend', e => { if (vLong === 'open') { e.preventDefault(); } else clearTimeout(vLong); vLong = null; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') vCtxClose(); });
+document.addEventListener('scroll', vCtxClose, true);
+document.addEventListener('click', e => {
+  const m = e.target.closest('.vctx'); if (!m) { if (document.querySelector('.vctx')) { vCtxClose(); } return; }
+  const b = e.target.closest('[data-vca]'); if (!b) return; e.stopPropagation(); const a = b.dataset.vca;
+  if (a.startsWith('new')) { vCtxClose(); const iso = b.dataset.t, d = iso.slice(0, 10), h = iso.slice(11, 16), sens = a.slice(3);
+    return volEdit(null, sens, { id: uid(), d, sens, hd: sens === 'A' ? '' : h, ha: sens === 'A' ? h : '', reg: '', cs: '', from: sens === 'A' ? '' : OACI, to: sens === 'D' ? '' : OACI, tag: 0, prev: 1, ctxNew: 1 }); }
+  const v = vFind(m.dataset.id); vCtxClose(); if (!v) return;
+  if (a === 'now') return volsSetReal(v.d, v.id, '');
+  if (a === 'at') return modal(`${esc(v.cs || v.reg)} · heure réelle`, `<label for="vca_h">Heure UTC</label><input id="vca_h" name="h" inputmode="numeric" placeholder="1803 ou 18:03" autofocus>`, fd => { close(); volsSetReal(v.d, v.id, fd.h || ''); }, '', 'Enregistrer');
+  if (a[0] === '+') { vShift(v, +a.slice(1)); save(); render(); return toast(`${v.cs || v.reg} : prévu à ${vKey(v)} UTC`); }
+  if (a[0] === 'p') { v.poste = a.slice(1); v.by = S.user; v.at = stamp(); save(); render(); return toast(`${v.cs || v.reg} : poste ${v.poste}`); }
+  if (a === 'edit') return volEdit(v);
+  if (a === 'strip') { vSel = new Set([v.id]); vStripF = 'sel'; vStripsOpen(); return; }
+  if (a === 'del') { S.vols[v.d] = (S.vols[v.d] || []).filter(x => x.id !== v.id); if (!S.vols[v.d].length) delete S.vols[v.d]; const lot = vTrash([v]); save(); render(); return vUndoToast(`${v.cs || v.reg} supprimé`, lot); }
+}, true);
