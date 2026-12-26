@@ -113,6 +113,7 @@
     return { iso, day, filled: !!filled, ctrls: ctrls.map(c => c.tri) };
   }
 
+  window.readXlsxBook = readBook;   // lecture brute d'un classeur (feuilles → cellules), utilisée aussi par la comparaison des heures
   window.parsePVxlsx = async buf => {
     const sheets = await readBook(buf), out = [];
     for (const n of ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM']) if (sheets[n]) { const r = parseSheet(sheets[n]); if (r) out.push(r); }

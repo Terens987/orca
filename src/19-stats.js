@@ -255,3 +255,51 @@ function rapEva(ym) {
   h += rapTable('EVAH · évacuations sanitaires hors horaires ATS', B, ['', 'Missions EVAH du mois'], x => x ? x.n : null) + RAP_RULES;
   rapWin(`EVA EVAH ${SITE.code} ${ym}`, h);
 }
+
+// ---------- classeur « Récap heures de service effectives » déposé : comparaison avec ORCA (rien n'est modifié)
+// ORCA calcule les extensions depuis le PV : une différence se corrige dans la fiche du PV, pas en recopiant le classeur.
+const xlDate = v => { if (typeof v !== 'number') return null; const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5); return d.toISOString().slice(0, 10); };
+const xlHm = v => { if (typeof v === 'number' && v >= 0 && v < 1) { const m = Math.round(v * 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); } const s = String(v || '').match(/^(\d{1,2}):(\d{2})/); return s ? pad(+s[1]) + ':' + s[2] : ''; };
+async function hrsIntercept(files) {
+  const rest = [];
+  for (const f of files) {
+    let book = null; try { if (window.readXlsxBook) book = await readXlsxBook(await f.arrayBuffer()); } catch (e) { }
+    if (book && book['Extensions effectives'] && book['Volume horaire effectif']) { if (!licAll()) { toast('Comparaison des heures réservée au chef CA'); continue; } hrsCompare(f.name, book); }
+    else rest.push(f);
+  }
+  return rest;
+}
+function hrsCompare(name, book) {
+  const E0 = book['Extensions effectives'], col = (r, c) => E0[c + r];
+  const rows = []; for (let r = 4; r < 3000; r++) { const dt = xlDate(col(r, 'C')); if (!dt) { if (r > 10 && !col(r, 'C') && !col(r + 1, 'C')) break; continue; }
+    rows.push({ dt, immat: col(r, 'F') || '', tri: String(col(r, 'J') || '').trim(), type: String(col(r, 'K') || '').trim(), deb: xlHm(col(r, 'L')), fin: xlHm(col(r, 'M')), dur: +col(r, 'N') || 0 }); }
+  const m = name.match(/(\d{2})(\d{2})(20\d{2})/), upto = m ? `${m[3]}-${m[2]}-${m[1]}` : rows.map(x => x.dt).sort().at(-1);
+  const O = derogs('2000-01-01', upto).map(l => ({ dt: l.dt, immat: l.immat, tri: l.tri, type: l.type, deb: F(l.deb), fin: l.fin != null ? F(l.fin) : '', dur: l.fin != null ? l.fin - l.deb : 0 }));
+  const from = O.length ? O.map(x => x.dt).sort()[0] : upto, X = rows.filter(x => x.dt >= from && x.dt <= upto);
+  const mn = t => t ? P(t) : null, close = (a, b) => a == null || b == null ? a === b : Math.min(Math.abs(a - b), 1440 - Math.abs(a - b)) <= 5;
+  const same = [], round = [], diff = [], onlyO = [], left = O.slice();
+  for (const x of X) { const i = left.findIndex(o => o.dt === x.dt && o.type === x.type); if (i < 0) continue; const o = left.splice(i, 1)[0]; x.o = o;
+    if (o.deb === x.deb && o.fin === x.fin && o.tri === x.tri) same.push(x); else if (o.tri === x.tri && close(mn(o.deb), mn(x.deb)) && close(mn(o.fin), mn(x.fin))) round.push(x); else diff.push(x); }
+  // même soirée, même contrôleur, mêmes heures mais classée autrement (astreinte / fermeture retardée)
+  for (const x of X) { if (x.o) continue; const i = left.findIndex(o => o.dt === x.dt && o.tri === x.tri && close(mn(o.deb), mn(x.deb)) && close(mn(o.fin), mn(x.fin))); if (i >= 0) { x.o = left.splice(i, 1)[0]; diff.push(x); } }
+  const onlyX = X.filter(x => !x.o); onlyO.push(...left);
+  // volume hors horaires ATS par contrôleur et par mois
+  const V = book['Volume service hors ATS'] || {}, MC = ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'], vol = [];
+  for (let r = 3; r < 20; r++) { const t = String(V['A' + r] || '').trim(); if (!/^[A-Z]{3}$/.test(t)) continue;
+    MC.forEach((c, k) => { const ym = upto.slice(0, 4) + '-' + pad(k + 1); if (ym + '-01' < from || ym > upto.slice(0, 7)) return; const fx = +V[c + r] || 0, fo = O.filter(o => o.tri === t && o.dt.slice(0, 7) === ym).reduce((s, o) => s + o.dur, 0); if (fx !== fo) vol.push({ t, ym, fx, fo }); }); }
+  const d = s => shortDate(s), L = (x, o) => `${esc(x.tri)} ${esc(x.deb)}–${esc(x.fin)} (${x.dur}')`;
+  const li = (arr, f) => arr.length ? `<ul class="hcl">${arr.map(f).join('')}</ul>` : '';
+  const go = dt => `<button type="button" class="qk" data-gopv="${dt}">PV</button>`;
+  modal('Comparaison avec le récap des heures', `<p class="note">${esc(name)} · comparé du ${d(from)} au ${d(upto)}/${upto.slice(0, 4)} inclus (date de mise à jour du fichier). Avant le ${d(from)}, ORCA n'a pas de PV : rien à comparer. Rien n'est modifié : une différence se corrige dans la fiche du PV.</p>
+    <ul class="iml">
+      <li class="s">${vPl(same.length, 'extension identique', 'extensions identiques')}</li>
+      ${round.length ? `<li class="s">${vPl(round.length, 'extension identique', 'extensions identiques')} à l'arrondi près (le fichier arrondit aux 5 minutes)</li>` : ''}
+      ${diff.length ? `<li class="u">${vPl(diff.length, 'extension', 'extensions')} avec des heures ou un type différents</li>` : ''}
+      ${onlyO.length ? `<li class="n">${vPl(onlyO.length, 'extension', 'extensions')} dans ORCA absente${onlyO.length > 1 ? 's' : ''} du fichier</li>` : ''}
+      ${onlyX.length ? `<li class="u">${vPl(onlyX.length, 'extension', 'extensions')} du fichier absente${onlyX.length > 1 ? 's' : ''} d'ORCA</li>` : ''}
+      ${!diff.length && !onlyO.length && !onlyX.length ? '<li class="s">Tout est identique.</li>' : ''}</ul>
+    ${diff.length ? `<h4>Heures ou type différents</h4>${li(diff, x => `<li><b>${d(x.dt)}</b> · ${x.o.type === x.type ? esc(x.type) : `fichier : ${esc(x.type)}, ORCA : ${esc(x.o.type)}`} · fichier ${L(x)} · ORCA ${L(x.o)} ${go(x.dt)}</li>`)}` : ''}
+    ${onlyO.length ? `<h4>Dans ORCA, pas dans le fichier</h4>${li(onlyO, o => `<li><b>${d(o.dt)}</b> · ${esc(o.type)} · ${L(o)} ${go(o.dt)}</li>`)}` : ''}
+    ${onlyX.length ? `<h4>Dans le fichier, pas dans ORCA</h4>${li(onlyX, x => `<li><b>${d(x.dt)}</b> · ${esc(x.type)} · ${L(x)} ${go(x.dt)}</li>`)}` : ''}
+    ${vol.length ? `<h4>Volume hors horaires ATS (minutes)</h4><table class="ltab"><thead><tr><th>Mois</th><th>Contrôleur</th><th>Fichier</th><th>ORCA</th></tr></thead><tbody>${vol.map(v => `<tr><td>${stName(v.ym)}</td><td>${esc(v.t)}</td><td>${v.fx}</td><td>${v.fo}</td></tr>`).join('')}</tbody></table>` : ''}`, null, '', 'Fermer');
+}
