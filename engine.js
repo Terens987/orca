@@ -104,7 +104,7 @@
     const ext = fiches.filter(f => f.type === 'ext').map(f => {
       const m = P(f.mvt);
       const mv = m == null ? null : after(m, svcStart);
-      const close = mv == null ? null : (f.fact === 'dec' ? mv + 15 : mv);
+      const close = mv == null ? null : (f.fact === 'dec' || f.fact === 'arr' ? mv + 15 : mv); // décollage ou atterrissage + 15 min ; dégagement : l'heure
       return Object.assign({}, f, { mvMin: mv, close, depass: close == null ? null : close - tdsEnd });
     });
     const ouv = fiches.filter(f => f.type === 'ouv').map(f => {

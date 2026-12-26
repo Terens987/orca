@@ -4,7 +4,7 @@
 function viewATS() {
   const d = day(), r = C();
   const cards = (r.ext || []).concat(r.ouv || []).map(f => f.type === 'ext'
-    ? `<div class="card"><h3>Extension · ${esc(f.vol)}<button data-eats="${f.id}">Modifier</button></h3><div class="big">${F(f.close)} <span class="note">(iso ${F(r.tdsEnd)})</span></div><dl class="kv"><dt>${f.fact === 'dec' ? 'Décollage' : 'Posé'}</dt><dd>${F(f.mvMin)}</dd><dt>Facteur limitant</dt><dd>${f.fact === 'dec' ? 'Décollage (+15 min)' : 'Dégagement'}</dd><dt>Dépassement</dt><dd>${f.depass > 0 ? '+' + D(f.depass) : '—'}</dd></dl></div>`
+    ? `<div class="card"><h3>Extension · ${esc(f.vol)}<button data-eats="${f.id}">Modifier</button></h3><div class="big">${F(f.close)} <span class="note">(iso ${F(r.tdsEnd)})</span></div><dl class="kv"><dt>${f.fact === 'dec' ? 'Décollage' : f.fact === 'arr' ? 'Atterrissage' : 'Posé'}</dt><dd>${F(f.mvMin)}</dd><dt>Facteur limitant</dt><dd>${f.fact === 'dec' ? 'Décollage (+15 min)' : f.fact === 'arr' ? 'Atterrissage (+15 min)' : 'Dégagement'}</dd><dt>Dépassement</dt><dd>${f.depass > 0 ? '+' + D(f.depass) : '—'}</dd></dl></div>`
     : `<div class="card"><h3>Ouverture anticipée · ${esc(f.vol)}<button data-eats="${f.id}">Modifier</button></h3><div class="big">${F(f.openMin)} <span class="note">(iso ${F(r.tdsStart)})</span></div><dl class="kv"><dt>Anticipation</dt><dd>${f.antic > 0 ? D(f.antic) : '—'}</dd><dt>Motif</dt><dd>${esc(f.motif || '—')}</dd></dl></div>`).join('');
   const today = todayISO(), k = dow(today), [u1, u2] = AIP_ATS[k], o = utcLoc(u1), c = utcLoc(u2), rt = C(today), extT = !rt.empty && (rt.mainExt || rt.mainOuv);
   const names = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];

@@ -133,7 +133,7 @@ function rowHTML(x, d, r) {
     if (x.ext) {
       t = F(x.min) + `<small>(iso ${F(x.planned)})</small>`;
       const e = x.ext;
-      cls += ' hasx'; lb += ` <span class="xpill">Extension +${D(e.depass)}</span>`; det = `<div class="det">Extension horaire · Vol <b>${esc(e.vol)}</b><br>${e.fact === 'dec' ? 'Décollage' : 'Posé'} à <b>${F(e.mvMin)}</b> · Dépassement <b>+${D(e.depass)}</b></div>`; xb = `<div class="xbtns">${prevChip(e)}<button type="button" class="qk" data-xdel="${e.id}">✕ Annuler l'extension</button></div>`;
+      cls += ' hasx'; lb += ` <span class="xpill">Extension +${D(e.depass)}</span>`; det = `<div class="det">Extension horaire · Vol <b>${esc(e.vol)}</b><br>${e.fact === 'dec' ? 'Décollage' : e.fact === 'arr' ? 'Atterrissage' : 'Posé'} à <b>${F(e.mvMin)}</b>${e.mvtPlan ? ` <small>(prévu ${esc(e.mvtPlan)}, retard repris de la liste des vols)</small>` : ''} · Dépassement <b>+${D(e.depass)}</b></div>`; xb = `<div class="xbtns">${prevChip(e)}<button type="button" class="qk" data-xdel="${e.id}">✕ Annuler l'extension</button></div>`;
     }
   } else if (x.kind === 'med' || x.kind === 'medfin') {
     cls += ' med'; hk = 'med:' + x.med.id;

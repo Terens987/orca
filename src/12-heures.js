@@ -28,7 +28,7 @@ function derogs(from, to) {
       return l; };
     for (const f of (r.ext || []).filter(e => e.close != null && e.close > r.tdsEnd)) {
       const tri = atsTarget(dt, 'ext'), l = []; // comme dans le tableau : écarts relevés seulement sur les MEDEVAC
-      out.push({ dt, immat: f.vol || '', motif: 'COM', eta: (f.fact === 'dec' ? 'TOT ' : 'ALTN ') + F(f.mvMin), aff: 'J2', tri, type: 'Fermeture retardée', deb: r.tdsEnd, fin: f.close, ecart: l.length ? 'oui' : 'non', rem: l.map(x => '* ' + x + '.').join('\n'), rep: l.length ? 1 : 0, vfy: f.vfy || (f.vol === '?'), note: f.note || '' });
+      out.push({ dt, immat: f.vol || '', motif: 'COM', eta: (f.fact === 'dec' ? 'TOT ' : f.fact === 'arr' ? 'ETA ' : 'ALTN ') + F(f.mvMin), aff: 'J2', tri, type: 'Fermeture retardée', deb: r.tdsEnd, fin: f.close, ecart: l.length ? 'oui' : 'non', rem: l.map(x => '* ' + x + '.').join('\n'), rep: l.length ? 1 : 0, vfy: f.vfy || (f.vol === '?'), note: f.note || '' });
     }
     for (const o of (r.ouv || []).filter(o => o.openMin != null && o.openMin < r.tdsStart)) {
       const tri = atsTarget(dt, 'ouv'), l = [];
@@ -119,8 +119,8 @@ function viewHRS() {
   const hd2 = v => v ? (Math.round(v / 60 * 100) / 100).toFixed(2).replace('.', ',').replace(/,00$/, '').replace(/(,\d)0$/, '$1') : '—';
   const annRows = S.roster.map(r => { const ms = MS.map((_, i) => { const f = `${yr}-${pad(i + 1)}-01`, l = E.addDays(i === 11 ? `${+yr + 1}-01-01` : `${yr}-${pad(i + 2)}-01`, -1); if (f > today) return null; return sumHours(r.tri, f < dsY ? dsY : f, l < today ? l : today); }); const tot = ms.filter(Boolean).reduce((t, s) => ({ min: t.min + s.min, night: t.night + s.night }), { min: 0, night: 0 }); return { r, ms, tot }; });
   const annHTML = !licAll() ? '' : `
-    <div class="scroll"><table class="ltab ann"><thead><tr><th>Matricule</th><th>Contrôleur</th>${MS.map(m => `<th>${m}</th>`).join('')}<th>Total</th><th>dont nuit</th></tr></thead><tbody>${annRows.map(x => `<tr><td>${x.r.mat ? esc(x.r.mat) : '<span style="color:var(--warn)">—</span>'}</td><td>${triTag(x.r.tri)} ${esc(((x.r.last || '').toUpperCase() + ' ' + (x.r.first || '')).trim())}</td>${x.ms.map(s => `<td>${s ? hd2(s.min) : ''}</td>`).join('')}<td><b>${hd2(x.tot.min)}</b></td><td>${hd2(x.tot.night)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">Année civile ${yr}, jusqu'à aujourd'hui. Données à partir du ${shortDate(dsY)}/${dsY.slice(2, 4)} : classeur jusqu'au 29/11/26, PV ensuite. Change d'année avec les flèches du mois.</p>`;
+    <div class="scroll"><table class="ltab ann"><thead><tr><th>Matricule</th><th>Contrôleur</th>${MS.map(m => `<th>${m}</th>`).join('')}<th>Total</th><th>dont nuit</th><th>Plafond annuel</th></tr></thead><tbody>${annRows.map(x => `<tr><td>${x.r.mat ? esc(x.r.mat) : '<span style="color:var(--warn)">—</span>'}</td><td>${triTag(x.r.tri)} ${esc(((x.r.last || '').toUpperCase() + ' ' + (x.r.first || '')).trim())}</td>${x.ms.map(s => `<td>${s ? hd2(s.min) : ''}</td>`).join('')}<td><b>${hd2(x.tot.min)}</b></td><td>${hd2(x.tot.night)}</td>${capCell(x.tot.min)}</tr>`).join('')}</tbody></table></div>
+    <p class="note">Plafond annuel : 1 420 h de travail effectif (arrêté du 08/07/2024, art. 3). Orange à moins de 40 h du plafond, rouge au-delà. Le total ne compte que les heures connues d'ORCA${dsY > yr + '-01-01' ? ` (depuis le ${shortDate(dsY)})` : ''}.</p><p class="note">Année civile ${yr}, jusqu'à aujourd'hui. Données à partir du ${shortDate(dsY)}/${dsY.slice(2, 4)} : classeur jusqu'au 29/11/26, PV ensuite. Change d'année avec les flèches du mois.</p>`;
   const hdnHTML = !licAll() ? '' : `
     ${monthDone ? '' : `<p class="note" style="color:var(--warn)">Mois pas terminé : totaux provisoires.</p>`}
     <table class="ltab"><thead><tr><th>Matricule</th><th>Nom</th><th>Prénom</th><th>Total</th></tr></thead><tbody>${hdnRows.map(x => `<tr><td>${x.mat ? esc(x.mat) : '<span style="color:var(--warn)">à saisir</span>'}</td><td>${esc(x.nom)}</td><td>${esc(x.pre)}</td><td><b>${String(x.tot).replace('.', ',')}</b></td></tr>`).join('')}</tbody></table>
@@ -203,3 +203,6 @@ document.addEventListener('click', e => {
 });
 
 
+
+// plafond annuel de travail effectif (arrêté du 08/07/2024, art. 3)
+const capCell = min => { const hd2 = v => (Math.round(v / 60 * 100) / 100).toFixed(2).replace('.', ',').replace(/,00$/, '').replace(/(,\d)0$/, '$1') + ' h', cap = 1420 * 60, r = cap - min, c = r < 0 ? 'r' : r < 40 * 60 ? 'o' : ''; return `<td class="cap ${c}"><span class="capb"><i style="width:${Math.min(100, Math.round(min / cap * 100))}%"></i></span>${r < 0 ? '⚠ +' + hd2(-r) : 'reste ' + hd2(r)}</td>`; };

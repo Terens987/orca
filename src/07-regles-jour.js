@@ -14,9 +14,10 @@ function absentOn(tri, dt) {
 }
 const ctrlsWith = (dt, map) => { const et = effTds(dt); if (!et) return null; return et.ctrls.map(c => Object.assign({}, c, { tri: map && map[c.tri] ? map[c.tri] : c.tri })); };
 // tds : liste de contrôleurs proposée pour dt (sinon TDS en vigueur)
-const MIN_REPOS = 11 * 60, MAX_CONSEC = 5, MAX_7J = 46 * 60; // arrêté du 08/07/2024, art. 25
-// 46 h comptées sur les heures réellement travaillées du TDS (pauses exclues, extensions non comptées) — confirmé par le chef CA
-const worked = c => c.segs.reduce((t, s) => t + P(s.e) - P(s.s), 0);
+const MIN_REPOS = 11 * 60, MAX_CONSEC = 5, MAX_VAC7 = 44 * 60, MAX_EFF7 = 48 * 60; // arrêté du 08/07/2024, art. 25
+// sur 7 jours glissants : durée des vacations (prise à fin, pauses comprises, hors forfait relève) ≤ 44 h ; travail effectif (pauses et forfait relève compris) ≤ 48 h
+const worked = c => c.segs.reduce((t, s) => t + P(s.e) - P(s.s), 0);   // heures tenues au TDS, pauses exclues (affichage des semaines)
+const vacLen = c => { const ss = c.segs.map(s => [P(s.s), P(s.e)]); return Math.max(...ss.map(s => s[1])) - Math.min(...ss.map(s => s[0])); };
 function checkDay(dt, ctrls, plan) {
   const out = [], add = (ok, msg, info) => out.push({ ok, msg, info });
   const look = d => (plan && plan[d]) || ctrlsWith(d);
@@ -42,10 +43,11 @@ function checkDay(dt, ctrls, plan) {
     if (nx) { const r = 1440 - en + span(nx)[0]; add(r >= MIN_REPOS, `${c.tri} : repos de ${D(r)} avant la vacation du lendemain (11 h minimum${r < MIN_REPOS ? ', PM puis AM le lendemain' : ''}) · arrêté 08/07/2024 art. 25`); }
     let n = 1; for (let k = 1; k < 10 && (look(E.addDays(dt, -k)) || []).some(x => x.tri === c.tri); k++) n++; for (let k = 1; k < 10 && (look(E.addDays(dt, k)) || []).some(x => x.tri === c.tri); k++) n++;
     add(n <= MAX_CONSEC, `${c.tri} : ${n} jour(s) de travail consécutif(s) (${MAX_CONSEC} maximum) · arrêté 08/07/2024 art. 25`);
-    // 46 h de vacations au maximum sur 7 jours glissants
-    let worst = 0;
-    for (let s = -6; s <= 0; s++) { let tot = 0; for (let k = s; k < s + 7; k++) { const x = (k === 0 ? ctrls : (look(E.addDays(dt, k)) || [])).find(y => y.tri === c.tri); if (x) tot += worked(x); } worst = Math.max(worst, tot); }
-    add(worst <= MAX_7J, `${c.tri} : ${D(worst)} travaillées sur 7 jours glissants, pauses exclues (46 h maximum) · arrêté 08/07/2024 art. 25`);
+    // 7 jours glissants : 44 h de vacations, 48 h de travail effectif (forfait relève de 15 min en début et en fin de journée)
+    let wv = 0, we = 0;
+    for (let s = -6; s <= 0; s++) { let tv = 0, te = 0; for (let k = s; k < s + 7; k++) { const x = (k === 0 ? ctrls : (look(E.addDays(dt, k)) || [])).find(y => y.tri === c.tri); if (x) { const l = vacLen(x); tv += l; te += l + 15; } } wv = Math.max(wv, tv); we = Math.max(we, te); }
+    add(wv <= MAX_VAC7, `${c.tri} : ${D(wv)} de vacations sur 7 jours glissants (44 h maximum) · arrêté 08/07/2024 art. 25`);
+    add(we <= MAX_EFF7, `${c.tri} : ${D(we)} de travail effectif sur 7 jours glissants, relève comprise (48 h maximum) · arrêté 08/07/2024 art. 25`);
     // repos hebdomadaire : 2 jours consécutifs sans vacation dans la semaine civile (pas de vacation de nuit)
     { const mon = mondayOf(dt); let best = 0, run = 0; for (let k = 0; k < 7; k++) { const d2 = E.addDays(mon, k); const w = (d2 === dt ? ctrls : (look(d2) || [])).some(y => y.tri === c.tri); run = w ? 0 : run + 1; best = Math.max(best, run); }
       add(best >= 2, `${c.tri} : ${best >= 2 ? 'au moins 2 jours de repos consécutifs' : 'pas de 2 jours de repos consécutifs'} dans la semaine du ${shortDate(mon)} · arrêté 08/07/2024 art. 25`); }

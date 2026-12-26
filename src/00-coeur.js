@@ -64,7 +64,7 @@ function tdsFor(dt) {
 }
 // TDS du jour : modification locale (échange, remplacement) sinon TDS officiel
 const effTds = (dt = date) => { const d = S.days[dt]; if (d && d.tds) return d.tds; const t = tdsFor(dt); return t ? t.tds : null; };
-const C = (dt = date) => compute(Object.assign({}, S.days[dt] || {}, { tds: effTds(dt) }), dt);
+const C = (dt = date) => { const d = S.days[dt] || {}; return compute(Object.assign({}, d, { tds: effTds(dt) }, d.ats ? { ats: d.ats.map(f => extRealMvt(f, dt)) } : {}), dt); };
 const triTag = tri => `<span class="tri" style="background:${color(tri)}">${esc(tri)}</span>`;
 const nameOf = tri => { const r = S.roster.find(r => r.tri === tri) || {}; return [r.first, r.last].filter(Boolean).join(' '); };
 

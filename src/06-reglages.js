@@ -29,6 +29,7 @@ function viewSet() {
   <h2 style="margin-top:14px">Lieux des vols hors aérodrome</h2><label for="lieux">Un par ligne : code ; nom ; dans la CTR (oui, non ou ? pour demander)</label><textarea id="lieux" rows="6">${esc(S.lieux != null ? S.lieux : (typeof LIEUX0 !== 'undefined' && LIEUX0[OACI]) || '')}</textarea>
   <h2 style="margin-top:14px">Essais du lundi</h2><label for="lundi">Un par ligne</label><textarea id="lundi" rows="3">${esc(S.lundi.join('\n'))}</textarea>
   <div class="acts" style="margin-top:10px"><button class="pri" id="saveset">Enregistrer les réglages</button></div></div>` : '<div class="box note">Les listes (contrôleurs, compléments, essais du lundi) sont réglées par le chef CA.</div>'}
+  ${can ? extMailBox() : ''}
   <div class="box"><h2>Données</h2><p class="note">Les données sont gardées dans ce navigateur (utilisables hors ligne)${saveOk ? '' : ' (enregistrement actuellement impossible)'} et synchronisées avec la base ORCA dès qu'il y a du réseau : voir la pastille en bas de l'écran. L'export reste possible pour une sauvegarde.</p>
   <div class="acts"><button id="exp">Copier l'export</button><button id="imp">Importer…</button>${can && !window.ORCA ? '<button id="wipe">Tout effacer</button>' : ''}</div></div>`;
 }
@@ -74,3 +75,21 @@ document.addEventListener('click', async e => {
 });
 
 
+
+// réponse aux notifications d'extension d'horaires : modèle propre à l'aérodrome (chef CA, intérim, administrateur)
+function extMailBox() {
+  const m = extMail(), f = (k, l, h) => `<div><label for="xm_${k}">${l}</label><input id="xm_${k}" value="${esc(m[k])}">${h ? `<p class="note" style="margin:2px 0 0">${h}</p>` : ''}</div>`;
+  return `<div class="box"><h2>Réponse aux notifications d'extension</h2><p class="note">Texte proposé quand une notification d'extension d'horaires est importée (${esc(SITE.nom)} seulement). Le contrôleur peut encore le modifier avant de le copier.</p>
+  <div class="fg" style="grid-template-columns:1fr">${f('debut', 'Formule d\'appel')}${f('accord', 'Accord', '{vols} devient « le vol suivant : » ou « les vols suivants : », puis les lignes des vols')}${f('heure', 'Heure de fin', '{heure} devient l\'heure de fin du service ATS, par exemple 20h45')}${f('refus', 'Refus', '{vols} comme pour l\'accord')}${f('fin', 'Formule de fin')}</div>
+  <div class="acts" style="margin-top:10px"><button type="button" class="pri" id="saveextmail">Enregistrer le modèle</button><button type="button" id="resetextmail">Revenir au texte d'origine</button></div></div>`;
+}
+document.addEventListener('click', e => {
+  if (e.target.id !== 'saveextmail' && e.target.id !== 'resetextmail') return;
+  if (!isChef()) return toast('Réservé au chef CA, à l\'intérim et à l\'administrateur');
+  if (e.target.id === 'resetextmail') { delete S.extMail; save(); render(); return toast('Modèle d\'origine rétabli'); }
+  const v = k => (document.getElementById('xm_' + k) || {}).value || '';
+  const n = { debut: v('debut'), accord: v('accord'), heure: v('heure'), refus: v('refus'), fin: v('fin') };
+  if (!n.accord.includes('{vols}') || !n.refus.includes('{vols}')) return toast('Garde {vols} dans l\'accord et dans le refus');
+  if (!n.heure.includes('{heure}')) return toast('Garde {heure} dans la phrase de fin');
+  S.extMail = n; save(); render(); toast('Modèle de réponse enregistré');
+});

@@ -50,7 +50,7 @@ function editATS(id) {
   modal(id ? 'Modifier la fiche ATS' : 'Nouvelle fiche — horaires ATS', `
   <label>Type</label><div class="seg" style="margin-bottom:10px"><label><input type="radio" name="type" value="ext" ${f.type === 'ext' ? 'checked' : ''}><span>Extension horaire</span></label><label><input type="radio" name="type" value="ouv" ${f.type === 'ouv' ? 'checked' : ''}><span>Ouverture anticipée</span></label></div>
   <div class="fg"><div><label for="vol">N° de vol</label><input id="vol" name="vol" value="${esc(f.vol)}" required autocapitalize="characters"></div></div>
-  <div class="x-ext"><div class="fg"><div><label>Facteur limitant</label><div class="seg"><label><input type="radio" name="fact" value="dec" ${f.fact === 'dec' ? 'checked' : ''}><span>Décollage</span></label><label><input type="radio" name="fact" value="deg" ${f.fact !== 'dec' ? 'checked' : ''}><span>Dégagement</span></label></div></div>${timeField('mvt', f.fact === 'dec' ? 'Heure du décollage' : 'Heure du posé', f.mvt)}</div>
+  <div class="x-ext"><div class="fg"><div><label>Facteur limitant</label><div class="seg"><label><input type="radio" name="fact" value="dec" ${f.fact === 'dec' ? 'checked' : ''}><span>Décollage</span></label><label><input type="radio" name="fact" value="arr" ${f.fact === 'arr' ? 'checked' : ''}><span>Atterrissage</span></label><label><input type="radio" name="fact" value="deg" ${f.fact !== 'dec' && f.fact !== 'arr' ? 'checked' : ''}><span>Dégagement</span></label></div></div>${timeField('mvt', f.fact === 'dec' ? 'Heure du décollage' : 'Heure du posé', f.mvt)}</div>
   </div>
   <div class="x-ouv"><div class="fg">${timeField('open', 'Heure d\'ouverture ATS', f.open)}${timeField('prise', 'Prise de service (vide = 15 min avant)', f.prise)}<div><label for="motif">Motif</label><input id="motif" name="motif" value="${esc(f.motif)}"></div></div></div>
   <div id="prevbox" class="prevbox"></div>
@@ -69,7 +69,7 @@ function editATS(id) {
 }
 function atsCalc() {
   const fm = $('#dlg'); if (!fm || !$('#atscalc')) return;
-  { const lb = fm.querySelector('label[for=mvt]'), fc = fm.querySelector('input[name=fact]:checked'); if (lb && fc) lb.textContent = fc.value === 'dec' ? 'Heure du décollage' : 'Heure du posé'; }
+  { const lb = fm.querySelector('label[for=mvt]'), fc = fm.querySelector('input[name=fact]:checked'); if (lb && fc) lb.textContent = fc.value === 'dec' ? 'Heure du décollage' : fc.value === 'arr' ? 'Heure de l\'atterrissage' : 'Heure du posé'; }
   const r = C(), type = fm.type.value;
   fm.querySelectorAll('.x-ext').forEach(n => n.hidden = type !== 'ext');
   fm.querySelectorAll('.x-ouv').forEach(n => n.hidden = type !== 'ouv');
@@ -79,7 +79,7 @@ function atsCalc() {
   if (type === 'ext') {
     const m = P(fm.mvt.value);
     if (m == null) txt = `Fin ATS prévue au TDS : ${F(r.tdsEnd)}`;
-    else { const mv = E.after(m, r.tdsStart), c = fm.fact.value === 'dec' ? mv + 15 : mv; txt = `Fermeture ATS = ${F(c)} (iso ${F(r.tdsEnd)}) · ${c > r.tdsEnd ? 'dépassement ' + D(c - r.tdsEnd) : 'pas de dépassement'}${fm.fact.value === 'dec' ? ' — décollage + 15 min' : ' — heure du posé'}`; }
+    else { const mv = E.after(m, r.tdsStart), c = fm.fact.value === 'dec' || fm.fact.value === 'arr' ? mv + 15 : mv; txt = `Fermeture ATS = ${F(c)} (iso ${F(r.tdsEnd)}) · ${c > r.tdsEnd ? 'dépassement ' + D(c - r.tdsEnd) : 'pas de dépassement'}${fm.fact.value === 'dec' ? ' — décollage + 15 min' : fm.fact.value === 'arr' ? ' — atterrissage + 15 min' : ' — heure du posé'}`; }
   } else {
     const o = P(fm.open.value);
     txt = o == null ? `Ouverture prévue au TDS : ${F(r.tdsStart)}` : `Ouverture ATS = ${F(o)} (iso ${F(r.tdsStart)}) · ${o < r.tdsStart ? 'anticipation ' + D(r.tdsStart - o) : 'pas d\'anticipation'}`;
