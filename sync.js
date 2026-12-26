@@ -503,7 +503,7 @@
   }
 
   // ---------- démarrage
-  function loadScripts(list) { return list.reduce((p, src) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.body.append(s); })), Promise.resolve()); }
+  function loadScripts(list) { return list.reduce((p, src) => p.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src + (window.ORCA_V ? '?v=' + window.ORCA_V : ''); s.onload = res; s.onerror = () => rej(new Error(src)); document.body.append(s); })), Promise.resolve()); }
   async function boot() {
     // retour d'un lien « mot de passe oublié » ou de confirmation d'adresse
     if (location.hash.includes('access_token=')) {
