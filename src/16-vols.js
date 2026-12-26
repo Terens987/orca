@@ -805,8 +805,8 @@ function vCtxFlight(v, x, y) {
   const nowVerb = v.sens === 'A' || v.sens === 'R' ? 'Atterri' : v.sens === 'L' ? (v.rd ? 'Atterri' : 'Décollé') : v.sens === 'T' ? (v.rd ? 'Sorti' : 'Entré') : 'Parti';
   const todo = v.prev || v.rd, it = (a, l, c = '') => `<button type="button" class="${c}" data-vca="${a}">${l}</button>`;
   vCtxOpen(x, y, `<p class="vctx-h">${esc(v.cs || v.reg)}${v.reg && v.cs !== v.reg ? ' · ' + esc(v.reg) : ''} · ${esc((VSENS[v.sens] || v.sens).toLowerCase())}${vKey(v) ? ' ' + esc(vKey(v)) + ' UTC' : ''}${v.prev ? ' (prévu)' : ''}</p>
-    ${todo ? it('now', `✓ ${nowVerb} maintenant`, 'go') + it('at', `🕐 ${nowVerb} à une autre heure…`) + '<hr>' : ''}
-    ${v.prev ? `<div class="vctx-r"><span>⏱ Retarder</span>${[15, 30, 60].map(n => `<button type="button" data-vca="+${n}">+${n} min</button>`).join('')}</div>` : ''}
+    ${todo ? it('now', `✓ ${nowVerb} maintenant`, 'go ' + (v.sens === 'A' || v.sens === 'R' ? 'go-a' : v.sens === 'D' || v.sens === 'S' ? 'go-d' : 'go-o')) + it('at', `🕐 ${nowVerb} à une autre heure…`) + '<hr>' : ''}
+    ${v.prev ? `<div class="vctx-r"><span>⏱ Heure prévue</span>${[-30, -15, 15, 30, 60].map(n => `<button type="button" data-vca="${n > 0 ? '+' : ''}${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</div>` : ''}
     ${vSurPlateforme(v) ? `<div class="vctx-r"><span>🅿 Poste</span>${['A', 'B', 'C', 'D'].map(p => `<button type="button" data-vca="p${p}"${posteOf(v) === p ? ' aria-pressed="true"' : ''}>${p}</button>`).join('')}</div>` : ''}
     <hr>${it('edit', '✎ Modifier le vol…')}${it('strip', '📄 Strip de ce vol')}<hr>${it('del', '🗑 Supprimer (annulable)', 'danger')}`);
   document.querySelector('.vctx').dataset.id = v.id;
@@ -833,9 +833,15 @@ document.addEventListener('click', e => {
   const v = vFind(m.dataset.id); vCtxClose(); if (!v) return;
   if (a === 'now') return volsSetReal(v.d, v.id, '');
   if (a === 'at') return modal(`${esc(v.cs || v.reg)} · heure réelle`, `<label for="vca_h">Heure UTC</label><input id="vca_h" name="h" inputmode="numeric" placeholder="1803 ou 18:03" autofocus>`, fd => { close(); volsSetReal(v.d, v.id, fd.h || ''); }, '', 'Enregistrer');
-  if (a[0] === '+') { vShift(v, +a.slice(1)); save(); render(); return toast(`${v.cs || v.reg} : prévu à ${vKey(v)} UTC`); }
-  if (a[0] === 'p') { v.poste = a.slice(1); v.by = S.user; v.at = stamp(); save(); render(); return toast(`${v.cs || v.reg} : poste ${v.poste}`); }
+  if (/^[+-]\d+$/.test(a)) { const n = +a; vShift(v, n); save(); render(); return toast(`${v.cs || v.reg} : ${n > 0 ? 'retardé' : 'avancé'} de ${Math.abs(n)} min, prévu à ${vKey(v)} UTC`); }
+  if (a[0] === 'p') { const pr = vPair(v); for (const x of [v, pr].filter(Boolean)) { x.poste = a.slice(1); x.by = S.user; x.at = stamp(); } save(); render(); return toast(`${v.reg || v.cs} : poste ${v.poste}`); }
   if (a === 'edit') return volEdit(v);
-  if (a === 'strip') { vSel = new Set([v.id]); vStripF = 'sel'; vStripsOpen(); return; }
+  if (a === 'strip') { const pr = vPair(v); vSel = new Set([v.id].concat(pr ? [pr.id] : [])); vStripF = 'sel'; vStripsOpen(); return; }
   if (a === 'del') { S.vols[v.d] = (S.vols[v.d] || []).filter(x => x.id !== v.id); if (!S.vols[v.d].length) delete S.vols[v.d]; const lot = vTrash([v]); save(); render(); return vUndoToast(`${v.cs || v.reg} supprimé`, lot); }
 }, true);
+
+// mouvement associé au même passage au sol : arrivée -> départ suivant du même avion, départ -> arrivée précédente
+function vPair(v) { if (!v || !v.reg || (v.sens !== 'A' && v.sens !== 'D')) return null; const T = x => vKey(x) ? Date.parse(x.d + 'T' + vKey(x) + ':00Z') : NaN, t = T(v);
+  const all = Object.values(S.vols).flat().filter(x => x !== v && x.reg === v.reg && x.sens === (v.sens === 'A' ? 'D' : 'A'));
+  if (v.sens === 'A') return all.filter(x => isNaN(t) || isNaN(T(x)) ? x.d === v.d : T(x) > t && T(x) - t < 20 * 3600000).sort((p, q) => (T(p) || 9e15) - (T(q) || 9e15))[0] || null;
+  return all.filter(x => isNaN(t) || isNaN(T(x)) ? x.d === v.d : T(x) < t && t - T(x) < 20 * 3600000).sort((p, q) => T(q) - T(p))[0] || null; }
