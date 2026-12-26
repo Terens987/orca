@@ -2124,12 +2124,12 @@ const RULES_TXT = [
     ['Repos d\'au moins 11 h après une période de service : pas de PM suivi d\'un AM le lendemain.', 'Arrêté du 08/07/2024, art. 25'],
     ['5 jours de travail consécutifs au maximum.', 'Arrêté du 08/07/2024, art. 25'],
     ['Repos hebdomadaire : 35 h consécutives sur 7 jours glissants (2 jours consécutifs sans vacation de nuit).', 'Arrêté du 08/07/2024, art. 25'],
-    ['7 jours glissants : 44 h de vacations au maximum (hors forfait de relève et de prise de consigne), et 48 h de travail effectif au maximum. Les extensions horaires comptent. Bora Bora est en liste 10.', 'Arrêté du 08/07/2024, art. 25 et 27'],
-    ['Moyenne de 44 h de travail effectif au maximum sur 12 semaines consécutives.', 'Arrêté du 08/07/2024, art. 25'],
-    ['Durée annuelle : 1 420 h de travail effectif au maximum.', 'Arrêté du 08/07/2024, art. 3'],
-    ['Au plus 64 h par an au-delà de 32 h par semaine (hors briefing et forfait de relève).', 'Arrêté du 08/07/2024, art. 24'],
-    ['Extension horaire acceptée jusqu\'à 10 h d\'amplitude de vacation, pauses comprises. Tenue de poste sans pause au-delà de 6 h : FNE et mention au cahier de marche.', 'Pratique locale · NDS §2.10'],
-    ['Vacation de jour : 10 h maximum, 5 h minimum.', 'Arrêté du 08/07/2024, art. 25'],
+    ['7 jours glissants : 44 h de vacations au maximum (hors forfait de relève et de prise de consigne), et 48 h de travail effectif au maximum. Les extensions horaires comptent. Bora Bora est en liste 10.', 'Arrêté du 08/07/2024, art. 25 et 27', 1],
+    ['Moyenne de 44 h de travail effectif au maximum sur 12 semaines consécutives.', 'Arrêté du 08/07/2024, art. 25', 1],
+    ['Durée annuelle : 1 420 h de travail effectif au maximum.', 'Arrêté du 08/07/2024, art. 3', 1],
+    ['Au plus 64 h par an au-delà de 32 h par semaine (hors briefing et forfait de relève).', 'Arrêté du 08/07/2024, art. 24', 1],
+    ['Extension horaire acceptée jusqu\'à 10 h d\'amplitude de vacation, pauses comprises. Tenue de poste sans pause au-delà de 6 h : FNE et mention au cahier de marche.', 'Pratique locale · NDS §2.10', 1],
+    ['Vacation de jour : 10 h maximum, 5 h minimum.', 'Arrêté du 08/07/2024, art. 25', 1],
     ['Au plus une période de service sur deux sur le cycle (14 vacations sur 28 jours).', 'Arrêté du 08/07/2024, art. 24']]],
   ['Effectif dégradé', [
     ['1 seul contrôleur : vacation J3 de 10 h avec 1 h 20 de pause.', 'NDS §2.9, annexe 1'],
@@ -2165,7 +2165,7 @@ const RULES_TXT = [
     [SITE.serviceMin ? `${SITE.nom} est soumis au service minimum.` : `${SITE.nom} n'est pas soumis au service minimum.`, 'NDS §6']]]
 ];
 let rn = 0;
-const rulesBox = () => { rn = 0; return `<details class="box rulesbox"><summary><b>Règles du tableau de service</b> <span class="note">· Note de service NDS_DCA 2025-100 du 25/11/2025 (en vigueur au 29/12/2025) et règles locales</span></summary>${RULES_TXT.map(([t, items]) => `<h3 class="rh">${esc(t)}</h3><ol class="rl" start="${rn + 1}">${items.map(([txt, ref]) => { rn++; return `<li><span>${esc(txt)}</span><span class="ref">${esc(ref)}</span></li>`; }).join('')}</ol>`).join('')}</details>`; };
+const rulesBox = () => { rn = 0; return `<details class="box rulesbox"><summary><b>Règles du tableau de service</b> <span class="note">· Note de service NDS_DCA 2025-100 du 25/11/2025 (en vigueur au 29/12/2025) et règles locales</span></summary>${RULES_TXT.map(([t, items]) => `<h3 class="rh">${esc(t)}</h3><ol class="rl" start="${rn + 1}">${items.map(([txt, ref, conf]) => { rn++; return `<li><span>${esc(txt)}${conf ? ' <span class="aconf">à confirmer</span>' : ''}</span><span class="ref">${esc(ref)}</span></li>`; }).join('')}</ol>`).join('')}</details>`; };
 function auditDoc(doc) {
   const issues = [];
   for (let i = 0; i < doc.weeks.length * 7; i++) {
