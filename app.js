@@ -3261,7 +3261,7 @@ function volEdit(v, sens, tpl) {
     <div class="vend vfar" id="vf_xw"${vSpec(v.sens).x ? '' : ' hidden'}><label for="vf_x" id="vf_xl">${vSpec(v.sens).x || ''}</label><input id="vf_x" name="ad" value="${esc(v.sens === 'D' ? v.to : v.from)}" placeholder="à renseigner" list="${'SRV'.includes(v.sens) ? 'vlieux' : ''}" autocomplete="off"></div>
     <div id="vf_yw"${vSpec(v.sens).y ? '' : ' hidden'}><label for="vf_y" id="vf_yl">${vSpec(v.sens).y || ''}</label><input id="vf_y" name="ad2" value="${esc('TVSR'.includes(v.sens) ? v.to : '')}" placeholder="à renseigner" list="${'SRV'.includes(v.sens) ? 'vlieux' : ''}" autocomplete="off"></div>
     <div id="vf_h2w"${vSpec(v.sens).h2 ? '' : ' hidden'}><b class="vend-t t-L">🛬 Atterrissage · ${esc(OACI)}</b><b class="vend-t t-T">↗ Sortie de l'espace</b><b class="vend-t t-H">Arrivée</b><div class="f-d2"><label for="vf_d2">Date <small>UTC</small></label><input type="date" id="vf_d2" name="d2" value="${esc(v.da || v.d || '')}"></div><label for="vf_h2" id="vf_h2l">${vSpec(v.sens).h2 || ''} <small>UTC</small></label><div class="vtime"><input id="vf_h2" name="h2" value="${esc('SRV'.includes(v.sens) ? v.ha : isA(v.sens) ? v.hd : v.ha)}" placeholder="HH:MM" inputmode="numeric"><button type="button" data-vnow="vf_h2">Maintenant</button></div></div>
-    </div><div class="vdur" id="vf_dur"></div><label class="fchk" id="vf_shipw" hidden><input type="checkbox" name="ship" id="vf_ship"${v.ship ? ' checked' : ''}> Le navire (SHIP) est dans la CTR</label><div class="vdet" id="vf_det" hidden></div><span class="vhint" id="vf_utc"></span>
+    </div><div class="vdur" id="vf_dur"></div><input type="hidden" name="shipd" id="vf_shipd_v" value="${(v.shipD ?? v.ship) ? 1 : 0}"><input type="hidden" name="shipa" id="vf_shipa_v" value="${(v.shipA ?? v.ship) ? 1 : 0}"><div class="vdet" id="vf_det" hidden></div><span class="vhint" id="vf_utc"></span>
   </div>
   <div class="fg vform vnew" id="vf_new"${v.reg && !avion(v.reg) ? '' : ' hidden'}><p class="vnew-h">Nouvel avion</p><div><label for="vf_t">Type d'avion</label><input id="vf_t" name="typ" value="${esc(v.typ)}" list="vtypes" autocomplete="off" style="text-transform:uppercase" placeholder="ex. AT76"><datalist id="vtypes">${Object.entries(vTypes()).map(([t, x]) => `<option value="${esc(t)}">${x.m ? esc(x.m) + ' t · ' : ''}${x.n} avion${x.n > 1 ? 's' : ''} du parc</option>`).join('')}</datalist></div><div><label for="vf_m">Masse (tonnes)</label><input id="vf_m" name="mtow" value="${esc(v.mtow)}" inputmode="decimal"><p class="note" id="vf_mh"></p></div></div>
   ${isNew && !tpl ? `<label class="fchk vlocopt" id="vf_locw"${v.sens === 'A' ? '' : ' hidden'}><input type="checkbox" name="locs" id="vf_loc"> ✈ Il fera des vols locaux <small>· tu choisis combien après « Enregistrer »</small></label>` : ''}
@@ -3275,13 +3275,13 @@ function volEdit(v, sens, tpl) {
     let sens = fd.sens || 'A'; h = T(fd.h), h2 = T(fd.h2); if (h === null || h2 === null) return toast('Heure au format HH:MM, par exemple 18:05'), false;
     const reg = (fd.reg || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!reg && !fd.cs.trim()) return toast('Indique l\'immatriculation ou le n° de vol'), false;
     if (sens === 'H') { const dep = (fd.ad || '').toUpperCase().trim(), arr = (fd.ad2 || '').toUpperCase().trim(); if (!dep && !arr) return toast('Indique au moins le lieu de départ ou d\'arrivée'), false;
-      const t = vHorsType(dep, arr, fd.ship); if (!t) return toast('Aucun des deux lieux n\'est dans la CTR : vérifie les lieux (c\'est peut-être un transit)'), false; sens = t; fd._hors = 1; }
+      const t = vHorsType(dep, arr, { d: fd.shipd === '1', a: fd.shipa === '1' }); if (!t) return toast('Aucun des deux lieux n\'est dans la CTR : vérifie les lieux (c\'est peut-être un transit)'), false; sens = t; fd._hors = 1; }
     const sp = vSpec(sens), ad = sp.xs ? (fd.ad || '').toUpperCase().trim() : vAD(fd.ad), ad2 = sp.ys ? (fd.ad2 || '').toUpperCase().trim() : vAD(fd.ad2), A = sens === 'A' || sens === 'R';
     const n = Object.assign({}, v, { d: fd.d || v.d, sens, reg, cs: (fd.cs || reg).toUpperCase().trim(), comp: (fd.comp || '').toUpperCase().trim(), typ: (avion(reg) || {}).typ || (fd.typ || '').toUpperCase().trim(), mtow: (avion(reg) || {}).mtow || (fd.mtow || '').trim().replace('.', ','),
       fr: fd.fr, com: fd.com === '1' ? 1 : 0, tag: Math.max(0, parseInt(fd.tag) || 0), by: S.user, at: stamp(),
       hd: fd._hors ? h : A ? h2 : h, ha: fd._hors ? h2 : A ? h : h2, from: sens === 'D' || sens === 'L' ? OACI : ad, to: sens === 'A' || sens === 'L' ? OACI : sens === 'D' ? ad : ad2 });   // local = décolle et atterrit sur le terrain ; transit = traverse l'espace sans se poser
     if (!fd.prev) delete n.prev; delete n.apL;
-    if (fd._hors) { n.from = (fd.ad || '').toUpperCase().trim(); n.to = (fd.ad2 || '').toUpperCase().trim(); if (fd.ship) n.ship = 1; else delete n.ship; }
+    if (fd._hors) { n.from = (fd.ad || '').toUpperCase().trim(); n.to = (fd.ad2 || '').toUpperCase().trim(); delete n.ship; delete n.shipD; delete n.shipA; if (fd.shipd === '1' && vAD(n.from) === 'SHIP') n.shipD = 1; if (fd.shipa === '1' && vAD(n.to) === 'SHIP') n.shipA = 1; }
     if (sens === 'L' || sens === 'T' || fd._hors) { if (fd.d2 && fd.d2 !== n.d) n.da = fd.d2; else delete n.da; if (h && !h2) { n.prev = 1; n.rd = 1; } else if (h && h2) { delete n.rd; } } else { delete n.da; delete n.rd; }
     if (!isNew) S.vols[v.d] = (S.vols[v.d] || []).filter(x => x.id !== v.id);
     if (isNew) n.ponct = 1; (S.vols[n.d] ||= []).push(n); learnAvion(n); save(); render(); toast(fd._hors ? `Enregistré comme ${VSENS[sens].charAt(0).toLowerCase() + VSENS[sens].slice(1)}` : tpl && tpl.apL ? 'Vol local enregistré' : tpl ? 'Départ prévu enregistré' : isNew ? 'Vol enregistré' : 'Vol modifié');
@@ -3304,10 +3304,9 @@ function vLocalCalc(e) { const mn = document.getElementById('vf_main'); if (!mn 
   if (!d2.dataset.man && d.value) d2.value = ok(h) && ok(h2) && h2.value < h.value ? E.addDays(d.value, 1) : d.value;
   if (du) { if (ok(h) && ok(h2) && d.value && d2.value) { const m = Math.round((Date.parse(d2.value + 'T' + h2.value + ':00Z') - Date.parse(d.value + 'T' + h.value + ':00Z')) / 60000); const lab = mn.classList.contains('s-T') ? 'Temps dans l\'espace' : 'Durée du vol'; if (mn.classList.contains('s-H') && !(ok(h) && ok(h2))) { du.innerHTML = ''; return; } du.innerHTML = m >= 0 ? `<span>${lab}</span><b>${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}</b>` : `<span>${lab}</span><b class="late-t">fin avant le début ?</b>`; } else du.innerHTML = mn.classList.contains('s-H') ? '' : `<span>${mn.classList.contains('s-T') ? 'Temps dans l\'espace' : 'Durée du vol'}</span><b>— (${mn.classList.contains('s-T') ? 'sortie' : 'atterrissage'} pas encore saisi${mn.classList.contains('s-T') ? 'e' : ''})</b>`; } }
 function vHorsCalc() { const mn = document.getElementById('vf_main'), det = document.getElementById('vf_det'), sw = document.getElementById('vf_shipw'); if (!mn || !det) return;
-  if (!mn.classList.contains('s-H')) { det.hidden = true; if (sw) sw.hidden = true; return; }
+  vShipQ(mn.classList.contains('s-H')); if (!mn.classList.contains('s-H')) { det.hidden = true; return; }
   const dep = (document.getElementById('vf_x').value || '').toUpperCase().trim(), arr = (document.getElementById('vf_y').value || '').toUpperCase().trim(), L = vLieux(), ship = document.getElementById('vf_ship');
-  if (sw) sw.hidden = !(dep === 'SHIP' || arr === 'SHIP');
-  const t = vHorsType(dep, arr, ship && ship.checked), nm = c => c ? `${c}${L[c] ? ' (' + L[c].n + (L[c].ctr === 1 ? ', dans la CTR' : L[c].ctr === 0 ? ', hors CTR' : '') + ')' : ''}` : '—';
+  const t = vHorsType(dep, arr, { d: (document.getElementById('vf_shipd_v') || {}).value === '1', a: (document.getElementById('vf_shipa_v') || {}).value === '1' }), nm = c => c ? `${c}${L[c] ? ' (' + L[c].n + (L[c].ctr === 1 ? ', dans la CTR' : L[c].ctr === 0 ? ', hors CTR' : '') + ')' : ''}` : '—';
   det.hidden = !dep && !arr; det.className = 'vdet' + (t ? '' : ' warn');
   det.innerHTML = t ? `Type détecté : <b>${VSENS[t]}</b> <span>${esc(nm(dep))} → ${esc(nm(arr))}</span>` : `<b>À vérifier</b> <span>aucun des deux lieux n'est dans la CTR</span>`;
   const b = document.querySelector('#dlg .pri'); if (b) b.textContent = t ? 'Enregistrer le ' + VSENS[t].charAt(0).toLowerCase() + VSENS[t].slice(1) : 'Enregistrer'; }
@@ -3334,6 +3333,7 @@ function vLieux() { const txt = S.lieux != null ? S.lieux : (LIEUX0[OACI] || '')
   for (const l of txt.split('\n')) { const [c, n, k] = l.split(';').map(x => (x || '').trim()); if (c) m[c.toUpperCase()] = { n: n || '', ctr: /^o/i.test(k || '') ? 1 : /^n/i.test(k || '') ? 0 : null }; } return m; }
 // type d'un vol hors AD d'après ses lieux : S départ hors AD, R arrivée hors AD, V vol hors AD ; null = à vérifier
 function vHorsType(dep, arr, ship) { const L = vLieux(), inC = c => { if (!c) return false; const x = L[c]; if (!x) return c === OACI ? false : false; return x.ctr == null ? !!ship : !!x.ctr; };
+  if (ship && typeof ship === 'object') { const sd = ship.d, sa = ship.a; ship = sd; const a0 = inC(dep); ship = sa; const b0 = inC(arr); return a0 && b0 ? 'V' : a0 ? 'S' : b0 ? 'R' : null; }
   const a = inC(dep), b = inC(arr); return a && b ? 'V' : a ? 'S' : b ? 'R' : null; }
 // début du n° de vol par exploitant (paramétrable dans Avions et exploitants) ; vide = l'immatriculation sert de n° de vol
 const VPREF0 = { VTA: 'VT', NTR: 'NTR', TOA: 'TOA', RHL: 'RHL' };
@@ -3771,6 +3771,16 @@ function vRegCount() { const k = Object.keys(S.vols).length + ':' + Object.value
 
 // après le choix du type de vol : le curseur revient dans l'immatriculation si elle est vide, sinon dans l'heure
 document.addEventListener('change', e => { if (e.target.name !== 'sens' || !e.target.closest('#dlg')) return; setTimeout(() => { const r = document.getElementById('vf_r'), h = document.getElementById('vf_h'); const i = r && !r.value ? r : h; if (i) { i.focus(); if (i.select) i.select(); } }, 30); });
+
+document.addEventListener('change', e => { if (e.target.name !== 'shipq') return; const c = document.getElementById('vf_ship'); if (c) { c.checked = e.target.value === '1'; c.dispatchEvent(new Event('change', { bubbles: true })); } vHorsCalc(); });
+
+// SHIP : une question « dans la CTR ? » juste sous le lieu concerné (départ et arrivée peuvent être deux navires différents)
+function vShipQ(on) { for (const [inp, k, lab] of [['vf_x', 'd', 'départ'], ['vf_y', 'a', 'arrivée']]) { const i = document.getElementById(inp), hv = document.getElementById('vf_ship' + k + '_v'); if (!i || !hv) continue;
+  let q = document.getElementById('vf_shipq' + k); const show = on && vAD(i.value) === 'SHIP';
+  if (!q) { q = document.createElement('div'); q.id = 'vf_shipq' + k; q.className = 'vship';
+    q.innerHTML = `<b>🚢 Ce navire est-il dans la CTR ?</b><label><input type="radio" name="sq${k}" value="1"> Oui</label><label><input type="radio" name="sq${k}" value="0"> Non</label>`;
+    i.insertAdjacentElement('afterend', q); q.addEventListener('change', e => { hv.value = e.target.value; vHorsCalc(); }); }
+  q.hidden = !show; q.querySelectorAll('input').forEach(r => { r.checked = r.value === hv.value; }); } }
 // =====================================================================
 // ENVOIS AUX SUBDIVISIONS : PV de la semaine (envoyé le lundi suivant)
 // =====================================================================
