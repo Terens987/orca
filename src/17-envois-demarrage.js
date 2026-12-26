@@ -14,7 +14,7 @@ function viewEXP() {
   <div class="expl">${ws.map(w => `<div class="expr ${w.sent ? 'ok' : 'todo'}"><div><b>${w.num}</b> <span class="note">semaine du ${shortDate(w.mon)} au ${shortDate(E.addDays(w.mon, 6))}</span></div>
     <div class="note">${w.sent ? `✓ Envoyé le ${shortDate(w.next)}${w.sent.time ? ' à ' + esc(w.sent.time) : ''}${w.sent.by ? ' par ' + esc(w.sent.by) : ''}` : 'Pas encore envoyé'}</div>
     <div class="acts"><button type="button" data-expx="${w.mon}">Télécharger (Excel)</button>${isChef() ? `<button type="button" class="${w.sent ? 'ghost' : 'pri'}" data-exps="${w.mon}">${w.sent ? 'Annuler l\'envoi' : 'Marquer envoyé'}</button>` : ''}</div></div>`).join('')}</div></div>
-  <div class="box"><h2>Envois mensuels à la DCA</h2><p class="note">Report DCA, extensions effectives et relevé des heures de nuit : dans <a href="#heures">Heures effectives</a>.</p></div>
+  ${licAll() ? rapportsHTML() : ''}
   ${late.length ? '' : ''}`;
 }
 document.addEventListener('click', e => {

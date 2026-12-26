@@ -105,6 +105,11 @@ h2{font-size:17px;margin:0 0 10px;font-weight:700}
 .gc-pick{margin-top:10px;border-top:1px solid rgba(0,0,0,.1);padding-top:10px}.gc-pick>.note{margin:2px 0 6px}
 .gc-o{display:flex;gap:8px;align-items:flex-start;margin:4px 0;padding:6px 8px;border-radius:8px;background:#fff;cursor:pointer}.gc-o.lost{background:#fff4dc}.gc-o input{margin-top:4px}
 .gc-why{font-size:13px;color:#444}.gc-tag{font-size:11.5px;border:1px solid #c9c9c9;border-radius:99px;padding:1px 7px;margin-left:4px;color:#555;white-space:nowrap}.gc-pick .pri{margin-top:8px}
+.stkpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}.stk{background:#fff;border:1px solid var(--line,#e3e7ec);border-radius:12px;padding:12px 14px}.stk span{display:block;font-size:12px;color:#66727f}.stk b{display:block;font-size:26px;margin:2px 0}.stk em{font-style:normal;font-size:12px;color:#66727f}.stk i{font-style:normal;font-weight:700}.stk i.up{color:#2e7d4f}.stk i.dn{color:#b3261e}
+.stgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stgrid .box h3,.sttab+p{margin-top:0}.stg{width:100%;height:auto;display:block}.stg text{font-size:10px;fill:#7a8494}.stg .gr{stroke:#eef1f4}.stlg{display:flex;gap:14px;font-size:12px;color:#55606c;margin-top:4px}.stlg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.stpie{display:flex;gap:18px;align-items:center}.stpie ul{list-style:none;margin:0;padding:0;flex:1;font-size:13px}.stpie li{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #f1f3f6}.stpie li i{width:10px;height:10px;border-radius:2px;flex:none}.stpie li b{margin-left:auto}
+.sttab td,.sttab th{text-align:center}.rapg{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}.rapdocs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.rapdocs>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid #e3e7ec;border-radius:10px;padding:10px}.rapdocs b{width:100%}.rapto{font-size:12px;color:#55606c;margin:6px 0;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.rapto em{font-style:normal;border:1px solid #d5dbe4;border-radius:99px;padding:1px 8px;background:#fff;color:#1d2330}
+@media (max-width:900px){.stkpi{grid-template-columns:1fr 1fr}.stgrid{grid-template-columns:1fr}}
 .gs-h{display:flex;gap:8px;align-items:baseline;margin-bottom:8px}.gs-h b{font-size:16px}
 .gs-t{font-weight:700;font-size:13px;margin:12px 0 6px}
 .gs-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
@@ -291,7 +296,7 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:8px;gap:2px;z-index:5}.brand{padding:6px 10px;font-size:14px;white-space:nowrap;flex:none}.brand small{display:none}.side a{white-space:nowrap;flex:none}.side a i{display:none}.side .who{display:none}}
 </style>
 <div class="app">
-<script>window.ORCA_V = 136;</script>
+<script>window.ORCA_V = 137;</script>
 <nav class="side" id="nav">
   <div class="brand">ORCA<small>NTTB · Bora Bora</small><small class="ver" id="orca-ver"></small><span class="mcur"></span><button type="button" class="navpin" id="navpin" aria-label="Garder le menu déplié" title="Garder le menu déplié">📌</button><button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
   <a href="#notifs" data-v="notifs"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications</span> <i class="cnt"></i></a>
@@ -299,6 +304,7 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
   <a href="#pv" data-v="pv"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>PV journalier</span></a>
   <a href="#ats" data-v="ats"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Horaires ATS</span></a>
   <a href="#vols" data-v="vols"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Vols du jour</span> <i class="cnt"></i></a>
+  <a href="#stats" data-v="stats"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Statistiques</span> <i class="cnt"></i></a>
   <div class="navg">Planning</div>
   <a href="#tds" data-v="tds"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>Tableau de service</span></a>
   <a href="#demandes" data-v="demandes"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></svg>Mes demandes</span> <i class="cnt"></i></a>
@@ -802,6 +808,7 @@ select.tsel.rqhit{outline:3px solid #e08a00;outline-offset:1px}
 .imw{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}.imf{border:1px solid #dde3ea;border-left:4px solid #2e8b4a;border-radius:8px;padding:10px 12px;background:#fff}.imf.ko{border-left-color:#c0392b;background:#fff8f7}
 .imh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.imh b{word-break:break-all}.imb{font-size:12px;font-weight:600;border-radius:10px;padding:2px 9px;background:#e6f4ea;color:#1e6b35}.ko .imb{background:#fbe3e0;color:#a5281b}
 .imt{margin:6px 0 4px;color:#33465c}.iml{margin:4px 0 0;padding:0;list-style:none}.iml li{padding:2px 0 2px 18px;position:relative}.iml li:before{content:'';position:absolute;left:3px;top:9px;width:8px;height:8px;border-radius:50%}
+.imv{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}.imv td{padding:3px 6px;border-bottom:1px solid #eef1f4;white-space:nowrap}.imv td.t{font-variant-numeric:tabular-nums}.imv td.a{color:#2e7d32}.imv td.d{color:#c62828}.imv td.k{color:#8a94a0;font-size:11px;text-align:right}.imv tr.u td.k{color:#a16207}.imv s{color:#8a94a0}.imvm summary{cursor:pointer;color:#33465c;font-size:12.5px;margin-top:6px}
 .iml li.n:before{background:#2e8b4a}.iml li.u:before{background:#2e8b4a;opacity:.55}.iml li.s{color:#8a94a0}.iml li.s:before{background:#c5ccd4}
 .imsend{margin-top:6px}.imsend.sent{background:#e6f4ea!important;color:#1e6b35!important;border-color:#bfe0c9!important}.nfile{margin:4px 0 0 12px;font-size:13px}
 .vnew:not([hidden]){display:grid!important;grid-template-columns:1fr 1fr;gap:4px 12px;align-items:start}.vnew .vnew-h{grid-column:1/-1;margin:0;font-weight:600;font-size:14px}.vnew label{white-space:nowrap}.vnew input{width:100%;box-sizing:border-box}.vnew .note{margin:4px 0 0}

@@ -53,7 +53,8 @@ const vUTCDate = (jour, t) => t && t < vCut() ? E.addDays(jour, 1) : jour;
 const vResume = (comp, fr, com, tag) => [S.usagers[comp] || comp, { I: 'IFR', V: 'VFR' }[fr] || fr, +com ? 'commercial' : 'non commercial', +tag ? tag + ' tour(s) de piste' : ''].filter(Boolean).join(', ');
 // libellé du bouton d'enregistrement selon le type de vol
 const vSaveLabel = s => { const b = document.querySelector('#ov .pri, #dlg .pri'); if (b && document.getElementById('vf_main')) b.textContent = s === 'A' ? 'Enregistrer l\'arrivée' : s === 'D' ? 'Enregistrer le départ' : s === 'L' ? 'Enregistrer le vol local' : s === 'T' ? 'Enregistrer le transit' : 'Enregistrer'; };
-function learnAvion(v) { if (!v.reg) return; const a = S.avions[v.reg] ||= {}; for (const k of ['comp', 'typ', 'mtow', 'fr']) if (v[k]) a[k] = v[k]; a.com = v.com ? 1 : 0; }
+function learnAvion(v) { if (!v.reg) return; const a = S.avions[v.reg] ||= {}; for (const k of ['comp', 'typ', 'mtow', 'fr']) if (v[k]) a[k] = v[k]; if (vForceI(a.typ, a.comp)) a.fr = 'I'; a.com = v.com ? 1 : 0; }
+const vJ = v => { if (v && vForceI(v.typ, v.comp)) v.fr = 'I'; return v; };
 
 function viewVOLS() {
   const today = todayISO(); if (!/^\d{4}-\d\d-\d\d$/.test(vDate || '') || isNaN(Date.parse(vDate))) vDate = today; vMonth ||= today.slice(0, 7);
@@ -362,7 +363,7 @@ function volEdit(v, sens, tpl) {
       const t = vHorsType(dep, arr, { d: fd.shipd === '1', a: fd.shipa === '1' }); if (!t) return toast('Aucun des deux lieux n\'est dans la CTR : vérifie les lieux (c\'est peut-être un transit)'), false; sens = t; fd._hors = 1; }
     const sp = vSpec(sens), ad = sp.xs ? (fd.ad || '').toUpperCase().trim() : vAD(fd.ad), ad2 = sp.ys ? (fd.ad2 || '').toUpperCase().trim() : vAD(fd.ad2), A = sens === 'A' || sens === 'R';
     const n = Object.assign({}, v, { d: fd.d || v.d, sens, reg, cs: (fd.cs || reg).toUpperCase().trim(), comp: (fd.comp || '').toUpperCase().trim(), typ: (avion(reg) || {}).typ || (fd.typ || '').toUpperCase().trim(), mtow: (avion(reg) || {}).mtow || (fd.mtow || '').trim().replace('.', ','),
-      fr: fd.fr, com: fd.com === '1' ? 1 : 0, tag: Math.max(0, parseInt(fd.tag) || 0), by: S.user, at: stamp(),
+      fr: vForceI(fd.typ, fd.comp) ? 'I' : fd.fr, com: fd.com === '1' ? 1 : 0, tag: Math.max(0, parseInt(fd.tag) || 0), by: S.user, at: stamp(),
       hd: fd._hors ? h : A ? h2 : h, ha: fd._hors ? h2 : A ? h : h2, from: sens === 'D' || sens === 'L' ? OACI : ad, to: sens === 'A' || sens === 'L' ? OACI : sens === 'D' ? ad : ad2 });   // local = décolle et atterrit sur le terrain ; transit = traverse l'espace sans se poser
     if (!fd.prev) delete n.prev; delete n.apL;
     if (fd._hors) { n.from = (fd.ad || '').toUpperCase().trim(); n.to = (fd.ad2 || '').toUpperCase().trim(); delete n.ship; delete n.shipD; delete n.shipA; if (fd.shipd === '1' && vAD(n.from) === 'SHIP') n.shipD = 1; if (fd.shipa === '1' && vAD(n.to) === 'SHIP') n.shipA = 1; }
@@ -631,7 +632,7 @@ async function vAnalyse(f) {
 function vProgRes(r, p) {
   const found = p.vols.map(v => Object.assign(v, { src: p.cie || r.name })), fresh = [], upd = [], same = [];
   for (const v of found) { const x = vAround(v).find(x => vNear(x, v));
-    if (!x) fresh.push(v); else if (x.prev && (x.hd !== v.hd || x.ha !== v.ha || (v.reg && x.reg !== v.reg))) upd.push(v); else same.push(v); }
+    if (!x) fresh.push(v); else if (x.prev && (x.hd !== v.hd || x.ha !== v.ha || (v.reg && x.reg !== v.reg))) upd.push(Object.assign(v, { _old: { hd: x.hd, ha: x.ha, reg: x.reg } })); else same.push(v); }
   return Object.assign(r, { kind: 'prog', label: `Programme des vols${p.cie ? ' ' + p.cie : ''} du ${vDm(p.date)}`, found, fresh, upd, same });
 }
 function vPostesRes(r, q) {
@@ -642,30 +643,39 @@ function vPostesRes(r, q) {
 function vProgApply(r) {
   let n = 0, nu = 0;
   for (const v of r.found) { const x = vAround(v).find(x => vNear(x, v));
-    if (!x) { const a = avion(v.reg) || {}; (S.vols[v.d] ||= []).push({ id: uid(), d: v.d, sens: v.sens, hd: v.hd, ha: v.ha, reg: v.reg, cs: v.cs, comp: v.comp || a.comp || '', typ: v.typ || a.typ || '', mtow: a.mtow || '', from: vAD(v.from), to: vAD(v.to), fr: a.fr || 'I', com: a.com == null ? 1 : a.com, tag: 0, prev: 1, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog', by: S.user, at: stamp() }); n++; }
+    if (!x) { const a = avion(v.reg) || {}; (S.vols[v.d] ||= []).push(vJ({ id: uid(), d: v.d, sens: v.sens, hd: v.hd, ha: v.ha, reg: v.reg, cs: v.cs, comp: v.comp || a.comp || '', typ: v.typ || a.typ || '', mtow: a.mtow || '', from: vAD(v.from), to: vAD(v.to), fr: a.fr || 'I', com: a.com == null ? 1 : a.com, tag: 0, prev: 1, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog', by: S.user, at: stamp() })); n++; }
     else if (x.prev && (x.hd !== v.hd || x.ha !== v.ha || (v.reg && x.reg !== v.reg))) { Object.assign(x, { hd: v.hd, ha: v.ha, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog' }); if (v.reg) x.reg = v.reg; nu++; } }
   return [n, nu];
 }
 let vImpRes = [];
+// liste compacte des mouvements d'un programme, pour vérifier avant d'intégrer (heures locales)
+function vImpList(r) {
+  const L = r.fresh.map(v => ({ v, k: 'n' })).concat(r.upd.map(v => ({ v, k: 'u' }))).sort((a, b) => (vJour(a.v) + vLoc(a.v.d, vKey(a.v))).localeCompare(vJour(b.v) + vLoc(b.v.d, vKey(b.v))));
+  if (!L.length) return '';
+  const row = ({ v, k }) => { const arr = v.sens === 'A' || v.sens === 'R', o = v._old || {}, ok = arr ? o.ha : o.hd;
+    return `<tr class="${k}"><td>${esc(vDm(vJour(v)))}</td><td class="t">${k === 'u' && ok ? `<s>${esc(vLoc(v.d, ok))}</s> → ` : ''}<b>${esc(vLoc(v.d, vKey(v)))}</b></td><td class="${arr ? 'a' : 'd'}">${arr ? '↓ Arrivée' : '↑ Départ'}</td><td><b>${esc(v.cs || v.reg || '')}</b>${k === 'u' && v.reg && o.reg && o.reg !== v.reg ? ` <span class="note">${esc(o.reg)} → ${esc(v.reg)}</span>` : ''}</td><td>${esc(arr ? (v.from ? 'de ' + vAD(v.from) : '') : (v.to ? 'vers ' + vAD(v.to) : ''))}</td><td class="k">${k === 'u' ? 'mis à jour' : 'nouveau'}</td></tr>`; };
+  const head = L.slice(0, 12), rest = L.slice(12);
+  return `<table class="imv"><tbody>${head.map(row).join('')}</tbody></table>${rest.length ? `<details class="imvm"><summary>Voir les ${rest.length} autres mouvements</summary><table class="imv"><tbody>${rest.map(row).join('')}</tbody></table></details>` : ''}<p class="note">Heures locales.</p>`;
+}
 const vPl = (n, s, p) => n + ' ' + (n > 1 ? p || s + 's' : s);
 function vImpCard(r, i) {
   if (!r.kind) return `<div class="imf ko"><div class="imh"><span class="imb">Non reconnu</span><b>${esc(r.name)}</b></div>
     <p class="imt">${r.readErr ? 'Fichier illisible.' : 'Ce type de document n\'est pas encore connu d\'ORCA.'} Rien ne sera intégré.</p>
     <button type="button" class="imsend" data-imsend="${i}">Envoyer le document à l'administrateur</button><p class="note">Il le reçoit en notification, avec le fichier, pour l'ajouter aux documents reconnus.</p></div>`;
   let L = [];
-  if (r.kind === 'prog') L = [[r.fresh.length, 'n', vPl(r.fresh.length, 'vol nouveau', 'vols nouveaux') + ', ajouté' + (r.fresh.length > 1 ? 's' : '') + ' comme prévus'], [r.upd.length, 'u', vPl(r.upd.length, 'vol prévu', 'vols prévus') + ' mis à jour (heure ou avion changé)'], [r.same.length, 's', vPl(r.same.length, 'vol déjà dans ORCA', 'vols déjà dans ORCA') + ', ignoré' + (r.same.length > 1 ? 's' : '')]];
+  if (r.kind === 'prog') L = [[r.fresh.length, 'n', vPl(r.fresh.length, 'mouvement nouveau', 'mouvements nouveaux') + ', ajouté' + (r.fresh.length > 1 ? 's' : '') + ' comme prévu' + (r.fresh.length > 1 ? 's' : '')], [r.upd.length, 'u', vPl(r.upd.length, 'mouvement prévu', 'mouvements prévus') + ' mis à jour (heure ou avion changé)'], [r.same.length, 's', vPl(r.same.length, 'mouvement déjà dans ORCA', 'mouvements déjà dans ORCA') + ', ignoré' + (r.same.length > 1 ? 's' : '')]];
   if (r.kind === 'postes') L = [[r.fresh.length, 'n', 'postes de ' + vPl(r.fresh.length, 'jour') + ' pas encore importé' + (r.fresh.length > 1 ? 's' : '') + ` (${r.fresh.map(vDm).join(', ')})`], [r.upd.length, 'u', vPl(r.upd.length, 'jour') + ' où les postes ont changé, mis à jour' + ` (${r.upd.map(vDm).join(', ')})`], [r.same.length, 's', vPl(r.same.length, 'jour') + ' identique' + (r.same.length > 1 ? 's' : '') + ', ignoré' + (r.same.length > 1 ? 's' : '')]];
   if (r.kind === 'stat') L = r.chef ? [[1, 'u', 'reprise de l\'historique : une confirmation te sera demandée juste après']] : [[1, 's', 'réservé au chef CA : rien ne sera intégré']];
   const sh = L.filter(x => x[0]), nothing = r.kind !== 'stat' && !r.fresh.length && !r.upd.length;
   return `<div class="imf ok"><div class="imh"><span class="imb">Reconnu</span><b>${esc(r.name)}</b></div><p class="imt">${esc(r.label)}</p>
-    ${r.kind === 'prog' && !r.found.length ? `<p class="note">Aucun vol pour ${OACI} dans ce programme.</p>` : `<ul class="iml">${sh.map(x => `<li class="${x[1]}">${esc(x[2])}</li>`).join('')}</ul>`}${nothing && (r.kind !== 'prog' || r.found.length) ? '<p class="note">Tout est déjà dans ORCA : rien à intégrer.</p>' : ''}</div>`;
+    ${r.kind === 'prog' && !r.found.length ? `<p class="note">Aucun mouvement pour ${OACI} dans ce programme.</p>` : `<ul class="iml">${sh.map(x => `<li class="${x[1]}">${esc(x[2])}</li>`).join('')}</ul>${r.kind === 'prog' ? vImpList(r) : ''}`}${nothing && (r.kind !== 'prog' || r.found.length) ? '<p class="note">Tout est déjà dans ORCA : rien à intégrer.</p>' : ''}</div>`;
 }
 async function volsImportDocs(files) {
   if (!files || !files.length) return; toast('Lecture du document…');
   files = await extIntercept(files); if (!files.length) return;   // notifications d'extension d'horaires : page dédiée
   vImpRes = []; for (const f of files) vImpRes.push(await vAnalyse(f));
   const R = vImpRes, nv = R.filter(r => r.kind === 'prog').reduce((s, r) => s + r.fresh.length + r.upd.length, 0), np = R.filter(r => r.kind === 'postes').reduce((s, r) => s + r.fresh.length + r.upd.length, 0), st = R.filter(r => r.kind === 'stat' && r.chef);
-  const what = [nv && vPl(nv, 'vol'), np && 'postes de ' + vPl(np, 'jour'), st.length && 'historique STATADS'].filter(Boolean);
+  const what = [nv && vPl(nv, 'mouvement'), np && 'postes de ' + vPl(np, 'jour'), st.length && 'historique STATADS'].filter(Boolean);
   modal(R.length > 1 ? 'Vérification des documents' : 'Vérification du document', `<div class="imw">${R.map(vImpCard).join('')}</div><p class="note">Seules les informations qui ne sont pas encore dans ORCA sont intégrées. Rien n'est fait avant « Intégrer ».</p>`,
     what.length ? () => { let n = 0, nu = 0, nd = 0;
       for (const r of R) { if (r.kind === 'prog') { const [a, b] = vProgApply(r); n += a; nu += b; }
@@ -693,10 +703,10 @@ async function volsImportStatads(file) {
   ask('Reprendre l\'historique STATADS ?', `${rows.length} mouvements : ${archM.length} mois archivés (lecture seule) et ${liveM.join(', ')} modifiables dans ORCA. Les mois déjà repris sont remplacés ; le parc aérien est complété.`, 'Importer', async () => {
     close(); let n = 0; window.ORCA_BULKDEL = Date.now();   // reprise explicite : la synchro peut remplacer ces mois en bloc
     try {
-      for (const m of archM) { await ORCA.putRef('ref:volsarch:' + m, byM[m].map(v => [v.d, v.hd, v.reg, v.cs, v.comp, v.typ, v.mtow, v.from, v.to, v.ha, v.fr, v.com, v.prev ? 999 : v.tag, v.sens])); n++; toast(`Archives : ${n}/${archM.length} mois envoyés…`); }
+      for (const m of archM) { await ORCA.putRef('ref:volsarch:' + m, byM[m].map(v => [v.d, v.hd, v.reg, v.cs, v.comp, v.typ, v.mtow, v.from, v.to, v.ha, vForceI(v.typ, v.comp) ? 'I' : v.fr, v.com, v.prev ? 999 : v.tag, v.sens])); n++; toast(`Archives : ${n}/${archM.length} mois envoyés…`); }
     } catch (err) { return toast('Envoi des archives refusé : il faut un compte chef CA et du réseau'); }
     for (const m of liveM) { for (const d of Object.keys(S.vols)) if (d.slice(0, 7) === m) delete S.vols[d];
-      for (const v of byM[m]) { const x = Object.assign({ id: uid() }, v, { from: vAD(v.from), to: vAD(v.to) }); if (x.tag === 999) { x.tag = 0; x.prev = 1; } (S.vols[x.d] ||= []).push(x); } }
+      for (const v of byM[m]) { const x = Object.assign({ id: uid() }, v, { from: vAD(v.from), to: vAD(v.to) }); vJ(x); if (x.tag === 999) { x.tag = 0; x.prev = 1; } (S.vols[x.d] ||= []).push(x); } }
     for (const v of rows) if (v.reg) learnAvion(v);
     save(); render(); toast(`Historique repris : ${rows.length} mouvements`);
   });
@@ -719,8 +729,10 @@ function volsPvHint(dt, r) {
 document.addEventListener('click', e => { const g = e.target.closest('[data-vgo]'); if (g && /^\d{4}-\d\d-\d\d$/.test(g.dataset.vgo)) { vDate = g.dataset.vgo; vTab = 'jour'; } });
 
 // ---------- terrains par défaut : règles par exploitant (option jets) ou par avion, modifiables par le chef CA / intérim / admin (S.vregles)
-const VJETS0 = 'C500 C501 C510 C525 C25A C25B C25C C25M C550 C551 C560 C56X C650 C680 C68A C700 C750 E50P E55P E545 E550 E35L E135 FA10 FA20 FA50 FA7X FA8X F900 F2TH GLEX GL5T GL7T GLF4 GLF5 GLF6 G150 G280 LJ35 LJ45 LJ60 LJ75 CL30 CL35 CL60 H25B BE40 PRM1 PC24 HDJT SF50 B737 BBJ A319 A320';
+const VJETS0 = 'GA5C GA6C GA7C GA8C GLAX GL8T C500 C501 C510 C525 C25A C25B C25C C25M C550 C551 C560 C56X C650 C680 C68A C700 C750 E50P E55P E545 E550 E35L E135 FA10 FA20 FA50 FA7X FA8X F900 F2TH GLEX GL5T GL7T GLF4 GLF5 GLF6 G150 G280 LJ35 LJ45 LJ60 LJ75 CL30 CL35 CL60 H25B BE40 PRM1 PC24 HDJT SF50 B737 BBJ A319 A320';
 const vIsJet = t => !!t && (S.vjets != null ? S.vjets : VJETS0).toUpperCase().split(/[\s,;]+/).includes(t.toUpperCase().trim());
+// IFR obligatoire pour les jets, sauf militaires (Marine nationale FNY, armée de l'air FAF), qui peuvent voler VFR
+const VMIL = ['FNY', 'FAF'], vForceI = (typ, comp) => !VMIL.includes(String(comp || '').toUpperCase()) && vIsJet(typ);
 function vRegle(reg, comp, typ) { const R = S.vregles || []; reg = (reg || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); comp = (comp || '').toUpperCase().trim();
   return (reg && R.find(r => r.k === 'reg' && r.who.replace(/[^A-Z0-9]/g, '') === reg)) || (comp && R.find(r => r.k !== 'reg' && r.who === comp && (!r.jet || vIsJet(typ)))) || null; }
 // remplit la provenance / destination vide d'après la règle ; une case vide est marquée « à renseigner »
@@ -774,7 +786,7 @@ function vLocCount(a) {
   modal(`${esc(a.reg || a.cs)} est arrivé${a.ha ? ' à ' + esc(a.ha) : ''}`, `<p style="font-size:16px;margin:4px 0 12px">Combien de vols locaux a-t-il prévus ?</p>
     <div class="vchips vlocn">${[0, 1, 2, 3, 4, 5].map(k => `<label class="vchip"><input type="radio" name="n" value="${k}"${k === 1 ? ' checked' : ''} hidden><span>${k}</span></label>`).join('')}</div>
     <div class="vlocp" id="vlocp">${prev(1)}</div><p class="note">Ensuite, touche « Maintenant » sur chaque vol local au décollage puis à l'atterrissage, et sur le départ quand il part.</p>`, fd => {
-      const n = Math.max(0, Math.min(9, +fd.n || 0)), base = { d: a.d, reg: a.reg, cs: a.cs, comp: a.comp, typ: a.typ, mtow: a.mtow, fr: a.fr, com: a.com, tag: 0, prev: 1, hd: '', ha: '', by: S.user, at: stamp() };
+      const n = Math.max(0, Math.min(9, +fd.n || 0)), base = { d: a.d, reg: a.reg, cs: a.cs, comp: a.comp, typ: a.typ, mtow: a.mtow, fr: vForceI(a.typ, a.comp) ? 'I' : a.fr, com: a.com, tag: 0, prev: 1, hd: '', ha: '', by: S.user, at: stamp() };
       const L = S.vols[a.d] ||= [];
       for (let k = 0; k < n; k++) L.push(Object.assign({}, base, { id: uid(), sens: 'L', jour: vJour(a), from: OACI, to: OACI }));
       L.push(Object.assign({}, base, { id: uid(), sens: 'D', jour: vJour(a), from: OACI, to: vAD(dest) || '' }));

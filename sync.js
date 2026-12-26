@@ -5,7 +5,7 @@
   const CFG = window.ORCA_CFG;
   const LS = { auth: 'orca.auth', prof: 'orca.profile', shadow: 'orca.shadow', last: 'orca.lastPull', log: 'orca.synclog', state: 'cabb.v1' };
   const LOCAL_ONLY = new Set(['v', 'user', 'role', 'undo', 'seenSince', 'licSeen']);
-  const REFS = { 'ref:tds': 'TDS_DATA', 'ref:pvhist': 'PVHIST', 'ref:hhist': 'HHIST', 'ref:hdntpl': 'HDN_TPL', 'ref:fixes': 'REF_FIX' };
+  const REFS = { 'ref:tds': 'TDS_DATA', 'ref:pvhist': 'PVHIST', 'ref:hhist': 'HHIST', 'ref:hdntpl': 'HDN_TPL', 'ref:fixes': 'REF_FIX', 'ref:statshist': 'STATS_HIST' };
   const jget = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
