@@ -2935,7 +2935,7 @@ const vKey = v => v.sens === 'A' || v.sens === 'R' ? v.ha || v.hd : v.hd || v.ha
 // journée locale → mouvements dont l'heure UTC tombe dans cette journée (ex. UTC−10 : 10:00 UTC → 10:00 UTC le lendemain)
 function volsOfDay(dLoc) {
   const off = -SITE.utcOff * 60, d1 = E.addDays(dLoc, 1), out = [];
-  for (const d of [dLoc, d1]) for (const v of S.vols[d] || []) { const m = vMin(vKey(v)); const ok = m == null ? d === dLoc : (d === dLoc ? m >= off : m < off); if (ok) out.push(v); }
+  for (const d of [dLoc, d1]) for (const v of S.vols[d] || []) { const m = vMin(vKey(v)); const ok = m == null ? (v.jour ? v.jour === dLoc : d === dLoc) : (d === dLoc ? m >= off : m < off); if (ok) out.push(v); }
   return out.sort((a, b) => ((a.d + (vKey(a) || '')) > (b.d + (vKey(b) || '')) ? 1 : -1));
 }
 // tous les mouvements d'un mois (UTC), archives comprises
@@ -3115,7 +3115,7 @@ function volsSetReal(dk, id, raw) {
   if (!s) t = vNowUTC().t; else { const p = s.padStart(4, '0'); if (s.length < 3 || +p.slice(0, 2) > 23 || +p.slice(2) > 59) return toast('Heure à taper comme 1803 ou 18:03'); t = p.slice(0, 2) + ':' + p.slice(2); }
   // vol local : 1er appui = décollage (le vol reste en cours), 2e appui = atterrissage
   if ((v.sens === 'L' || v.sens === 'T') && v.rd) { v.ha = t; if (v.hd && t < v.hd) v.da = E.addDays(v.d, 1); else delete v.da; delete v.prev; v.by = S.user; v.at = stamp(); save(); render(); return toast(`${v.cs || v.reg} : ${v.sens === 'T' ? 'sorti' : 'atterri'} à ${t} UTC`); }
-  const plan = Date.parse(v.d + 'T' + (vKey(v) || t) + ':00Z');
+  const plan = vKey(v) ? Date.parse(v.d + 'T' + vKey(v) + ':00Z') : Date.parse((v.jour ? vUTCDate(v.jour, t) : v.d) + 'T' + t + ':00Z');   // vol sans heure : sa journée locale décide du jour UTC
   // jour UTC le plus proche de l'heure prévue (vol qui passe minuit UTC)
   const d = [E.addDays(v.d, -1), v.d, E.addDays(v.d, 1)].sort((x, y) => Math.abs(Date.parse(x + 'T' + t + ':00Z') - plan) - Math.abs(Date.parse(y + 'T' + t + ':00Z') - plan))[0];
   const gap = Math.round(Math.abs(Date.parse(d + 'T' + t + ':00Z') - plan) / 60000);
@@ -3684,7 +3684,7 @@ function vLocCount(a) {
     <div class="vlocp" id="vlocp">${prev(1)}</div><p class="note">Ensuite, touche « Maintenant » sur chaque vol local au décollage puis à l'atterrissage, et sur le départ quand il part.</p>`, fd => {
       const n = Math.max(0, Math.min(9, +fd.n || 0)), base = { d: a.d, reg: a.reg, cs: a.cs, comp: a.comp, typ: a.typ, mtow: a.mtow, fr: a.fr, com: a.com, tag: 0, prev: 1, hd: '', ha: '', by: S.user, at: stamp() };
       const L = S.vols[a.d] ||= [];
-      for (let k = 0; k < n; k++) L.push(Object.assign({}, base, { id: uid(), sens: 'L', from: OACI, to: OACI }));
+      for (let k = 0; k < n; k++) L.push(Object.assign({}, base, { id: uid(), sens: 'L', jour: vJour(a), from: OACI, to: OACI }));
       L.push(Object.assign({}, base, { id: uid(), sens: 'D', jour: vJour(a), from: OACI, to: vAD(dest) || '' }));
       save(); render(); toast(n ? `${n} vol${n > 1 ? 's' : ''} loca${n > 1 ? 'ux' : 'l'} et le départ préparés` : 'Départ préparé'); }, '', 'Préparer les vols');
   document.querySelectorAll('.vlocn input').forEach(i => i.addEventListener('change', () => { document.getElementById('vlocp').innerHTML = prev(+i.value); }));
@@ -3697,7 +3697,7 @@ function vRestore(pred) { const back = (S.vcorb || []).filter(pred); let n = 0;
   for (const x of back) { const L = S.vols[x.v.d] ||= []; if (!L.some(y => y.id === x.v.id)) { L.push(x.v); n++; } }
   S.vcorb = (S.vcorb || []).filter(x => !pred(x)); save(); render(); return n; }
 function vCorbDay(dLoc) { const off = -SITE.utcOff * 60, d1 = E.addDays(dLoc, 1);
-  return (S.vcorb || []).filter(x => { const v = x.v, m = vMin(vKey(v)); return v.d === dLoc ? (m == null || m >= off) : v.d === d1 && m != null && m < off; }); }
+  return (S.vcorb || []).filter(x => { const v = x.v, m = vMin(vKey(v)); return m == null ? (v.jour ? v.jour === dLoc : v.d === dLoc) : v.d === dLoc ? m >= off : v.d === d1 && m < off; }); }
 function vUndoToast(msg, lot) { document.querySelectorAll('.toast.undo').forEach(t => t.remove());
   const t = document.createElement('div'); t.className = 'toast undo'; t.innerHTML = `<span>${esc(msg)}</span><button type="button">Annuler</button>`; document.body.append(t);
   t.querySelector('button').onclick = () => { const n = vRestore(x => x.lot === lot); t.remove(); toast(n ? `${n} vol${n > 1 ? 's' : ''} restauré${n > 1 ? 's' : ''}` : 'Déjà restauré'); };
