@@ -367,8 +367,12 @@ function volEdit(v, sens, tpl) {
     if (!fd.prev) delete n.prev; delete n.apL;
     if (fd._hors) { n.from = (fd.ad || '').toUpperCase().trim(); n.to = (fd.ad2 || '').toUpperCase().trim(); delete n.ship; delete n.shipD; delete n.shipA; if (fd.shipd === '1' && vAD(n.from) === 'SHIP') n.shipD = 1; if (fd.shipa === '1' && vAD(n.to) === 'SHIP') n.shipA = 1; }
     if (sens === 'L' || sens === 'T' || fd._hors) { if (fd.d2 && fd.d2 !== n.d) n.da = fd.d2; else delete n.da; if (h && !h2) { n.prev = 1; n.rd = 1; } else if (h && h2) { delete n.rd; } } else { delete n.da; delete n.rd; }
+    // arrivée prévue retardée dans le formulaire : comme au clic droit, le départ prévu du même passage au sol recule d'autant (jamais un départ réel, jamais si l'arrivée avance)
+    let spD = null, dmn = 0;
+    if (!isNew && v.prev && v.sens === 'A' && n.sens === 'A' && vKey(v) && vKey(n)) { dmn = Math.round((Date.parse(n.d + 'T' + vKey(n) + ':00Z') - Date.parse(v.d + 'T' + vKey(v) + ':00Z')) / 60000);
+      if (dmn > 0 && dmn < 1440) { const pr = vPair(v); if (pr && pr.prev && vKey(pr)) spD = pr; } }
     if (!isNew) S.vols[v.d] = (S.vols[v.d] || []).filter(x => x.id !== v.id);
-    if (isNew) n.ponct = 1; (S.vols[n.d] ||= []).push(n); learnAvion(n); save(); render(); toast(fd._hors ? `Enregistré comme ${VSENS[sens].charAt(0).toLowerCase() + VSENS[sens].slice(1)}` : tpl && tpl.apL ? 'Vol local enregistré' : tpl ? 'Départ prévu enregistré' : isNew ? 'Vol enregistré' : 'Vol modifié');
+    if (isNew) n.ponct = 1; (S.vols[n.d] ||= []).push(n); if (spD) vShift(spD, dmn); learnAvion(n); save(); render(); toast(fd._hors ? `Enregistré comme ${VSENS[sens].charAt(0).toLowerCase() + VSENS[sens].slice(1)}` : tpl && tpl.apL ? 'Vol local enregistré' : tpl ? 'Départ prévu enregistré' : isNew ? 'Vol enregistré' : spD ? `Vol modifié · départ ${spD.cs || ''} décalé de ${dmn} min, prévu à ${vKey(spD)} UTC` : 'Vol modifié');
     // arrivée ponctuelle : on propose tout de suite son départ, pré-rempli
     if (isNew && !tpl && sens === 'A' && fd.locs) setTimeout(() => vLocCount(n), 350);
     else if (isNew && !tpl && sens === 'A') setTimeout(() => volEdit(null, 'D', { id: uid(), d: n.d, jour: vJour(n), sens: 'D', hd: '', ha: '', reg: n.reg, cs: n.cs, comp: n.comp, typ: n.typ, mtow: n.mtow, from: OACI, to: n.from, fr: n.fr, com: n.com, tag: 0, prev: 1 }), 350);
@@ -837,7 +841,11 @@ document.addEventListener('click', e => {
   const v = vFind(m.dataset.id); vCtxClose(); if (!v) return;
   if (a === 'now') return volsSetReal(v.d, v.id, '');
   if (a === 'at') return modal(`${esc(v.cs || v.reg)} · heure réelle`, `<label for="vca_h">Heure UTC</label><input id="vca_h" name="h" inputmode="numeric" placeholder="1803 ou 18:03" autofocus>`, fd => { close(); volsSetReal(v.d, v.id, fd.h || ''); }, '', 'Enregistrer');
-  if (/^[+-]\d+$/.test(a)) { const n = +a; vShift(v, n); save(); render(); return toast(`${v.cs || v.reg} : ${n > 0 ? 'retardé' : 'avancé'} de ${Math.abs(n)} min, prévu à ${vKey(v)} UTC`); }
+  if (/^[+-]\d+$/.test(a)) { const n = +a;
+    // arrivée retardée : le départ prévu du même passage au sol est décalé d'autant (temps d'escale conservé) ; jamais un départ déjà réel, jamais quand l'arrivée est avancée
+    const pr = n > 0 && v.sens === 'A' ? vPair(v) : null, sp = pr && pr.prev && vKey(pr) ? pr : null;
+    vShift(v, n); if (sp) vShift(sp, n); save(); render();
+    return toast(`${v.cs || v.reg} : ${v.sens === 'A' ? 'arrivée' : v.sens === 'D' ? 'départ' : 'vol'} ${n > 0 ? 'retardé' : 'avancé'}${v.sens === 'A' ? 'e' : ''} de ${Math.abs(n)} min, prévu${v.sens === 'A' ? 'e' : ''} à ${vKey(v)} UTC${sp ? ` · départ ${sp.cs || ''} décalé à ${vKey(sp)} UTC` : ''}`); }
   if (a[0] === 'p') { const pr = vPair(v); for (const x of [v, pr].filter(Boolean)) { x.poste = a.slice(1); x.by = S.user; x.at = stamp(); } save(); render(); return toast(`${v.reg || v.cs} : poste ${v.poste}`); }
   if (a === 'edit') return volEdit(v);
   if (a === 'strip') { const pr = vPair(v); vSel = new Set([v.id].concat(pr ? [pr.id] : [])); vStripF = 'sel'; vStripsOpen(); return; }
