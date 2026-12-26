@@ -62,7 +62,7 @@ function tdsCards() {
     return `<div class="tcard st-${st}${propEdit === doc.id ? ' open' : ''}"><div class="tc-h"><b>${esc(doc.ref)}</b><span class="tv">${esc(v)}</span>${now}</div>
       <div class="tc-d">${shortDate(doc.from)} → ${shortDate(end)}${doc.maj ? ` · MAJ ${esc(doc.maj)}` : ''}</div>
       ${stepper(doc, isProp, st)}${isProp && st === 'draft' ? (() => { const due = v0Due(doc.from), l = daysBetween(todayISO(), due); return `<div class="tc-s ${l <= 14 ? 'todo' : ''}">⏰ V0 à envoyer avant le ${shortDate(due)}${l < 0 ? ' · en retard' : ` · dans ${l} j`}</div>`; })() : ''}${isProp && st === 'prop' ? (() => { const d7 = E.addDays(doc.v0At || todayISO(), 7), dm = valDue(doc.from), due = d7 < dm ? d7 : dm, l = daysBetween(todayISO(), due); return `<div class="tc-s ${l <= 2 ? 'todo' : ''}">⏰ À valider avant le ${shortDate(due)}${l < 0 ? ' · en retard' : ` · dans ${l} j`} (ou dès que tout le monde est d'accord)${doc.v0Rev ? ` · V0 modifiée ${doc.v0Rev} fois` : ''}</div>`; })() : ''}
-      ${is.length ? `<details class="tc-r ko tc-rd"><summary>✗ ${is.length} point${is.length > 1 ? 's' : ''} à revoir <span class="note">· voir le détail</span></summary><ul class="rules">${is.slice(0, 40).map(x => `<li class="ko">✗ ${shortDate(x.dt)} · ${esc(x.msg)}</li>`).join('')}${is.length > 40 ? `<li class="note">+${is.length - 40} autres</li>` : ''}</ul></details>` : '<div class="tc-r ok">✓ Règles respectées</div>'}
+      ${is.length ? auditBox(is) : '<div class="tc-r ok">✓ Règles respectées</div>'}
       ${isProp && st === 'prop' ? `<div class="tc-a">Avis : ${AV(doc)}</div>` : ''}${isProp && st === 'prop' ? (() => { const rq = reqsOf(doc), open = rq.filter(x => !x.done); return rq.length ? `<div class="tc-rq"><b>${open.length ? open.length + ' demande(s) de modification' : 'Demandes de modification traitées'}</b>${rq.map(x => `<div class="${x.done ? 'done' : ''}">${triTag(x.who)} ${esc(reqText(x.r))}${x.done ? ' <em class="rqok">traitée</em>' : ''}</div>`).join('')}${open.length ? `<button type="button" data-rqgo="${doc.id}|${Math.floor(daysBetween(doc.from, open[0].r.dt) / 7)}">Voir sur le TdS</button>` : ''}</div>` : ''; })() : ''}${sentLine(doc, isProp, st)}
       <div class="acts">${acts}</div></div>`;
   }).join('');
@@ -96,3 +96,38 @@ document.addEventListener('submit', e => {
 });
 
 
+
+// ---------- points à revoir d'un TdS : regroupés par règle, une ligne par contrôleur, avec les périodes exactes
+const WDF = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const dList = ds => { const g = {}; for (const d of ds) (g[d.slice(5, 7)] ||= []).push(d.slice(8)); const parts = Object.entries(g).map(([m, xs]) => xs.join(', ') + '/' + m); return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' et ' + parts.at(-1) : parts[0]; };
+const dLong = dt => WDF[dow(dt)] + ' ' + shortDate(dt);
+function win7(tri, dt, eff) { // périodes de 7 jours contenant dt où la limite est dépassée
+  const out = [];
+  for (let s = -6; s <= 0; s++) { const a = E.addDays(dt, s); let tot = 0; const vs = [];
+    for (let k = 0; k < 7; k++) { const d = E.addDays(a, k), c = (ctrlsWith(d) || []).find(y => y.tri === tri); if (c) { const l = vacLen(c); tot += eff ? l + 15 : l; vs.push(d); } }
+    if (tot > (eff ? MAX_EFF7 : MAX_VAC7)) out.push({ a, b: E.addDays(a, 6), tot, vs }); }
+  return out;
+}
+function auditGroups(issues) {
+  const G = new Map(), add = (key, x) => (G.get(key) || G.set(key, { key, items: [] }).get(key)).items.push(x);
+  for (const x of issues) { let m = /^([A-Z]{2,4}) : .*? de vacations sur 7 jours glissants/.exec(x.msg);
+    if (m) { add('vac7', Object.assign({ tri: m[1] }, x)); continue; }
+    m = /^([A-Z]{2,4}) : .*? de travail effectif sur 7 jours glissants/.exec(x.msg); if (m) { add('eff7', Object.assign({ tri: m[1] }, x)); continue; }
+    const tri = (/^([A-Z]{2,4}) : /.exec(x.msg) || [])[1] || '';
+    add('o:' + x.msg.replace(/^[A-Z]{2,4} : /, '').replace(/\d+([,.]\d+)?( h \d+)?/g, '#'), Object.assign({ tri }, x)); }
+  return [...G.values()];
+}
+function auditBox(is) {
+  const gs = auditGroups(is), conf = '<span class="aconf">à confirmer</span>';
+  const card = g => {
+    if (g.key === 'vac7' || g.key === 'eff7') { const eff = g.key === 'eff7', lim = eff ? MAX_EFF7 : MAX_VAC7, byT = {};
+      for (const x of g.items) for (const w of win7(x.tri, x.dt, eff)) (byT[x.tri] ||= new Map()).set(w.a, w);
+      const rows = Object.entries(byT).map(([tri, m]) => { const ws = [...m.values()].sort((p, q) => p.a < q.a ? -1 : 1), worst = Math.max(...ws.map(w => w.tot));
+        return `<div class="arow" data-godoc="${ws[0].a}"><div class="al">${triTag(tri)} <b>${D(worst)}</b> <span class="ax">+${D(worst - lim)}</span></div>${ws.slice(0, 3).map(w => `<div class="ad">du ${dLong(w.a)} au ${dLong(w.b)} · ${w.vs.length} vacation${w.vs.length > 1 ? 's' : ''} : ${dList(w.vs)}${ws.length > 1 ? ' · ' + D(w.tot) : ''}</div>`).join('')}${ws.length > 3 ? `<div class="ad">et ${ws.length - 3} autre${ws.length > 4 ? 's' : ''} période${ws.length > 4 ? 's' : ''}</div>` : ''}</div>`; }).join('');
+      return `<div class="arule"><div class="at">${eff ? 'Travail effectif sur 7 jours glissants : 48 h maximum' : 'Vacations sur 7 jours glissants : 44 h maximum'} ${conf}</div><div class="as">Arrêté du 08/07/2024, art. 25${eff ? ' · pauses et relève comprises' : ' · hors forfait de relève'}</div>${rows}</div>`; }
+    const f = g.items[0], parts = f.msg.replace(/^[A-Z]{2,4} : /, '').split(' · '), byT = {};
+    for (const x of g.items) (byT[x.tri || '—'] ||= []).push(x);
+    return `<div class="arule"><div class="at">${esc(cap(parts[0].replace(/\d+([,.]\d+)?( h \d+)?/g, '…')))}</div>${parts[1] ? `<div class="as">${esc(cap(parts.slice(1).join(' · ')))}</div>` : ''}${Object.entries(byT).map(([tri, xs]) => `<div class="arow" data-godoc="${xs[0].dt}"><div class="al">${tri !== '—' ? triTag(tri) : ''}</div>${xs.slice(0, 4).map(x => `<div class="ad">${esc(dLong(x.dt))} · ${esc(x.msg.replace(/^[A-Z]{2,4} : /, '').split(' · ')[0])}</div>`).join('')}${xs.length > 4 ? `<div class="ad">et ${xs.length - 4} autre${xs.length > 5 ? 's' : ''} jour${xs.length > 5 ? 's' : ''}</div>` : ''}</div>`).join('')}</div>`;
+  };
+  return `<details class="tc-r ko tc-rd"><summary>✗ ${gs.length} règle${gs.length > 1 ? 's' : ''} non respectée${gs.length > 1 ? 's' : ''} <span class="note">· voir le détail</span></summary>${gs.map(card).join('')}<p class="note">Touche une ligne pour ouvrir le TdS à ce jour-là.</p></details>`;
+}
