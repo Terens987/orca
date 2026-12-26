@@ -27,7 +27,7 @@ async function extRead(f) {
   try {
     const name = f.name || '', buf = await f.arrayBuffer(), u8 = new Uint8Array(buf);
     if (/\.pdf$/i.test(name) || f.type === 'application/pdf') {
-      const lib = await loadPdfJs(), doc = await lib.getDocument({ data: u8 }).promise; let lines = [];
+      const lib = await loadPdfJs(), doc = await lib.getDocument({ data: u8, isEvalSupported: false }).promise; let lines = [];
       for (let p = 1; p <= doc.numPages; p++) { const tc = await (await doc.getPage(p)).getTextContent(); lines = lines.concat(VolsProg.linesFromItems(tc.items)); }
       return XN.isNotif(lines.join('\n')) ? { lines, rows: null, name } : null;
     }

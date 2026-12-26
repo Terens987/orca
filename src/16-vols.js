@@ -614,7 +614,7 @@ async function vAnalyse(f) {
   const r = { f, name: f.name, kind: null };
   try {
     if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
-      const lib = await loadPdfJs(), doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; let items = [], lines = [];
+      const lib = await loadPdfJs(), doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise; let items = [], lines = [];
       for (let p = 1; p <= doc.numPages; p++) { const pg = await doc.getPage(p), H = pg.getViewport({ scale: 1 }).height, tc = await pg.getTextContent();
         lines = lines.concat(VolsProg.linesFromItems(tc.items)); items = items.concat(tc.items.filter(i => i.str.trim()).map(i => ({ x: i.transform[4], top: H - i.transform[5] + (p - 1) * 10000, s: i.str }))); }
       const p = VolsProg.parseProgramme(lines, OACI, SITE.utcOff); if (!p.err && p.vols.length) return vProgRes(r, p);
