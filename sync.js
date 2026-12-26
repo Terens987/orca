@@ -3,7 +3,7 @@
    les modifications locales sont envoyées et celles des collègues récupérées. Rien n'est perdu hors ligne. */
 (function () {
   const CFG = window.ORCA_CFG;
-  const LS = { auth: 'orca.auth', prof: 'orca.profile', shadow: 'orca.shadow', last: 'orca.lastPull', log: 'orca.synclog', state: 'cabb.v1' };
+  const LS = { auth: 'orca.auth', prof: 'orca.profile', shadow: 'orca.shadow', last: 'orca.lastPull', log: 'orca.synclog', state: 'cabb.v1', owner: 'orca.owner' };
   const LOCAL_ONLY = new Set(['v', 'user', 'role', 'undo', 'seenSince', 'licSeen']);
   const REFS = { 'ref:tds': 'TDS_DATA', 'ref:pvhist': 'PVHIST', 'ref:hhist': 'HHIST', 'ref:hdntpl': 'HDN_TPL', 'ref:fixes': 'REF_FIX', 'ref:statshist': 'STATS_HIST' };
   const jget = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -148,6 +148,15 @@
     const r = await api('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password }) });
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.msg || j.message || 'Mot de passe refusé'); }
   }
+  // efface tout ce qu'ORCA garde sur cet appareil : état, documents synchronisés, données de référence (sauf la préférence d'affichage du menu)
+  const DATA_KEYS = () => [LS.shadow, LS.last, LS.state, LS.log, LS.owner, 'orca.hv2'];
+  async function wipeData() {
+    DATA_KEYS().forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
+    try { const db = await idb(); await new Promise(res => { const t = db.transaction(['refs', 'base'], 'readwrite'); t.objectStore('refs').clear(); t.objectStore('base').clear(); t.oncomplete = res; t.onerror = res; t.onabort = res; }); db.close(); } catch (e) { }
+  }
+  async function leave() { clearTimeout(timer); logout(); await wipeData(); location.reload(); }
+  // modifications d'une copie locale qui ne sont pas encore dans la base (l'appli n'est pas encore chargée)
+  const unsentOf = S => { const enc = encode(S); let n = 0; for (const k in enc) { const h = hash(canon(enc[k])); if (h !== shadow[k] && shadow[k] !== 'refused:' + h) n++; } return n; };
   function logout(silent) {
     if (!silent && navigator.onLine && auth) fetch(CFG.url + '/auth/v1/logout', { method: 'POST', headers: H(auth.access_token) }).catch(() => { });
     auth = null; profile = null;
@@ -235,8 +244,8 @@
     for (const k in enc) { const h = hash(canon(enc[k])); if (h !== shadow[k] && shadow[k] !== 'refused:' + h) rows.push({ k, h, row: { site: site(), key: k, data: enc[k], deleted: false } }); }
     const dels = []; for (const k in shadow) if (!(k in enc) && !k.startsWith('ref:') && shadow[k] !== 'x' && !String(shadow[k]).startsWith('refused:')) dels.push(k);
     // garde-fou : un appareil dont la mémoire locale a été vidée ne doit jamais effacer la base. Plus de 3 documents supprimés d'un coup
-    // (journées de vols, PV, heures…) sans action explicite (reprise STATADS) → rien n'est supprimé, la version de la base est remise sur l'appareil.
-    const bulkOk = window.ORCA_BULKDEL && Date.now() - window.ORCA_BULKDEL < 120000, blocked = dels.length > 3 && !bulkOk ? dels : [];
+    // (journées de vols, PV, heures…) → rien n'est supprimé, la version de la base est remise sur l'appareil.
+    const blocked = dels.length > 3 ? dels : [];
     for (const k of dels) if (!blocked.includes(k)) rows.push({ k, h: 'x', row: { site: site(), key: k, data: null, deleted: true } });
     const sent = [], refused = [];
     for (let i = 0; i < rows.length; i += 40) {
@@ -384,7 +393,7 @@
       if (e.target.closest('[data-oout]')) {
         const n = pending();
         if (n && !confirm(`${n} modification(s) ne sont pas encore envoyées et seront perdues sur cet appareil. Se déconnecter quand même ?`)) return;
-        logout(); [LS.shadow, LS.last, LS.state, LS.log].forEach(k => localStorage.removeItem(k)); location.reload();
+        return leave();
       }
     });
   }
@@ -468,10 +477,10 @@
     const head = `<div class="orca-brand"><img src="icon.svg" alt=""><div><b>ORCA</b><span>Organisation des Ressources du Contrôle Aérien</span></div></div>`;
     if (kind === 'pending') {
       o.innerHTML = `<div class="orca-card">${head}<h2>Compte en attente</h2><p>Ton compte <b>${esc(auth && auth.user && auth.user.email)}</b> est créé. Le chef CA doit maintenant le valider et lui associer ton trigramme.</p><div class="orca-acts"><button class="pri" data-ore>Vérifier à nouveau</button><button data-oout>Se déconnecter</button></div></div>`;
-      o.addEventListener('click', e => { if (e.target.closest('[data-ore]')) location.reload(); if (e.target.closest('[data-oout]')) { logout(); location.reload(); } });
+      o.addEventListener('click', e => { if (e.target.closest('[data-ore]')) location.reload(); if (e.target.closest('[data-oout]')) leave(); });
     } else if (kind === 'seed') {
       o.innerHTML = `<div class="orca-card">${head}<h2>Initialiser la base</h2><p>Bienvenue ! La base de ce terrain est vide. Importe le fichier d'amorçage <b>ORCA-amorcage-NTTB.json</b> (historique, TdS de référence, licences). C'est à faire une seule fois.</p><div class="orca-acts"><button class="pri" data-oimp>Importer le fichier</button><button data-oout>Se déconnecter</button></div></div>`;
-      o.addEventListener('click', e => { if (e.target.closest('[data-oimp]')) importFile(); if (e.target.closest('[data-oout]')) { logout(); location.reload(); } });
+      o.addEventListener('click', e => { if (e.target.closest('[data-oimp]')) importFile(); if (e.target.closest('[data-oout]')) leave(); });
     } else if (kind === 'msg') {
       o.innerHTML = `<div class="orca-card">${head}<p>${msg}</p><div class="orca-acts"><button class="pri" data-ore>Réessayer</button></div></div>`;
       o.addEventListener('click', e => { if (e.target.closest('[data-ore]')) location.reload(); });
@@ -525,7 +534,10 @@
     if (profile.status === 'pending') return gate('pending');
     if (profile.status !== 'active') return gate('msg', 'Ce compte est désactivé. Contacte le chef CA.');
     // données de l'appli : récupère la dernière version avant de démarrer (si réseau)
-    const S = jget(LS.state, {});
+    // poste partagé : la copie locale d'un autre compte est effacée, sauf si elle contient des saisies pas encore envoyées
+    const own = jget(LS.owner, null), S = jget(LS.state, {});
+    if (own && own.id && auth && auth.user && own.id !== auth.user.id && !unsentOf(S)) { await wipeData(); jset(LS.owner, { id: auth.user.id, tri: profile.tri }); return location.reload(); }
+    if (auth && auth.user && (!own || own.id === auth.user.id)) jset(LS.owner, { id: auth.user.id, tri: profile.tri });
     const firstTime = !lastPull;
     // copie locale incomplète (mémoire du navigateur pleine : l'état n'a pas pu être enregistré alors que la liste des documents synchronisés, elle, l'a été) :
     // les documents connus mais absents de cette copie sont repris dans la base, jamais considérés comme supprimés

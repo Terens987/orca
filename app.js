@@ -3784,26 +3784,6 @@ async function volsStatAdd(st) {
   for (const v of add) if (v.reg) learnAvion(v);
   save(); render(); toast(`Fichier STATADS : ${vPl(n, 'mouvement ajouté', 'mouvements ajoutés')}`);
 }
-// ---------- reprise de l'historique STATADS : mois passés en archives (lecture seule), mois en cours et précédent modifiables
-async function volsImportStatads(file) {
-  if (!isChef()) return toast('Réservé au chef CA');
-  if (!window.ORCA || !ORCA.putRef || !ORCA.online()) return toast('Il faut être connecté à internet pour importer l\'historique');
-  const txt = new TextDecoder('windows-1252').decode(await file.arrayBuffer()), rows = VolsProg.parseStatads(txt);
-  if (!rows.length) return toast('Aucun vol reconnu dans ce fichier');
-  const t = todayISO(), p = new Date(+t.slice(0, 4), +t.slice(5, 7) - 2, 1), live = p.getFullYear() + '-' + pad(p.getMonth() + 1);   // depuis le mois précédent : modifiable
-  const byM = {}; for (const v of rows) (byM[v.d.slice(0, 7)] ||= []).push(v);
-  const archM = Object.keys(byM).filter(m => m < live).sort(), liveM = Object.keys(byM).filter(m => m >= live);
-  ask('Reprendre l\'historique STATADS ?', `${rows.length} mouvements : ${archM.length} mois archivés (lecture seule) et ${liveM.join(', ')} modifiables dans ORCA. Les mois déjà repris sont remplacés ; le parc aérien est complété.`, 'Importer', async () => {
-    close(); let n = 0; window.ORCA_BULKDEL = Date.now();   // reprise explicite : la synchro peut remplacer ces mois en bloc
-    try {
-      for (const m of archM) { await ORCA.putRef('ref:volsarch:' + m, byM[m].map(v => [v.d, v.hd, v.reg, v.cs, v.comp, v.typ, v.mtow, v.from, v.to, v.ha, vForceI(v.typ, v.comp) ? 'I' : v.fr, v.com, v.prev ? 999 : v.tag, v.sens])); n++; toast(`Archives : ${n}/${archM.length} mois envoyés…`); }
-    } catch (err) { return toast('Envoi des archives refusé : il faut un compte chef CA et du réseau'); }
-    for (const m of liveM) { for (const d of Object.keys(S.vols)) if (d.slice(0, 7) === m) delete S.vols[d];
-      for (const v of byM[m]) { const x = Object.assign({ id: uid() }, v, { from: vAD(v.from), to: vAD(v.to) }); vJ(x); if (x.tag === 999) { x.tag = 0; x.prev = 1; } (S.vols[x.d] ||= []).push(x); } }
-    for (const v of rows) if (v.reg) learnAvion(v);
-    save(); render(); toast(`Historique repris : ${rows.length} mouvements`);
-  });
-}
 // à faire : bilan des vols du mois précédent
 function volsTodo() { const t = todayISO(), p = new Date(+t.slice(0, 4), +t.slice(5, 7) - 2, 1), ym = p.getFullYear() + '-' + pad(p.getMonth() + 1); return vMonths().includes(ym) && !((S.sent || {})[ym] || {}).stat ? ym : null; }
 
