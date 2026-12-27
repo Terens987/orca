@@ -342,3 +342,4 @@ body.nd #orca-pill{bottom:calc(90px + env(safe-area-inset-bottom))}
 @media(max-width:560px){.nd .atst tr{grid-template-columns:86px minmax(0,1fr) auto}.nd .atst td:nth-child(2){grid-column:1/4}.nd .atst td:nth-child(5){grid-column:1/4;justify-self:end}.nd .kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}.nd .kpis .kpi{padding:12px 14px}.nd .kpis .kpi span{font-size:12px}}
 .nd .ped .pday .pair{gap:8px}
 @media(max-width:700px){.nd .wcol .wn{width:100%;flex:none}.nd .wcol .wn span{white-space:nowrap}.nd .pcol.wcol{flex-wrap:wrap}}
+.nd .stg{overflow:visible}@media(max-width:560px){.nd .stg text{font-size:15px}}
