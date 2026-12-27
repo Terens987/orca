@@ -1104,8 +1104,11 @@ document.addEventListener('click', e => {
 // =====================================================================
 // RÉGLAGES
 // =====================================================================
+// une fiche par contrôleur, repliée : on l'ouvre pour la modifier (plusieurs fiches peuvent être ouvertes à la fois)
+const rOpen = new Set();
+document.addEventListener('toggle', e => { const c = e.target; if (!c.classList || !c.classList.contains('rrow')) return; const t = c.querySelector('.r-tri').value; if (c.open) rOpen.add(t); else rOpen.delete(t); }, true);
 function rosterRow(r, i) {
-  return `<div class="card rrow"><header class="prof"><span class="av" style="background:${esc(r.color || '#555')}">${esc(r.tri || '?')}</span><div><b>${esc([r.first, r.last].filter(Boolean).join(' ') || 'Nouveau contrôleur')}</b><div class="note">${esc(roleLabel(r.tri))}${r.tri === S.user ? ' · connecté' : ''}</div></div><button type="button" class="ghost" data-delr aria-label="Supprimer ce contrôleur" style="margin-left:auto">✕</button></header><div class="fg" style="margin:0;align-items:end">
+  return `<details class="card rrow" ${!r.tri || rOpen.has(r.tri) ? 'open' : ''}><summary class="prof"><span class="av" style="background:${esc(r.color || '#555')}">${esc(r.tri || '?')}</span><div><b>${esc([r.first, r.last].filter(Boolean).join(' ') || 'Nouveau contrôleur')}</b><div class="note">${esc(roleLabel(r.tri))}${r.tri === S.user ? ' · connecté' : ''}</div></div>${r.isp ? '<span class="chip">ISP</span>' : ''}<svg class="rchev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="fg rfg">
   <div><label for="rt${i}">Trigramme</label><input id="rt${i}" class="r-tri" maxlength="3" value="${esc(r.tri)}" autocapitalize="characters"></div>
   <div><label for="rf${i}">Prénom</label><input id="rf${i}" class="r-first" value="${esc(r.first)}"></div>
   <div><label for="rl${i}">Nom</label><input id="rl${i}" class="r-last" value="${esc(r.last)}"></div>
@@ -1118,7 +1121,7 @@ function rosterRow(r, i) {
   <div><label class="chk" style="padding:9px 0"><input type="checkbox" class="r-isp" ${r.isp ? 'checked' : ''}> ISP (instructeur)</label></div>
   <div><label for="rw${i}">Congés (sem.)</label><input id="rw${i}" class="r-cw" inputmode="decimal" value="${esc(r.cw ?? '')}" placeholder="à saisir"></div>
   <div><label for="rr${i}">Reliquat (jours)</label><input id="rr${i}" class="r-rel" inputmode="numeric" value="${esc(r.rel ?? '')}" placeholder="0"></div>
-</div></div>`;
+</div><div class="acts"><button type="button" class="danger" data-delr>Retirer ce contrôleur</button></div></details>`;
 }
 function viewSet() {
   const can = isChef();
@@ -1126,12 +1129,12 @@ function viewSet() {
   <div class="box"><h2>Mon compte</h2><div class="fg"><div><label>Trigramme</label><div style="padding:9px 0">${S.user ? triTag(S.user) + ' ' + esc(nameOf(S.user)) : '—'}</div></div>
   <div><label>Rôle</label><div style="padding:9px 0"><b>${S.user ? esc(roleLabel(S.user)) : '—'}</b></div></div><div><label>E-mail</label><div style="padding:9px 0">${esc((window.ORCA && ORCA.email) || '—')}</div></div></div>
   <p class="note">Le trigramme et le rôle sont liés à ton compte ORCA (réglés par le chef CA). Le chef CA indiqué sur le TdS de la semaine reçoit aussi les droits de chef CA. Mot de passe et déconnexion : pastille de synchro en bas à droite.</p></div>
-  ${can ? `<div class="box"><h2>Contrôleurs</h2><p class="note">La couleur du trigramme est reprise partout : PV, vacations, TDS.</p><div class="vacs" id="rost">${S.roster.map((r, i) => rosterRow(r, i)).join('')}</div>
+  ${can ? `<div class="box setb"><h2>Contrôleurs</h2><p class="note">Touche un nom pour ouvrir sa fiche. La couleur du trigramme est reprise partout : PV, vacations, TDS.</p><div class="vacs" id="rost">${S.roster.map((r, i) => rosterRow(r, i)).join('')}</div>
   <div class="acts" style="margin-top:8px"><button type="button" id="addr">+ Ajouter un contrôleur</button></div>
   <h2 style="margin-top:14px">Compléments d'inspection</h2><label for="comps">Un par ligne</label><textarea id="comps" rows="3">${esc(S.comps.join('\n'))}</textarea>
   <h2 style="margin-top:14px">Lieux des vols hors aérodrome</h2><label for="lieux">Un par ligne : code ; nom ; dans la CTR (oui, non ou ? pour demander)</label><textarea id="lieux" rows="6">${esc(S.lieux != null ? S.lieux : (typeof LIEUX0 !== 'undefined' && LIEUX0[OACI]) || '')}</textarea>
   <h2 style="margin-top:14px">Essais du lundi</h2><label for="lundi">Un par ligne</label><textarea id="lundi" rows="3">${esc(S.lundi.join('\n'))}</textarea>
-  <div class="acts" style="margin-top:10px"><button class="pri" id="saveset">Enregistrer les réglages</button></div></div>` : '<div class="box note">Les listes (contrôleurs, compléments, essais du lundi) sont réglées par le chef CA.</div>'}
+  <div class="acts setsave"><button class="pri" id="saveset">Enregistrer les réglages</button></div></div>` : '<div class="box note">Les listes (contrôleurs, compléments, essais du lundi) sont réglées par le chef CA.</div>'}
   ${can ? extMailBox() : ''}
   <div class="box"><h2>Données</h2><p class="note">Les données sont gardées dans ce navigateur (utilisables hors ligne)${saveOk ? '' : ' (enregistrement actuellement impossible)'} et synchronisées avec la base ORCA dès qu'il y a du réseau : voir la pastille en bas de l'écran. L'export reste possible pour une sauvegarde.</p>
   <div class="acts"><button id="exp">Copier l'export</button><button id="imp">Importer…</button>${can && !window.ORCA ? '<button id="wipe">Tout effacer</button>' : ''}</div></div>`;
@@ -1937,10 +1940,10 @@ function todoHTML() {
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-oacct]') && window.ORCA && ORCA.accounts) { e.preventDefault(); ORCA.accounts(); } });
 function viewNOTIF() {
-  const ns = myNotifs(); const html = ns.map(n => `<div class="nwrap"><a class="notif${n.read.includes(S.user) ? '' : ' new'}" href="#${esc(n.link || 'notifs')}" data-nread="${n.id}"><span class="note">${esc(n.at)} · ${esc(n.by || '')}</span><div>${esc(n.text)}</div></a>${n.file && isChef() ? `<button type="button" class="nfile" data-nfile="${n.id}">Télécharger « ${esc(n.fname || 'document')} »</button>` : ''}<button type="button" class="ndel" data-ndel="${n.id}" aria-label="Supprimer cette notification" title="Supprimer">✕</button></div>`).join('');
+  const ns = myNotifs(); const html = ns.map(n => `<div class="nwrap"><a class="notif${n.read.includes(S.user) ? '' : ' new'}" href="#${esc(n.link || 'notifs')}" data-nread="${n.id}"><span class="note">${esc(/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(n.at || '') ? shortDate(n.at.slice(0, 10)) + ' à ' + n.at.slice(11, 16) : n.at)} · ${esc(n.by || '')}</span><div>${esc(n.text)}</div></a>${n.file && isChef() ? `<button type="button" class="nfile" data-nfile="${n.id}">Télécharger « ${esc(n.fname || 'document')} »</button>` : ''}<button type="button" class="ndel" data-ndel="${n.id}" aria-label="Supprimer cette notification" title="Supprimer">✕</button></div>`).join('');
   for (const n of ns) if (!n.read.includes(S.user)) n.read.push(S.user);
   save();
-  return `<div class="top"><h1>Notifications</h1>${S.user ? triTag(S.user) : ''}</div>${todoHTML()}<h2 class="ntit">Messages</h2>${ns.length ? '<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><button type="button" data-ndel="all">Tout supprimer</button></div>' : ''}<div class="notifs">${html || '<div class="empty">Aucune notification.</div>'}</div>`;
+  return `<div class="top"><h1>Notifications</h1>${S.user ? triTag(S.user) : ''}</div>${todoHTML()}<div class="nhead"><h2 class="ntit">Messages</h2>${ns.length ? '<button type="button" data-ndel="all">Tout supprimer</button>' : ''}</div><div class="notifs">${html || '<div class="empty">Aucune notification.</div>'}</div>`;
 }
 
 
@@ -4017,14 +4020,16 @@ function pvWeeks(n = 10) {
   return out;
 }
 function viewEXP() {
-  const ws = pvWeeks(), late = ws.filter(w => !w.sent);
+  const ws = pvWeeks(), late = ws.filter(w => !w.sent), done = ws.filter(w => w.sent);
+  const line = w => `<div class="expr ${w.sent ? 'ok' : 'todo'}"><div><b>${w.num}</b> <span class="note">semaine du ${shortDate(w.mon)} au ${shortDate(E.addDays(w.mon, 6))}</span></div>
+    <div class="note">${w.sent ? `✓ Envoyé le ${shortDate(w.next)}${w.sent.time ? ' à ' + esc(w.sent.time) : ''}${w.sent.by ? ' par ' + esc(w.sent.by) : ''}` : 'Pas encore envoyé'}</div>
+    <div class="acts"><button type="button" data-expx="${w.mon}">Télécharger (Excel)</button>${isChef() ? `<button type="button" class="${w.sent ? 'ghost' : 'pri'}" data-exps="${w.mon}">${w.sent ? 'Annuler l\'envoi' : 'Marquer envoyé'}</button>` : ''}</div></div>`;
   return `<div class="top"><h1>Envois aux subdivisions</h1></div>
   <div class="box"><h2>PV de la semaine</h2><p class="note">Chaque lundi, le PV de la semaine précédente part en Excel à la subdivision. Le contrôleur du lundi peut aussi l'envoyer depuis le PV du jour.</p>
-  <div class="expl">${ws.map(w => `<div class="expr ${w.sent ? 'ok' : 'todo'}"><div><b>${w.num}</b> <span class="note">semaine du ${shortDate(w.mon)} au ${shortDate(E.addDays(w.mon, 6))}</span></div>
-    <div class="note">${w.sent ? `✓ Envoyé le ${shortDate(w.next)}${w.sent.time ? ' à ' + esc(w.sent.time) : ''}${w.sent.by ? ' par ' + esc(w.sent.by) : ''}` : 'Pas encore envoyé'}</div>
-    <div class="acts"><button type="button" data-expx="${w.mon}">Télécharger (Excel)</button>${isChef() ? `<button type="button" class="${w.sent ? 'ghost' : 'pri'}" data-exps="${w.mon}">${w.sent ? 'Annuler l\'envoi' : 'Marquer envoyé'}</button>` : ''}</div></div>`).join('')}</div></div>
+  <div class="expl">${late.length ? late.map(line).join('') : '<p class="expok">✓ Tout est envoyé</p>'}</div>
+  ${done.length ? `<details class="expd"><summary>Déjà envoyés <span class="note">${done.length} sur les ${ws.length} dernières semaines</span></summary><div class="expl">${done.map(line).join('')}</div></details>` : ''}</div>
   ${licAll() ? rapportsHTML() : ''}
-  ${late.length ? '' : ''}`;
+`;
 }
 document.addEventListener('click', e => {
   const x = e.target.closest('[data-expx]'); if (x) { if (window.exportWeekXlsx) window.exportWeekXlsx(x.dataset.expx); return; }

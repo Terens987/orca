@@ -29,10 +29,10 @@ function todoHTML() {
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-oacct]') && window.ORCA && ORCA.accounts) { e.preventDefault(); ORCA.accounts(); } });
 function viewNOTIF() {
-  const ns = myNotifs(); const html = ns.map(n => `<div class="nwrap"><a class="notif${n.read.includes(S.user) ? '' : ' new'}" href="#${esc(n.link || 'notifs')}" data-nread="${n.id}"><span class="note">${esc(n.at)} · ${esc(n.by || '')}</span><div>${esc(n.text)}</div></a>${n.file && isChef() ? `<button type="button" class="nfile" data-nfile="${n.id}">Télécharger « ${esc(n.fname || 'document')} »</button>` : ''}<button type="button" class="ndel" data-ndel="${n.id}" aria-label="Supprimer cette notification" title="Supprimer">✕</button></div>`).join('');
+  const ns = myNotifs(); const html = ns.map(n => `<div class="nwrap"><a class="notif${n.read.includes(S.user) ? '' : ' new'}" href="#${esc(n.link || 'notifs')}" data-nread="${n.id}"><span class="note">${esc(/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(n.at || '') ? shortDate(n.at.slice(0, 10)) + ' à ' + n.at.slice(11, 16) : n.at)} · ${esc(n.by || '')}</span><div>${esc(n.text)}</div></a>${n.file && isChef() ? `<button type="button" class="nfile" data-nfile="${n.id}">Télécharger « ${esc(n.fname || 'document')} »</button>` : ''}<button type="button" class="ndel" data-ndel="${n.id}" aria-label="Supprimer cette notification" title="Supprimer">✕</button></div>`).join('');
   for (const n of ns) if (!n.read.includes(S.user)) n.read.push(S.user);
   save();
-  return `<div class="top"><h1>Notifications</h1>${S.user ? triTag(S.user) : ''}</div>${todoHTML()}<h2 class="ntit">Messages</h2>${ns.length ? '<div class="acts" style="justify-content:flex-end;margin-bottom:8px"><button type="button" data-ndel="all">Tout supprimer</button></div>' : ''}<div class="notifs">${html || '<div class="empty">Aucune notification.</div>'}</div>`;
+  return `<div class="top"><h1>Notifications</h1>${S.user ? triTag(S.user) : ''}</div>${todoHTML()}<div class="nhead"><h2 class="ntit">Messages</h2>${ns.length ? '<button type="button" data-ndel="all">Tout supprimer</button>' : ''}</div><div class="notifs">${html || '<div class="empty">Aucune notification.</div>'}</div>`;
 }
 
 
