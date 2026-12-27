@@ -28,6 +28,8 @@ async def main():
             if SHOT: await pg.screenshot(path=f'{SHOT}/hors_{n}.png')
         V = lambda i: pg.evaluate("i=>Object.values(window.CABB.S.vols).flat().find(x=>x.id===i)", i)
         async def valide(i): await pg.locator(f'#vr_{i} .fc-real button').click(); await pg.wait_for_timeout(150)
+        court = await pg.evaluate("document.querySelectorAll('.vft tr.todo').length"); await pg.click('[data-vtout]'); await pg.wait_for_timeout(150)
+        assert court < await pg.evaluate("document.querySelectorAll('.vft tr.todo').length")
         ids = await pg.evaluate("[...document.querySelectorAll('.vft tr[data-vedit]')].map(x=>x.id.slice(3))")
         assert ids[:4] == ['H1', 'H2', 'L1', 'H5'] and ids.index('H3') > ids.index('VT1'), ids
         t = await pg.locator('#vr_H1').inner_text(); assert 'En vol depuis 19:12' in t and 'Arrivé maintenant' in t and 'en retard' not in t, t

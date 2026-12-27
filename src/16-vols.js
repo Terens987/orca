@@ -116,13 +116,17 @@ function viewVOLS() {
   const lastOf = {}; for (const v of L) if (vKey(v) && v.reg) lastOf[v.reg] = Math.max(lastOf[v.reg] || 0, abs(v));
   const upK = v => vKey(v) ? abs(v) : (lastOf[v.reg] || 8.64e15) + (v.sens === 'D' ? 2 : 1);
   const up = todo.slice().sort((x, y) => vEnVol(y) - vEnVol(x) || upK(x) - upK(y) || L.indexOf(x) - L.indexOf(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
+  // liste « À venir » courte : en cours, en retard ou dans l'heure (3 vols au moins) ; le reste s'ouvre avec le bouton
+  const proche = v => vEnVol(v) || late(v) || (vKey(v) && abs(v) <= now + 3600000), court = isToday && !vSel && !vTout && up.length > 4;
+  const vus = court ? up.filter((v, i) => i < 3 || proche(v)) : up, reste = up.length - vus.length, derT = up.filter(v => vKey(v)).map(v => abs(v)).sort((a, b) => b - a)[0];
+  const plus = !isToday || vSel || (!reste && !vTout) || up.length <= 4 ? '' : `<button type="button" class="vplus" data-vtout aria-expanded="${!!vTout}">${reste ? `Voir ${reste > 1 ? `les ${reste} autres` : 'l\'autre'}${derT ? ', jusqu\'à ' + new Date(derT).toISOString().slice(11, 16) : ''}` : 'Réduire la liste'}</button>`;
   if (vSel && vSelDay !== vDate) vSel = null;
   const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Trajet</th><th class="c-usg">Expl.</th><th>Heure réelle</th><th></th></tr></thead>';
   const nRec = L.filter(v => v.src === 'copie' && v.prev).length, nPrev = L.filter(v => v.prev).length;
   const selBar = !L.length ? '' : vSel ? `<div class="vselt"><span class="chip" data-vsall="all">Tout cocher</span>${nRec ? `<span class="chip" data-vsall="rec">Vols recopiés (${nRec})</span>` : ''}${nPrev ? `<span class="chip" data-vsall="prev">Vols prévus sans heure réelle (${nPrev})</span>` : ''}<span class="chip" data-vsall="none">Aucun</span><button type="button" data-vstrips class="chip">✎ Strips des vols cochés</button></div>`
     : `<div class="vselt"><button type="button" data-vstrips class="vsel-btn">✎ Préparer les strips</button><button type="button" data-vson class="vsel-btn">☑ Sélectionner des vols</button></div>`;
   const selBot = !L.length || !vSel ? '' : `<div class="vselb"><b>${vSel.size} vol${vSel.size > 1 ? 's' : ''} sélectionné${vSel.size > 1 ? 's' : ''}</b><span class="sp"></span><button type="button" data-vsoff>Annuler</button><button type="button" class="danger" data-vsdel${vSel.size ? '' : ' disabled'}>Supprimer${vSel.size ? ' les ' + vSel.size + ' vol' + (vSel.size > 1 ? 's' : '') : ''}</button></div>`;
-  const table = (title, list) => list.length ? `<h2 class="vsec">${title} <span>${list.length}</span></h2><div class="vtbl"><table class="vft">${head}<tbody>${list.map(row).join('')}</tbody></table></div>` : '';
+  const table = (title, list, n = list.length, fin = '') => list.length ? `<h2 class="vsec">${title} <span>${n}</span></h2><div class="vtbl"><table class="vft">${head}<tbody>${list.map(row).join('')}</tbody></table>${fin}</div>` : '';
   // frise de la journée : ouverture ATS (élargie aux vols hors horaires), une piste arrivées, une piste départs
   // frise : une pastille par avion. Arrivée + départ du même avion = une barre (temps au sol), point vert à gauche, rouge à droite.
   // Arrivée sans départ ce jour = barre qui file vers la droite (reste au sol). Départ d'un avion arrivé avant = barre qui vient de la gauche.
@@ -192,7 +196,7 @@ function viewVOLS() {
       <div class="vcnt">${[['arr', 'Arrivées'], ['dep', 'Départs'], ['oth', 'Autres']].map(([k, l]) => { const all = L.filter(x => kind(x) === k); return k === 'oth' && !all.length ? '' : `<span><i class="d-${k}"></i>${l} <b>${all.filter(x => !x.prev).length}</b> / ${all.length}</span>`; }).join('')}</div></div>
     <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Ajouter un vol</button><button type="button" data-vprog title="Programme des vols, planning des postes ou fichier STATADS (PDF ou CSV)">Importer un document</button><button type="button" data-vcopy title="Recopie comme prévus les vols Air Tahiti et Air Moana du même jour la semaine dernière (montre la liste avant)">Recopier les vols de J-7</button></div>
   </section>
-  ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol.</p></div>` : frise + selBar + table('À venir', up) + table('Réalisés', past) + selBot}
+  ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol.</p></div>` : frise + selBar + table('À venir', vus, up.length, plus) + table('Réalisés', past) + selBot}
   ${(() => { const n = vCorbDay(vDate).length; return n ? `<p class="vcorbl"><button type="button" class="qk" data-vcorb>🗑 Vols supprimés ce jour (${n}) · restaurer</button></p>` : ''; })()}
   <p class="vfoot">Heures en UTC. Case vide : le bouton enregistre l'heure UTC actuelle. Pour une autre heure, tape-la (1803 ou 18:03) puis appuie sur le bouton. Touche une ligne pour tout modifier.</p>`;
 }
@@ -489,8 +493,10 @@ document.addEventListener('change', e => {
   if (e.target.id === 'vimpusg' && e.target.files[0]) return e.target.files[0].arrayBuffer().then(b => { const t = new TextDecoder('windows-1252').decode(b); let n = 0;
     for (const l of t.split(/\r?\n/)) { const [c, ...nm] = l.split(';'); if (c && c.trim() && nm.join(';').trim()) { S.usagers[c.trim()] = nm.join(';').trim(); n++; } } save(); render(); toast(n + ' usagers importés'); });
 });
+let vTout = false;   // liste « À venir » étendue
+document.addEventListener('click', e => { if (e.target.closest('[data-vtout]')) { vTout = !vTout; render(); } });
 document.addEventListener('click', e => {
-  const go = e.target.closest('[data-vgo]'); if (go) { const r = document.getElementById('vr_' + go.dataset.vgo); if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1600); } return; }
+  const go = e.target.closest('[data-vgo]'); if (go) { if (!document.getElementById('vr_' + go.dataset.vgo) && !vTout) { vTout = true; render(); } const r = document.getElementById('vr_' + go.dataset.vgo); if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1600); } return; }
   // Maintenant : enregistre directement l'heure UTC actuelle comme heure réelle
   const fl = e.target.closest('[data-vfill]'); if (fl) { const f = fl.closest('[data-vreal]'); if (f) { const [d, id] = f.dataset.vreal.split('|'); volsSetReal(d, id, ''); } return; }
   if (e.target.closest('.fc-real')) return;
