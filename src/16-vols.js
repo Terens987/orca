@@ -255,10 +255,9 @@ document.addEventListener('input', e => { if (!e.target.matches) return; if (e.t
 document.addEventListener('change', e => { if (e.target.matches && e.target.matches('#vf_d')) vUtcHint(); });
 document.addEventListener('click', e => { if (e.target.closest('[data-vnow="vf_h"]')) setTimeout(vUtcHint); });
 // résumé de « Plus de détails » mis à jour pendant la saisie
-document.addEventListener('input', e => { const r = document.getElementById('vf_res'); if (!r || !e.target.closest('.vmore')) return; const f = e.target.form;
-  r.textContent = vResume(f.comp.value.toUpperCase().trim(), f.fr.value, f.com.value, f.tag.value); });
-document.addEventListener('change', e => { const r = document.getElementById('vf_res'); if (!r || !e.target.closest('.vmore')) return; const f = e.target.form;
-  r.textContent = vResume(f.comp.value.toUpperCase().trim(), f.fr.value, f.com.value, f.tag.value); });
+// (les cases se remplissent aussi toutes seules d'après l'avion : on relit la fiche après chaque action, pas seulement quand on touche aux détails)
+const vResMaj = () => { const r = document.getElementById('vf_res'), f = r && r.closest('form'); if (f && f.fr) r.textContent = vResume(f.comp.value.toUpperCase().trim(), f.fr.value, f.com.value, f.tag.value); };
+for (const ev of ['input', 'change', 'click', 'focusout']) document.addEventListener(ev, () => { if (document.getElementById('vf_res')) { setTimeout(vResMaj); setTimeout(vResMaj, 60); } });
 document.addEventListener('submit', e => { const f = e.target.closest('[data-vreal]'); if (!f) return; e.preventDefault(); const [d, id] = f.dataset.vreal.split('|'); volsSetReal(d, id, f.querySelector('input').value); });
 function volsListe() {
   const ms = vMonths(); if (!ms.includes(vMonth)) vMonth = ms[0] || todayISO().slice(0, 7);

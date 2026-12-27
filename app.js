@@ -511,37 +511,50 @@ async function pvImportFiles(files) {
   try { for (const f of xs) list.push(...await window.parsePVxlsx(await f.arrayBuffer())); } catch (e) { return toast('PV illisible : ' + e.message); }
   const today = todayISO(), plan = [];
   for (const r of list.sort((x, y) => x.iso.localeCompare(y.iso))) {
-    const x = S.days[r.iso];
-    const empty = !x || !(x.tds || (x.events || []).length || (x.ats || []).length || x.insp || x.lundiDone || (x.med || []).length);
-    let st;
-    if (r.iso > today) st = 'later';
-    else if (!r.filled) st = 'blank';
-    else if (empty) st = 'new';
-    else { const m = pvMerge(Object.assign(JSON.parse(JSON.stringify(x)), { iso: r.iso }), r.day); delete m.iso; st = JSON.stringify(m) === JSON.stringify(x) ? 'same' : 'merge'; }
-    plan.push({ r, st });
+    const x = S.days[r.iso] || {}, skip = r.iso > today ? 'jour à venir, ignoré' : !r.filled ? 'feuille vide, ignorée' : '';
+    plan.push(Object.assign({ r, skip }, skip ? { ops: [], kept: [] } : pvOps(x, r.day, r.iso)));
   }
-  const L = { new: ['Ajouté', 'ok'], merge: ['Complété (ce qui est déjà saisi dans ORCA est gardé)', 'ok'], same: ['Déjà à jour', ''], later: ['Ignoré : jour à venir', ''], blank: ['Ignoré : feuille vide', ''] };
-  const todo = plan.filter(p => p.st === 'new' || p.st === 'merge');
-  modal('Intégrer le PV Excel', `<table class="ltab"><tbody>${plan.map(p => `<tr><td><b>${DJ[dow(p.r.iso)]} ${shortDate(p.r.iso)}</b></td><td>${p.r.ctrls.map(t => triTag(t)).join(' ')}</td><td class="${L[p.st][1] ? 'okc' : 'note'}">${L[p.st][0]}</td></tr>`).join('')}</tbody></table>
-    <p class="note">${todo.length ? todo.length + ' jour(s) seront mis à jour, puis envoyés à la base.' : 'Rien de nouveau à intégrer.'}</p>`, todo.length ? () => {
-      for (const p of todo) { const x = S.days[p.r.iso]; if (p.st === 'new' && tdsFor(p.r.iso)) delete p.r.day.tds; S.days[p.r.iso] = p.st === 'new' ? Object.assign(p.r.day, x && x.hist ? { hist: x.hist } : {}) : pvMerge(Object.assign(x, { iso: p.r.iso }), p.r.day); delete S.days[p.r.iso].iso; log(S.days[p.r.iso], 'import', 'PV Excel intégré', '', xs.map(f => f.name).join(', ')); }
-      save(); render(); toast(todo.length + ' jour(s) de PV intégré(s)');
-    } : null, '', 'Intégrer');
+  const todo = plan.filter(p => p.ops.length), nb = todo.reduce((n, p) => n + p.ops.length, 0);
+  const line = (p, i, o, k) => `<li><label><input type="checkbox" data-pvop="${i}|${k}" ${o.sim ? '' : 'checked'}><span>${esc(o.txt)}${o.sim ? `<small>Ressemble à une ligne déjà dans ORCA : « ${esc(o.sim)} »</small>` : ''}</span></label></li>`;
+  modal('Intégrer le PV Excel', `<div class="pvx">${plan.map((p, i) => `<section class="${p.ops.length ? '' : 'off'}"><div class="pvxh"><b>${DJ[dow(p.r.iso)]} ${shortDate(p.r.iso)}</b><span>${p.r.ctrls.map(t => triTag(t)).join(' ')}</span><em>${p.skip || (p.ops.length ? p.ops.length + (p.ops.length > 1 ? ' ajouts' : ' ajout') : 'rien à ajouter')}</em></div>
+      ${p.ops.length ? `<ul>${p.ops.map((o, k) => line(p, i, o, k)).join('')}</ul>` : ''}${p.kept.length ? `<details><summary>${p.kept.length > 1 ? p.kept.length + ' différences' : '1 différence'} avec l'Excel, ORCA est gardé</summary><ul>${p.kept.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}</section>`).join('')}</div>
+    <p class="note">${nb ? 'Décoche ce que tu ne veux pas reprendre. Ce qui est déjà saisi dans ORCA n\'est jamais modifié.' : 'Tout est déjà dans ORCA : rien à intégrer.'}</p>`, nb ? () => {
+      const on = new Set([...document.querySelectorAll('[data-pvop]:checked')].map(i => i.dataset.pvop)); let n = 0, nj = 0;
+      plan.forEach((p, i) => { const ops = p.ops.filter((o, k) => on.has(i + '|' + k)); if (!ops.length) return;
+        const x = S.days[p.r.iso] ||= {}; x.imported = 1; for (const o of ops) o.run(x);
+        log(x, 'import', 'PV Excel intégré', '', xs.map(f => f.name).join(', ') + ' : ' + ops.map(o => o.txt).join(' ; ')); n += ops.length; nj++; });
+      if (!n) return toast('Rien de coché : rien n\'a été intégré');
+      save(); render(); toast(`${n} ajout${n > 1 ? 's' : ''} sur ${nj} jour${nj > 1 ? 's' : ''}`);
+    } : null, '', nb ? 'Intégrer' : 'Fermer');
 }
-// fusion : ce qui est saisi dans ORCA prime, le PV Excel complète
-function pvMerge(x, d) {
-  x.imported = 1;
+// ce que le PV Excel apporterait à une journée, ligne par ligne : ce qui est saisi dans ORCA prime, le PV Excel complète
+function pvOps(x, d, iso) {
+  const ops = [], kept = [], add = (txt, run, sim) => ops.push({ txt, run, sim }), INSP = { im: 'Inspection du matin', ia: 'Inspection de l\'après-midi' };
+  const tm = v => { const m = /^(\d\d):(\d\d)$/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : null; }, gap = (a, b) => { a = tm(a); b = tm(b); return a == null || b == null ? null : Math.abs(a - b); };
+  const norm = t => (t || '').trim().toLowerCase().replace(/\s+/g, ' '), court = t => { t = (t || '').replace(/\s+/g, ' ').trim(); return t.length > 90 ? t.slice(0, 88) + '…' : t; };
   // le TdS du PV Excel ne remplace jamais le TdS officiel d'ORCA (sinon l'ISO, l'extension et le MEDEVAC sont faussés)
-  if (!x.tds && d.tds && !(x.iso && tdsFor(x.iso))) x.tds = d.tds;
-  if (d.prise && !(x.prise && (x.prise.controle || x.prise.situation))) x.prise = d.prise;
-  if (d.insp) { x.insp ||= {}; for (const k in d.insp) if (!x.insp[k] || !x.insp[k].time) x.insp[k] = d.insp[k]; }
-  if (d.events) { x.events ||= []; const have = new Set(x.events.map(e => (e.text || '').trim().toLowerCase())); const tm = v => { const m = /^(\d\d):(\d\d)$/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : null; }, near = (a, b) => { a = tm(a); b = tm(b); return a == null || b == null || Math.abs(a - b) <= 60; };
-    const rw = [...x.events.filter(e => e.rwycc).map(e => ({ v: e.rwycc, t: e.time })), ...Object.values(x.insp || {}).filter(i => i && i.rwycc).map(i => ({ v: i.rwycc, t: i.time }))];
-    for (const e of d.events) { if (have.has(e.text.trim().toLowerCase())) continue; if ((x.med || []).some(m => m.ind && e.text.toUpperCase().includes(String(m.ind).toUpperCase()) && [m.bria, m.info, m.tot, m.ldg, m.alert].includes(e.time))) continue; if (e.rwycc && rw.some(r => r.v === e.rwycc && (e.notime || near(r.t, e.time)))) continue; x.events.push(e); } }
-  if (d.ats && !(x.ats || []).length) x.ats = d.ats;
-  if (d.lundiDone) { x.lundiDone ||= {}; for (const k in d.lundiDone) if (!x.lundiDone[k]) x.lundiDone[k] = d.lundiDone[k]; }
-  if (d.pvSent && !x.pvSent) x.pvSent = d.pvSent;
-  return x;
+  if (!x.tds && d.tds && !tdsFor(iso)) add('Vacations : ' + d.tds.ctrls.map(c => c.tri + ' ' + c.segs.map(s => s.s + '-' + s.e).join(' et ')).join(', '), y => { y.tds = d.tds; });
+  const P = d.prise || {}, pt = [P.controle && 'contrôle quotidien ' + P.controle, P.situation && 'situation opérationnelle ' + P.situation].filter(Boolean);
+  if (pt.length && !(x.prise && (x.prise.controle || x.prise.situation))) add('Prise de service : ' + pt.join(', '), y => { y.prise = d.prise; });
+  else if (pt.length) for (const [k, l] of [['controle', 'Contrôle quotidien'], ['situation', 'Situation opérationnelle']]) if (P[k] && norm(P[k]) !== norm(x.prise[k])) kept.push(`${l} : « ${court(x.prise[k] || 'vide')} » dans ORCA, « ${court(P[k])} » dans l'Excel`);
+  for (const k in d.insp || {}) { const o = (x.insp || {})[k], n = d.insp[k];
+    if (!o || !o.time) add(`${INSP[k] || 'Inspection'} : ${[n.time, n.comment].filter(Boolean).join(', ')}`, y => { (y.insp ||= {})[k] = n; });
+    else if (n.time && n.time !== o.time) kept.push(`${INSP[k] || 'Inspection'} : ${o.time} dans ORCA, ${n.time} dans l'Excel`); }
+  const E0 = x.events || [], have = new Set(E0.map(e => norm(e.text)));
+  // « RCC 6/6/6 » (anciens imports) = RWYCC 6/6/6
+  const rwOf = e => { if (e.rwycc) return e.rwycc; const m = /^\s*(?:RCC|RWYCC)\b\s*:?\s*(\d)(?:\s*\/\s*(\d)\s*\/\s*(\d))?/i.exec(e.text || ''); return m ? (m[2] ? [m[1], m[2], m[3]] : [m[1], m[1], m[1]]).join('/') : ''; };
+  const rw = [...E0.map(e => ({ v: rwOf(e), t: e.time })), ...Object.values(x.insp || {}).filter(Boolean).map(i => ({ v: i.rwycc, t: i.time }))].filter(r => r.v);
+  for (const e of d.events || []) {
+    if (have.has(norm(e.text))) continue;
+    if ((x.med || []).some(m => m.ind && e.text.toUpperCase().includes(String(m.ind).toUpperCase()) && [m.bria, m.info, m.tot, m.ldg, m.alert].includes(e.time))) continue;
+    if (e.rwycc && rw.some(r => { const g = gap(r.t, e.time); return r.v === e.rwycc && (e.notime || g == null || g <= 60); })) continue;
+    // même moment qu'un événement saisi à la main : sans doute le même, décoché d'office
+    const s = e.rwycc ? null : E0.find(o => o.at !== 'import' && !o.rwycc && gap(o.time, e.time) != null && gap(o.time, e.time) <= 5);
+    add(`${e.time ? e.time + ' ' : ''}${court(e.text)}`, y => { y.events ||= []; y.events.push(y.events.some(o => o.id === e.id) ? Object.assign({}, e, { id: uid() }) : e); }, s ? s.time + ' ' + court(s.text) : ''); }
+  if (d.ats && !(x.ats || []).length) add('Fiche ATS : ' + d.ats.map(f => [f.vol, f.fact === 'dec' ? 'décollage' : 'dégagement', f.mvt].filter(Boolean).join(' ')).join(', '), y => { y.ats = d.ats; });
+  for (const k in d.lundiDone || {}) if (!(x.lundiDone || {})[k]) add(`${k} : ${d.lundiDone[k].res || 'fait'}`, y => { (y.lundiDone ||= {})[k] = d.lundiDone[k]; });
+  if (d.pvSent && !x.pvSent) add('PV noté comme envoyé', y => { y.pvSent = d.pvSent; });
+  return { ops, kept };
 }
 document.addEventListener('change', e => { if (e.target.id === 'pvfile') { pvImportFiles(e.target.files); e.target.value = ''; } });
 ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { const z = e.target.closest && e.target.closest('#pvdrop'); if (!z) return; e.preventDefault(); z.classList.add('on'); }));
@@ -3328,10 +3341,9 @@ document.addEventListener('input', e => { if (!e.target.matches) return; if (e.t
 document.addEventListener('change', e => { if (e.target.matches && e.target.matches('#vf_d')) vUtcHint(); });
 document.addEventListener('click', e => { if (e.target.closest('[data-vnow="vf_h"]')) setTimeout(vUtcHint); });
 // résumé de « Plus de détails » mis à jour pendant la saisie
-document.addEventListener('input', e => { const r = document.getElementById('vf_res'); if (!r || !e.target.closest('.vmore')) return; const f = e.target.form;
-  r.textContent = vResume(f.comp.value.toUpperCase().trim(), f.fr.value, f.com.value, f.tag.value); });
-document.addEventListener('change', e => { const r = document.getElementById('vf_res'); if (!r || !e.target.closest('.vmore')) return; const f = e.target.form;
-  r.textContent = vResume(f.comp.value.toUpperCase().trim(), f.fr.value, f.com.value, f.tag.value); });
+// (les cases se remplissent aussi toutes seules d'après l'avion : on relit la fiche après chaque action, pas seulement quand on touche aux détails)
+const vResMaj = () => { const r = document.getElementById('vf_res'), f = r && r.closest('form'); if (f && f.fr) r.textContent = vResume(f.comp.value.toUpperCase().trim(), f.fr.value, f.com.value, f.tag.value); };
+for (const ev of ['input', 'change', 'click', 'focusout']) document.addEventListener(ev, () => { if (document.getElementById('vf_res')) { setTimeout(vResMaj); setTimeout(vResMaj, 60); } });
 document.addEventListener('submit', e => { const f = e.target.closest('[data-vreal]'); if (!f) return; e.preventDefault(); const [d, id] = f.dataset.vreal.split('|'); volsSetReal(d, id, f.querySelector('input').value); });
 function volsListe() {
   const ms = vMonths(); if (!ms.includes(vMonth)) vMonth = ms[0] || todayISO().slice(0, 7);
