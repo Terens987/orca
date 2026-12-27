@@ -680,7 +680,7 @@ const wHead = (w, mon) => `<div class="wn"><b>${esc(w.s)}</b><span>${shortDate(m
 // bilan des heures de la semaine (TdS, pauses exclues) : officiel → actuel si modifié
 function weekSum(mon) {
   const rows = S.roster.map(r => { let o = 0, n = 0; for (let i = 0; i < 7; i++) { const dt = E.addDays(mon, i), t = tdsFor(dt), co = t && t.tds.ctrls.find(c => c.tri === r.tri), cn = (ctrlsWith(dt) || []).find(c => c.tri === r.tri); if (co) o += worked(co); if (cn) n += worked(cn); } return { tri: r.tri, o, n }; });
-  return `<div class="wsum">${rows.map(x => `<div class="${x.o !== x.n ? 'chg' : ''}${!x.o && !x.n ? ' z' : ''}">${miniTag(x.tri)}<span>${x.o !== x.n ? `<s>${DH(x.o).replace(' h', '')}</s> → ` : ''}<b>${DH(x.n)}</b></span></div>`).join('')}</div>`;
+  return `<div class="wsum">${rows.map(x => `<div class="${x.o !== x.n ? 'chg' : ''}${!x.o && !x.n ? ' z' : ''}">${miniTag(x.tri)}<span>${x.o !== x.n ? `<s>${DH(x.o).replace(' h', '')}</s> → ` : ''}<b>${DH(x.n)}</b></span><i class="wsb"><i style="width:${Math.min(100, x.n / 16.8).toFixed(0)}%;background:${color(x.tri)}"></i></i></div>`).join('')}</div>`;
 }
 function weekCol(mon, w) {
   const off = weekOff(mon, w);
@@ -708,9 +708,9 @@ function viewTDS() {
       const grid = doc.weeks.map((w, wi) => `<div class="pgrid wkb">${weekCol(E.addDays(doc.from, wi * 7), w)}${w.days.map((p, di) => {
         const dt = E.addDays(doc.from, wi * 7 + di), a2 = astreinte(dt), ov = S.days[dt] && S.days[dt].tds;
         if (a2) cnt[a2] = (cnt[a2] || 0) + 1;
-        return `<button class="pday ast${dt === date ? ' sel' : ''}${dt === today ? ' today' : ''}${dt < today ? ' past' : ''}${a2 && dim(a2) ? ' dimd' : ''}" data-pick="${dt}" style="--c:${a2 ? color(a2) : 'transparent'}"><span class="dn">${shortDate(dt)}${dt === today ? '<em class="auj">Aujourd\'hui</em>' : ''}${ov ? ' · modifié' : ''}${astOv(dt) ? ' · désigné' : ''}</span><span class="astn">${a2 ? `<span class="tri" style="background:${color(a2)}">${esc(a2)}</span>` : '—'}</span></button>`;
+        return `<button class="pday ast${dt === date ? ' sel' : ''}${dt === today ? ' today' : ''}${dt < today ? ' past' : ''}${a2 && dim(a2) ? ' dimd' : ''}" data-pick="${dt}" style="--c:${a2 ? color(a2) : 'transparent'}"><span class="dn">${shortDate(dt)}${dt === today ? '<em class="auj">Aujourd\'hui</em>' : ''}${ov ? '<i class="modf" title="Modifié">modifié</i>' : ''}${astOv(dt) ? ' · désigné' : ''}</span><span class="astn">${a2 ? `<span class="tri" style="background:${color(a2)}">${esc(a2)}</span>` : '—'}</span></button>`;
       }).join('')}</div>`).join('');
-      body = docTabs + `<div class="asthead"><div><b>Astreintes de nuit · ${esc(doc.ref)}</b> <span class="chip">${esc(doc.version.split(' ')[0])} - proposition</span></div><div class="note">De la fermeture ATS du jour J jusqu'à l'ouverture ATS du jour J+1. Le contrôleur d'astreinte est celui de l'après-midi (J2) : un switch ou un remplacement du PM déplace aussi l'astreinte.</div></div>
+      body = docTabs + `<div class="asthead"><div><b>Astreintes de nuit · ${esc(doc.ref)}</b> <span class="chip">${esc(doc.version)}</span></div><div class="note">De la fermeture ATS du jour J jusqu'à l'ouverture ATS du jour J+1. Le contrôleur d'astreinte est celui de l'après-midi (J2) : un switch ou un remplacement du PM déplace aussi l'astreinte.</div></div>
       <div class="pgrid phead"><div class="pcol"></div>${WDL.map(x => `<div class="phd">${x}</div>`).join('')}</div>${grid}
       <div class="astsum"><span class="lbl">Nuits d'astreinte sur ce TdS</span>${Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x]).map(k => `<span class="srow">${triTag(k)} <b>${cnt[k]}</b></span>`).join('')}</div>
       <div class="obs"><b>Observations</b><ul><li>Appeler en priorité la ligne ATS. Si pas de réponse, appeler le contrôleur d'astreinte de nuit. En dernier recours, contacter le chef CA.</li>${doc.obs.map(o => `<li>${esc(o)}</li>`).join('')}</ul></div>`;
@@ -752,10 +752,10 @@ function viewTDS() {
             return `<span class="srow${can || sel ? ' can' : ' dimx'}${sel ? ' rsel' : ''}" ${can ? (swc ? `data-rswap="${dt}|${c.tri}"` : `data-rpick="${dt}|${k}"`) : ''}><span class="sh">${shift(c, k)}</span><span class="tri" style="background:${color(c.tri)}">${esc(c.tri)}</span></span>`; }).join('');
           return `<div class="pday rq${dt === today ? ' today' : ''}${fut ? '' : ' past'}"><span class="dn">${shortDate(dt)}${dt === today ? '<em class="auj">Aujourd\'hui</em>' : ''}</span><span class="pair">${cells}</span></div>`;
         }
-        if (chefEdit && S.user && dt >= today && (forceEd() || et2.ctrls.some(c => c.tri === S.user))) return `<div class="pday cedit${ov ? ' mod' : ''}${forceEd() ? '' : ' mine'}"><span class="dn">${shortDate(dt)}${dt === today ? '<em class="auj">Aujourd\'hui</em>' : ''}${ov ? ' · modifié' : ''}</span><span class="pair">${et2.ctrls.map((c, k) => !forceEd() && c.tri !== S.user ? `<span class="srow"><span class="sh">${shift(c, k)}</span><span class="tri" style="background:${color(c.tri)}">${esc(c.tri)}</span></span>` : `<span class="srow"><span class="sh">${shift(c, k)}</span><span class="selwrap"><span class="tri" style="background:${color(c.tri)}">${esc(c.tri)} <i>▾</i></span><select data-cset="${dt}|${k}" aria-label="${shift(c, k)} du ${shortDate(dt)}">${slotOptions(dt, k, et2.ctrls)}</select></span></span>`).join('')}</span></div>`;
-        return `<button class="pday${dt === date ? ' sel' : ''}${dt === today ? ' today' : ''}${dt < today ? ' past' : ''}" data-pick="${dt}"><span class="dn">${shortDate(dt)}${dt === today ? '<em class="auj">Aujourd\'hui</em>' : ''}${ov ? ' · modifié' : ''}</span><span class="pair">${pair}</span></button>`;
+        if (chefEdit && S.user && dt >= today && (forceEd() || et2.ctrls.some(c => c.tri === S.user))) return `<div class="pday cedit${ov ? ' mod' : ''}${forceEd() ? '' : ' mine'}"><span class="dn">${shortDate(dt)}${dt === today ? '<em class="auj">Aujourd\'hui</em>' : ''}${ov ? '<i class="modf" title="Modifié">modifié</i>' : ''}</span><span class="pair">${et2.ctrls.map((c, k) => !forceEd() && c.tri !== S.user ? `<span class="srow"><span class="sh">${shift(c, k)}</span><span class="tri" style="background:${color(c.tri)}">${esc(c.tri)}</span></span>` : `<span class="srow"><span class="sh">${shift(c, k)}</span><span class="selwrap"><span class="tri" style="background:${color(c.tri)}">${esc(c.tri)} <i>▾</i></span><select data-cset="${dt}|${k}" aria-label="${shift(c, k)} du ${shortDate(dt)}">${slotOptions(dt, k, et2.ctrls)}</select></span></span>`).join('')}</span></div>`;
+        return `<button class="pday${dt === date ? ' sel' : ''}${dt === today ? ' today' : ''}${dt < today ? ' past' : ''}" data-pick="${dt}"><span class="dn">${shortDate(dt)}${dt === today ? '<em class="auj">Aujourd\'hui</em>' : ''}${ov ? '<i class="modf" title="Modifié">modifié</i>' : ''}</span><span class="pair">${pair}</span></button>`;
       }).join('')}<div class="lane">${weekBanners(E.addDays(doc.from, wi * 7))}</div></div>`).join('')}
-      <div class="legend"><span class="ban stage">Stage, formation, événement</span></div>
+      <div class="legend"><span class="ban stage">Stage, formation, événement</span><span class="lgm"><i class="modf"></i>Jour modifié</span><span class="lgm lgap">Haut : AM · bas : PM</span></div>
       <div class="obs"><b>Observations</b><ul>${doc.obs.map(o => `<li>${esc(o)}</li>`).join('')}</ul></div>`;
     } else body = docTabs + '<div class="empty">Pas de TDS intégré pour cette date. Choisis un TdS ci-dessus.</div>';
   }
@@ -3166,18 +3166,17 @@ function viewVOLS() {
     if (v.sens === 'L') return g(OACI, v.hd, OACI, vRd(v) ? 'en vol' : v.ha);
     return g(vAD(v.from), v.hd, vAD(v.to), vRd(v) ? '…' : v.ha); };
   const row = v => { const a = avion(v.reg), t = vKey(v), hp = v.prev ? t : v.hp, k = kind(v);
-    const typ = v.typ || (a && a.typ) || '', usg = S.usagers[v.comp || (a && a.comp)] || v.comp || '';
+    const typ = v.typ || (a && a.typ) || '';
     const ck = vSel && vSel.has(v.id);
     return `<tr class="${k} ${v.prev ? 'todo' : 'done'}${late(v) ? ' late' : ''}${v === next ? ' next' : ''}${ck ? ' sel' : ''}" id="vr_${v.id}" data-vedit="${v.d}|${v.id}">
       <td class="dt mut c-dt">${vSel ? `<span class="vck${ck ? ' on' : ''}" aria-hidden="true">${ck ? '✓' : ''}</span>` : ''}${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</td>
       <td class="c-ty"><span class="vk ${k}">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span></td>
       <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.cs && v.reg && v.cs !== v.reg ? ` <span class="vreg">(${esc(v.reg)})</span>` : ''} <span class="vtyp">${esc(typ)}</span>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}${v.src === 'copie' && v.prev ? '<span class="vrec">recopié</span>' : ''}</td>
       <td class="c-tr">${trajet(v)}</td>
-      <td class="mut c-usg" title="${esc(usg)}">${esc(v.comp || (a && a.comp) || '')}</td>
       <td class="c-real">${v.prev
         ? `<form class="fc-real${vEnVol(v) ? ' air' : ''}" data-vreal="${v.d}|${v.id}">${vHors(v) && vEnVol(v) ? `<label class="vdl-l" for="ad_${v.id}">Arrivée</label><select id="ad_${v.id}" class="vdest" data-vdest="${v.id}">${vDestOpts(v)}</select>` : ''}<label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="${vEnVol(v) ? 'Heure' : 'hh:mm'}" maxlength="5" data-now="${nowLab(v)}" data-verb="${verb(v)}"><button type="submit" title="${verb(v)} : sans heure tapée, c'est l'heure actuelle UTC">${nowLab(v)}</button></form>${vEnVol(v) ? `<span class="air-t">${v.sens === 'T' ? "Dans l'espace" : 'En vol'} depuis ${v.hd}</span>` : late(v) ? '<span class="late-t">en retard</span>' : ''}`
         : `<span class="fc-ok">✓ ${isA(v) || v.sens === 'L' ? 'atterri' : v.sens === 'T' ? 'sorti' : v.sens === 'D' ? 'décollé' : 'fait'} ${ecart(v)}</span>`}</td>
-      <td class="c-pz">${vSurPlateforme(v) && posteOf(v) ? `poste <b>${esc(posteOf(v))}</b>` : ''}</td></tr>`; };
+      <td class="c-pz">${vSurPlateforme(v) && posteOf(v) ? `<b>${esc(posteOf(v))}</b>` : ''}</td></tr>`; };
   // à venir en haut (les vols en cours, puis le prochain), puis réalisés (le plus récent d'abord)
   // vols sans heure (vols locaux / départ préparés) : juste après le dernier mouvement horodaté du même avion, vols locaux avant le départ
   const lastOf = {}; for (const v of L) if (vKey(v) && v.reg) lastOf[v.reg] = Math.max(lastOf[v.reg] || 0, abs(v));
@@ -3188,7 +3187,7 @@ function viewVOLS() {
   const vus = court ? up.filter((v, i) => i < 3 || proche(v)) : up, reste = up.length - vus.length, derT = up.filter(v => vKey(v)).map(v => abs(v)).sort((a, b) => b - a)[0];
   const plus = !isToday || vSel || (!reste && !vTout) || up.length <= 4 ? '' : `<button type="button" class="vplus" data-vtout aria-expanded="${!!vTout}">${reste ? `Voir ${reste > 1 ? `les ${reste} autres` : 'l\'autre'}${derT ? ', jusqu\'à ' + new Date(derT).toISOString().slice(11, 16) : ''}` : 'Réduire la liste'}</button>`;
   if (vSel && vSelDay !== vDate) vSel = null;
-  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Trajet</th><th class="c-usg">Expl.</th><th>Heure réelle</th><th></th></tr></thead>';
+  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Trajet</th><th>Heure réelle</th><th class="c-pz">Poste</th></tr></thead>';
   const nRec = L.filter(v => v.src === 'copie' && v.prev).length, nPrev = L.filter(v => v.prev).length;
   const selBar = !L.length ? '' : vSel ? `<div class="vselt"><span class="chip" data-vsall="all">Tout cocher</span>${nRec ? `<span class="chip" data-vsall="rec">Vols recopiés (${nRec})</span>` : ''}${nPrev ? `<span class="chip" data-vsall="prev">Vols prévus sans heure réelle (${nPrev})</span>` : ''}<span class="chip" data-vsall="none">Aucun</span><button type="button" data-vstrips class="chip">✎ Strips des vols cochés</button></div>`
     : `<div class="vselt"><button type="button" data-vstrips class="vsel-btn">✎ Préparer les strips</button><button type="button" data-vson class="vsel-btn">☑ Sélectionner des vols</button></div>`;

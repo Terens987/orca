@@ -99,18 +99,17 @@ function viewVOLS() {
     if (v.sens === 'L') return g(OACI, v.hd, OACI, vRd(v) ? 'en vol' : v.ha);
     return g(vAD(v.from), v.hd, vAD(v.to), vRd(v) ? '…' : v.ha); };
   const row = v => { const a = avion(v.reg), t = vKey(v), hp = v.prev ? t : v.hp, k = kind(v);
-    const typ = v.typ || (a && a.typ) || '', usg = S.usagers[v.comp || (a && a.comp)] || v.comp || '';
+    const typ = v.typ || (a && a.typ) || '';
     const ck = vSel && vSel.has(v.id);
     return `<tr class="${k} ${v.prev ? 'todo' : 'done'}${late(v) ? ' late' : ''}${v === next ? ' next' : ''}${ck ? ' sel' : ''}" id="vr_${v.id}" data-vedit="${v.d}|${v.id}">
       <td class="dt mut c-dt">${vSel ? `<span class="vck${ck ? ' on' : ''}" aria-hidden="true">${ck ? '✓' : ''}</span>` : ''}${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</td>
       <td class="c-ty"><span class="vk ${k}">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span></td>
       <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.cs && v.reg && v.cs !== v.reg ? ` <span class="vreg">(${esc(v.reg)})</span>` : ''} <span class="vtyp">${esc(typ)}</span>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}${v.src === 'copie' && v.prev ? '<span class="vrec">recopié</span>' : ''}</td>
       <td class="c-tr">${trajet(v)}</td>
-      <td class="mut c-usg" title="${esc(usg)}">${esc(v.comp || (a && a.comp) || '')}</td>
       <td class="c-real">${v.prev
         ? `<form class="fc-real${vEnVol(v) ? ' air' : ''}" data-vreal="${v.d}|${v.id}">${vHors(v) && vEnVol(v) ? `<label class="vdl-l" for="ad_${v.id}">Arrivée</label><select id="ad_${v.id}" class="vdest" data-vdest="${v.id}">${vDestOpts(v)}</select>` : ''}<label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="${vEnVol(v) ? 'Heure' : 'hh:mm'}" maxlength="5" data-now="${nowLab(v)}" data-verb="${verb(v)}"><button type="submit" title="${verb(v)} : sans heure tapée, c'est l'heure actuelle UTC">${nowLab(v)}</button></form>${vEnVol(v) ? `<span class="air-t">${v.sens === 'T' ? "Dans l'espace" : 'En vol'} depuis ${v.hd}</span>` : late(v) ? '<span class="late-t">en retard</span>' : ''}`
         : `<span class="fc-ok">✓ ${isA(v) || v.sens === 'L' ? 'atterri' : v.sens === 'T' ? 'sorti' : v.sens === 'D' ? 'décollé' : 'fait'} ${ecart(v)}</span>`}</td>
-      <td class="c-pz">${vSurPlateforme(v) && posteOf(v) ? `poste <b>${esc(posteOf(v))}</b>` : ''}</td></tr>`; };
+      <td class="c-pz">${vSurPlateforme(v) && posteOf(v) ? `<b>${esc(posteOf(v))}</b>` : ''}</td></tr>`; };
   // à venir en haut (les vols en cours, puis le prochain), puis réalisés (le plus récent d'abord)
   // vols sans heure (vols locaux / départ préparés) : juste après le dernier mouvement horodaté du même avion, vols locaux avant le départ
   const lastOf = {}; for (const v of L) if (vKey(v) && v.reg) lastOf[v.reg] = Math.max(lastOf[v.reg] || 0, abs(v));
@@ -121,7 +120,7 @@ function viewVOLS() {
   const vus = court ? up.filter((v, i) => i < 3 || proche(v)) : up, reste = up.length - vus.length, derT = up.filter(v => vKey(v)).map(v => abs(v)).sort((a, b) => b - a)[0];
   const plus = !isToday || vSel || (!reste && !vTout) || up.length <= 4 ? '' : `<button type="button" class="vplus" data-vtout aria-expanded="${!!vTout}">${reste ? `Voir ${reste > 1 ? `les ${reste} autres` : 'l\'autre'}${derT ? ', jusqu\'à ' + new Date(derT).toISOString().slice(11, 16) : ''}` : 'Réduire la liste'}</button>`;
   if (vSel && vSelDay !== vDate) vSel = null;
-  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Trajet</th><th class="c-usg">Expl.</th><th>Heure réelle</th><th></th></tr></thead>';
+  const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Trajet</th><th>Heure réelle</th><th class="c-pz">Poste</th></tr></thead>';
   const nRec = L.filter(v => v.src === 'copie' && v.prev).length, nPrev = L.filter(v => v.prev).length;
   const selBar = !L.length ? '' : vSel ? `<div class="vselt"><span class="chip" data-vsall="all">Tout cocher</span>${nRec ? `<span class="chip" data-vsall="rec">Vols recopiés (${nRec})</span>` : ''}${nPrev ? `<span class="chip" data-vsall="prev">Vols prévus sans heure réelle (${nPrev})</span>` : ''}<span class="chip" data-vsall="none">Aucun</span><button type="button" data-vstrips class="chip">✎ Strips des vols cochés</button></div>`
     : `<div class="vselt"><button type="button" data-vstrips class="vsel-btn">✎ Préparer les strips</button><button type="button" data-vson class="vsel-btn">☑ Sélectionner des vols</button></div>`;
