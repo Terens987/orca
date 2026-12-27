@@ -132,7 +132,7 @@ document.addEventListener('click', e => {
       if (ko.length && !f.cn.trim()) return toast('Justification obligatoire'), false;
       q.status = 'ok'; q.chefNote = f.cn.trim(); q.chefBy = S.user; q.hist.push({ at: stamp(), by: S.user, what: 'Validée par le chef CA' }); applyReq(q);
       for (const t of [q.by, q.with]) notify(t, `Validée par le chef CA : ${reqLabel(q)}. Le TDS est mis à jour.`, 'tds');
-    });
+    }, '', 'Valider');
   }
   if (act === 'ref') modal('Refuser la demande', `<p>${esc(reqLabel(q))}</p><div><label for="cn">Motif du refus (obligatoire)</label><input id="cn" name="cn" required></div>`, f => {
     if (!f.cn.trim()) return toast('Motif obligatoire'), false;

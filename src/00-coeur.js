@@ -89,7 +89,7 @@ function modal(title, body, saveFn, extraFoot = '', saveLabel = 'Enregistrer') {
   const o = document.createElement('div');
   o.className = 'ov'; o.id = 'ov';
   o.innerHTML = `<form class="dlg" id="dlg" novalidate><h2>${esc(title)}<button type="button" class="ghost" data-x aria-label="Fermer">✕</button></h2>${body}
-  <div class="foot"><div>${extraFoot}</div><div class="acts"><button type="button" data-x>Annuler</button>${saveFn ? `<button class="pri" type="submit">${esc(saveLabel)}</button>` : ''}</div></div></form>`;
+  <div class="foot"><div>${extraFoot}</div><div class="acts"><button type="button" data-x>${saveFn ? 'Annuler' : 'Fermer'}</button>${saveFn ? `<button class="pri" type="submit">${esc(saveLabel)}</button>` : ''}</div></div></form>`;
   document.body.append(o);
   onSave = saveFn;
   const f = o.querySelector('input,select,textarea'); if (f) f.focus();
