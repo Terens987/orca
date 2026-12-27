@@ -3164,7 +3164,7 @@ function viewVOLS() {
     if (v.sens === 'A') return g(vAD(v.from), '', OACI, v.ha);
     if (v.sens === 'D') return g(OACI, v.hd, vAD(v.to), '');
     if (v.sens === 'L') return g(OACI, v.hd, OACI, vRd(v) ? 'en vol' : v.ha);
-    return g(vAD(v.from), v.hd, vAD(v.to), vRd(v) ? '…' : v.ha); };
+    return g(vAD(v.from), v.hd, vAD(v.to), vRd(v) ? '' : v.ha); };
   const row = v => { const a = avion(v.reg), t = vKey(v), hp = v.prev ? t : v.hp, k = kind(v);
     const typ = v.typ || (a && a.typ) || '';
     const ck = vSel && vSel.has(v.id);
