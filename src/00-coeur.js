@@ -142,12 +142,16 @@ const normT = v => { const m = P(v); return m == null ? '' : F(m); };
 const VIEWS = { pv: viewPV, tds: viewTDS, ats: viewATS, medevac: viewMED, vols: () => viewVOLS(), heures: soon('Heures effectives', 'Module à définir ensemble : saisie et suivi des heures effectives des contrôleurs.'), notifs: viewNOTIF, absences: viewPREV, licences: viewLIC, formations: () => viewFORM(), instruction: () => viewINS(), exports: () => viewEXP(), reglages: viewSet, demandes: viewDEM, gestion: viewGES };
 function view() { const h = location.hash.slice(1); return VIEWS[h] ? h : 'pv'; }
 let lastDate = null;
+const defilPos = {}; // position de défilement des grands tableaux, par page et par mois
 function render() {
   syncDocs();
   const v = view();
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   { const cur = document.querySelector(`#nav a[data-v="${v}"] .nl`), mc = document.querySelector('#nav .mcur'); if (mc) mc.textContent = cur ? cur.textContent.trim() : ''; }
+  { const o = document.querySelector('[data-defil]'); if (o) defilPos[o.dataset.defil] = o.scrollLeft; }
   $('#main').innerHTML = VIEWS[v]();
+  { const o = document.querySelector('[data-defil]'); if (o && o.scrollWidth > o.clientWidth + 40) { // tableau plus large que la fenêtre : aujourd'hui visible d'abord, puis la position choisie est gardée
+    const k = o.dataset.defil, t = o.querySelector('.td'); o.scrollLeft = k in defilPos ? defilPos[k] : t ? t.getBoundingClientRect().left - o.getBoundingClientRect().left - o.clientWidth * .5 : 0; } }
   document.querySelectorAll('#nav a[data-chef]').forEach(x => x.hidden = !isChef());
   document.querySelectorAll('#nav a[data-isp]').forEach(x => x.hidden = !((S.roster.find(r => r.tri === S.user) || {}).isp || isChef()));
   document.querySelectorAll('#nav a[data-soon]').forEach(x => x.hidden = true);

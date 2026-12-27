@@ -145,12 +145,16 @@ const normT = v => { const m = P(v); return m == null ? '' : F(m); };
 const VIEWS = { pv: viewPV, tds: viewTDS, ats: viewATS, medevac: viewMED, vols: () => viewVOLS(), heures: soon('Heures effectives', 'Module à définir ensemble : saisie et suivi des heures effectives des contrôleurs.'), notifs: viewNOTIF, absences: viewPREV, licences: viewLIC, formations: () => viewFORM(), instruction: () => viewINS(), exports: () => viewEXP(), reglages: viewSet, demandes: viewDEM, gestion: viewGES };
 function view() { const h = location.hash.slice(1); return VIEWS[h] ? h : 'pv'; }
 let lastDate = null;
+const defilPos = {}; // position de défilement des grands tableaux, par page et par mois
 function render() {
   syncDocs();
   const v = view();
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   { const cur = document.querySelector(`#nav a[data-v="${v}"] .nl`), mc = document.querySelector('#nav .mcur'); if (mc) mc.textContent = cur ? cur.textContent.trim() : ''; }
+  { const o = document.querySelector('[data-defil]'); if (o) defilPos[o.dataset.defil] = o.scrollLeft; }
   $('#main').innerHTML = VIEWS[v]();
+  { const o = document.querySelector('[data-defil]'); if (o && o.scrollWidth > o.clientWidth + 40) { // tableau plus large que la fenêtre : aujourd'hui visible d'abord, puis la position choisie est gardée
+    const k = o.dataset.defil, t = o.querySelector('.td'); o.scrollLeft = k in defilPos ? defilPos[k] : t ? t.getBoundingClientRect().left - o.getBoundingClientRect().left - o.clientWidth * .5 : 0; } }
   document.querySelectorAll('#nav a[data-chef]').forEach(x => x.hidden = !isChef());
   document.querySelectorAll('#nav a[data-isp]').forEach(x => x.hidden = !((S.roster.find(r => r.tri === S.user) || {}).isp || isChef()));
   document.querySelectorAll('#nav a[data-soon]').forEach(x => x.hidden = true);
@@ -1606,7 +1610,7 @@ function planning(ym, today) {
   const [y, m] = ym.split('-').map(Number), nd = new Date(y, m, 0).getDate(), first = `${ym}-01`, last = `${ym}-${pad(nd)}`;
   const days = Array.from({ length: nd }, (_, i) => `${ym}-${pad(i + 1)}`);
   const lo = selA && selB ? (selA < selB ? selA : selB) : selA, hi = selA && selB ? (selA < selB ? selB : selA) : selA;
-  const cols = `grid-template-columns:120px repeat(${nd},minmax(26px,1fr))`;
+  const cols = `grid-template-columns:var(--plab,120px) repeat(${nd},minmax(24px,1fr))`;
   const head = `<div class="plrow plhead" style="${cols}"><div></div>${days.map(dt => { const wd = dow(dt); return `<div class="plh${[0, 6].includes(wd) ? ' we' : ''}${dt === today ? ' td' : ''}${dt < today ? ' past' : ''}"><span>${'DLMMJVS'[wd]}</span>${+dt.slice(8)}</div>`; }).join('')}</div>`;
   const free = `<div class="plrow plfree" style="${cols}"><div class="pllab"><b>Places libres</b><span class="note">${MAX_ABS} absents max.</span></div>${days.map(dt => {
     const n = absentsOn(dt).length, f = MAX_ABS - n, past = dt < today, locked = !!tdsFor(dt);
@@ -1624,7 +1628,7 @@ function planning(ym, today) {
     const cells = days.map((dt, i) => `<div class="plc${[0, 6].includes(dow(dt)) ? ' we' : ''}${dt < today ? ' past' : ''}${tri === (selWho || S.user) && lo && dt >= lo && dt <= hi ? ' insel' : ''}" style="grid-column:${i + 2}" ${(mine || isChef()) && dt >= today ? `data-sel="${dt}" data-who="${tri}"` : ''}></div>`).join('');
     return `<div class="plrow plp${mine ? ' me' : ''}" style="${cols}"><div class="pllab">${triTag(tri)}<span class="note">${mine ? 'Moi' : esc(nameOf(tri).split(' ')[0] || '')}</span></div>${cells}${bars}</div>`;
   }).join('');
-  return `<div class="scroll"><div class="plan">${head}${free}${rows}</div></div>
+  return `<div class="scroll" data-defil="abs${ym}"><div class="plan">${head}${free}${rows}</div></div>
   <div class="pleg2" style="margin:8px 0"><span><i class="f2"></i>2 places libres</span><span><i class="f1"></i>1 place</span><span><i class="f0g"></i>complet</span><span><i class="lk"></i>TdS validé (switch)</span>${S.user ? '<span class="note">Touche ta ligne pour poser : 1er jour puis dernier jour.</span>' : ''}</div>`;
 }
 
@@ -1641,7 +1645,7 @@ function calView() {
   const nav = `<div class="calnav"><button data-cnav="-1" aria-label="Précédent">◀</button><b class="${cMode === 'mois' || cMode === 'planning' ? 'cap' : ''}">${title}</b><button data-cnav="1" aria-label="Suivant">▶</button><button data-cnav="0">Aujourd'hui</button></div>`;
   const focus = `<div class="chips">${S.roster.map(r => `<button class="fchip${tdsFocus.includes(r.tri) ? ' on' : ''}" data-focus="${esc(r.tri)}" style="--c:${esc(r.color || color(r.tri))}"><span class="dot"></span>${esc(r.tri)}</button>`).join('')}${tdsFocus.length ? '<button class="fchip" data-focus="">Tous</button>' : ''}</div>`;
   let body = cMode === 'planning' ? planning(cRef.slice(0, 7), today) : cMode === 'annee' ? yearCal(y, today) : cMode === 'mois' ? monthBig(cRef.slice(0, 7), today) : weekCal(mondayOf(cRef), today);
-  const leg = `<div class="pleg">${Object.entries(PCAT).filter(([k]) => !['pas_conge'].includes(k)).map(([k, v]) => `<span><i style="${chipStyle({ cat: k })}"></i>${v.l}</span>`).join('')}<span><i class="hat"></i>Intention non validée</span></div>`;
+  const leg = `<div class="pleg">${Object.entries(PCAT).filter(([k]) => k !== 'pas_conge' && prevAll().some(p => p.cat === k && visible(p) && p.from <= cRef.slice(0, 7) + '-31' && p.to >= cRef.slice(0, 7) + '-01')).map(([k, v]) => `<span><i style="${chipStyle({ cat: k })}"></i>${v.l}</span>`).join('')}<span><i class="hat"></i>Intention non validée</span></div>`;
   let bar = '';
   if (selA) {
     const lo = selB ? (selA < selB ? selA : selB) : selA, hi = selB ? (selA < selB ? selB : selA) : selA, n = daysBetween(lo, hi) + 1;
@@ -1650,8 +1654,7 @@ function calView() {
   }
   const [py, pm] = cRef.split('-').map(Number);
   const per = cMode === 'annee' ? [`${py}-01-01`, `${py}-12-31`, `année ${py}`] : cMode === 'semaine' ? [mondayOf(cRef), E.addDays(mondayOf(cRef), 6), `semaine du ${shortDate(mondayOf(cRef))} au ${shortDate(E.addDays(mondayOf(cRef), 6))}`] : [`${cRef.slice(0, 7)}-01`, `${cRef.slice(0, 7)}-${pad(new Date(py, pm, 0).getDate())}`, new Date(py, pm - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })];
-  return `<div class="tdsbar">${modes}${nav}</div><div style="margin-bottom:10px">${focus}</div>${body}${leg}${bar}${bilan(per[0], per[1], per[2])}
-  <p class="note">Touche un jour pour poser une intention (puis un 2e jour pour une période). La pastille indique les places d'absence restantes (2 maximum).</p>`;
+  return `<div class="tdsbar">${modes}${nav}</div><div style="margin-bottom:10px">${focus}</div><div class="box plcard">${body}${cMode === 'planning' ? leg : ''}</div>${bar}${bilan(per[0], per[1], per[2])}`;
 }
 function freeDot(dt) { const n = absentsOn(dt).length, f = MAX_ABS - n; return `<span class="fdot ${f < 0 ? 'fx' : f === 0 ? 'f0' : f === 1 ? 'f1' : 'f2'}" title="${f < 0 ? 'Dépassement : ' : ''}${n} absent(s)${n ? ' : ' + esc(absentsOn(dt).join(', ')) : ''} · ${Math.max(0, f)} place(s) libre(s)">${f < 0 ? '!' : f === 0 ? 'complet' : f}</span>`; }
 function monthBig(ym, today) {
@@ -2100,7 +2103,7 @@ function viewHRS() {
       ${yrs.length ? (() => { const a0 = yrs[yrs.length - 1][0], s = sumHours(t, a0 > ds ? a0 : ds, today); return `<div class="mu"><span class="l">Total MU année en cours</span><b>${(s.min / 60).toFixed(2).replace('.', ',')} h</b><span class="nt">☾ ${DH(s.night)} de nuit</span><span>depuis le ${shortDate(a0)}/${a0.slice(2, 4)}</span></div>`; })() : ''}</div>
       ${yrs.length ? `<table class="ltab hy"><thead><tr><th>Année de qualification</th><th>Heures</th><th>dont nuit</th></tr></thead><tbody>${yrs.map(([a0, a1]) => { const s = sumHours(t, a0 > ds ? a0 : ds, a1); return `<tr><td>${shortDate(a0)}/${a0.slice(2, 4)} → ${shortDate(a1)}/${a1.slice(2, 4)}</td><td><b>${DH(s.min)}</b></td><td>${DH(s.night)}</td></tr>`; }).join('')}</tbody></table>` : ''}
       <p class="note">Heures de nuit : 21:00–06:00. Jusqu'au 29/11/26 : heures reprises du classeur des heures effectives (instruction comprise) ; depuis le 30/11/26 : calculées depuis les PV. Rien n'est compté avant le ${shortDate(ds)}/${ds.slice(2, 4)}.</p></div>`; })();
-  const detail = !cur ? '' : cpt + `<div class="hdet"><div class="box"><h3>${triTag(cur.tri)} Heures jour par jour</h3><ul class="hlist">${cur.list.map(o => `<li class="${o.h.ok ? 'ok' : ''}${o.dt > today ? ' fut' : ''}" data-hh="${cur.tri}|${o.dt}"><span class="d">${DJ[dow(o.dt)]} ${shortDate(o.dt)}</span><span class="w">${o.v.work.filter(w => w.e != null).map(w => F(w.s) + '–' + F(w.e)).join(' · ')}</span><b>${o.val.toFixed(2).replace('.', ',')} h${nightOf(o.v) ? `<small class="nt"> · nuit ${DH(nightOf(o.v))}</small>` : ''}</b><span class="st">${o.dt > today ? 'prévu' : o.dt === today && !o.h.ok ? 'en cours' : o.h.ok ? '✓ saisi' : o.h.val != null && o.h.val !== '' ? 'corrigé' : 'à saisir'}</span></li>`).join('') || '<li class="note">Aucune vacation ce mois-ci.</li>'}</ul><p class="note">Touche un jour pour confirmer ou corriger.</p></div>
+  const detail = !cur ? '' : cpt + `<div class="hdet"><div class="box"><h3>${triTag(cur.tri)} Heures jour par jour</h3><ul class="hlist">${cur.list.map(o => `<li class="${o.h.ok ? 'ok' : ''}${o.dt > today ? ' fut' : ''}" data-hh="${cur.tri}|${o.dt}"><span class="d">${DJ[dow(o.dt)]} ${shortDate(o.dt)}</span><span class="w">${o.v.work.filter(w => w.e != null).map(w => `<span>${F(w.s)}–${F(w.e)}</span>`).join(' ')}</span><b>${o.val.toFixed(2).replace('.', ',')} h${nightOf(o.v) ? `<small class="nt"> · nuit ${DH(nightOf(o.v))}</small>` : ''}</b><span class="st">${o.dt > today ? 'prévu' : o.dt === today && !o.h.ok ? 'en cours' : o.h.ok ? '✓ saisi' : o.h.val != null && o.h.val !== '' ? 'corrigé' : 'à saisir'}</span></li>`).join('') || '<li class="note">Aucune vacation ce mois-ci.</li>'}</ul><p class="note">Touche un jour pour confirmer ou corriger.</p></div>
     ${licAll() ? `<div class="box"><h3>Extensions et dérogations</h3>${cur.ex.length ? `<ul class="xlist">${cur.ex.map(x => `<li class="${x.motif === 'EVAH' ? 'ev' : ''}" data-gopv="${x.dt}"><span class="d">${DJ[dow(x.dt)]} ${shortDate(x.dt)}</span><span><b>${esc(x.immat || '?')}</b> · ${x.type}${x.eta ? ' · ' + esc(x.eta) : ''}</span><b>${x.fin != null ? (x.fin - x.deb) + "'" : '—'}</b>${x.ecart === 'oui' ? '<span class="tag">écart</span>' : ''}${x.vfy ? '<span class="tag">à vérifier</span>' : ''}</li>`).join('')}</ul>` : '<p class="note">Aucune ce mois-ci.</p>'}</div>` : ''}</div>`;
   // envois mensuels du chef : mois choisi s'il est terminé, sinon le mois précédent
   const curYm = today.slice(0, 7), pm = new Date(+curYm.slice(0, 4), +curYm.slice(5) - 2, 1), sendYm = base < curYm ? base : pm.getFullYear() + '-' + pad(pm.getMonth() + 1);
@@ -2117,7 +2120,7 @@ function viewHRS() {
   return `<div class="top"><h1>Heures effectives</h1><div class="datenav"><button data-hm="-1" aria-label="Mois précédent">◀</button><b class="cap" style="min-width:150px;text-align:center">${mname}</b><button data-hm="1" aria-label="Mois suivant">▶</button></div></div>
   ${licAll() ? `<p class="note" style="margin:-4px 0 12px">Rapports mensuels (Récap EVAH, extensions, heures de nuit, statistiques) : dans <a href="#exports">Envois aux subdivisions</a>.</p>` : ''}
   ${people.length ? `<div class="hcards">${cards}</div>${detail}
-  ${licAll() ? `<div class="box htabs"><div class="tabbar"><button type="button" class="${hTab === 'grid' ? 'on' : ''}" data-htab="grid">Grille du mois</button><button type="button" class="${hTab === 'ann' ? 'on' : ''}" data-htab="ann">Bilan annuel ${base.slice(0, 4)}</button></div>${hTab === 'ann' ? annHTML : `<div class="scroll"><table class="prevt hrs"><thead><tr><th class="pn"></th>${days.map(dt => `<th class="${[0, 6].includes(dow(dt)) ? 'we' : ''}${dt === today ? ' td' : ''}"><span>${['D', 'L', 'M', 'M', 'J', 'V', 'S'][dow(dt)]}</span>${+dt.slice(8)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${rows}</tbody></table></div>
+  ${licAll() ? `<div class="box htabs"><div class="tabbar"><button type="button" class="${hTab === 'grid' ? 'on' : ''}" data-htab="grid">Grille du mois</button><button type="button" class="${hTab === 'ann' ? 'on' : ''}" data-htab="ann">Bilan annuel ${base.slice(0, 4)}</button></div>${hTab === 'ann' ? annHTML : `<div class="scroll" data-defil="hrs${base}"><table class="prevt hrs"><thead><tr><th class="pn"></th>${days.map(dt => `<th class="${[0, 6].includes(dow(dt)) ? 'we' : ''}${dt === today ? ' td' : ''}"><span>${['D', 'L', 'M', 'M', 'J', 'V', 'S'][dow(dt)]}</span>${+dt.slice(8)}</th>`).join('')}<th class="tot">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
   <div class="pleg"><span><i class="hl-ok"></i>Saisi</span><span><i class="hl-mod"></i>Corrigé</span><span><i class="hl-fut"></i>À venir</span></div>`}</div>` : ''}` : '<div class="empty">Choisis ton trigramme (Connecté).</div>'}`;
 }
 document.addEventListener('click', e => {

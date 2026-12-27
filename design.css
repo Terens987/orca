@@ -257,3 +257,47 @@ body.nd #orca-pill{bottom:calc(90px + env(safe-area-inset-bottom))}
 .nd .wkb .pday.cedit{border:0;background:light-dark(#fff8dc,#2e2914)}
 @media(max-width:560px){.nd .wkgrid{padding:12px 10px}}
 .nd .wkb .pday.cedit{background:var(--soft)}.nd .gday .auj{color:light-dark(#6b5200,#ffd84d)!important}
+/* ---------- absences */
+.nd .plcard{padding:16px 18px;margin-bottom:12px}.nd .plan{border:0;padding:0;min-width:760px;gap:4px}.nd .plrow{gap:2px}
+.nd .plhead{font-size:13px;font-weight:600}.nd .plh span{font-size:10px;font-weight:500}.nd .plh{padding:4px 0}.nd .plh.td{background:var(--y)!important;color:#101418!important;border-radius:12px}
+.nd .plp{border:0;grid-template-rows:36px;border-radius:18px}.nd .plp.me{background:light-dark(#fff8dc,#2e2914);border-radius:18px}.nd .plp.me .pllab{background:light-dark(#fff8dc,#2e2914);border-radius:18px 0 0 18px}
+.nd .plc{height:32px;border-radius:9px;background:light-dark(#f6f8fa,#1f2329)}.nd .plc.we{background:light-dark(#eef1f4,#262b32)}.nd .plc.past{opacity:.55}.nd .plp.me .plc[data-sel]{background:light-dark(#fff,#3a3419)}.nd .plp.me .plc[data-sel]:hover{background:light-dark(#ffe98a,#5a4d1a)}.nd .plc.insel{background:var(--y)!important;outline:0}
+.nd .plbar{height:30px;border-radius:12px;padding:0 9px;font-size:13px;font-weight:600}.nd .plbar.past{opacity:.6;filter:none}
+.nd .plf{height:30px;border-radius:10px;font-size:14px}.nd .plf.insel{outline-color:var(--y)}
+.nd .plcard .pleg,.nd .plcard .pleg2{margin:12px 0 0!important;font-size:13px;gap:8px 16px}.nd .pleg i,.nd .pleg2 i{border-radius:5px}
+.nd .calnav button{background:var(--verre);box-shadow:0 0 0 1px var(--bord);min-height:44px}
+.nd .btab{font-size:15px}.nd .btab td{padding:9px 10px;border-color:var(--line)}.nd .btab th{font-weight:500;font-size:13px;padding:4px 10px}.nd .btab td.n{font-weight:600}.nd .btab tr.me{background:light-dark(#fff8dc,#2e2914)}.nd .btab tr.me td:first-child{border-radius:14px 0 0 14px}.nd .btab tr.me td:last-child{border-radius:0 14px 14px 0}
+.nd .selbar{border:0;border-radius:26px;padding:14px 20px;box-shadow:0 0 0 2px var(--y),var(--om);z-index:20}
+.nd .ym{background:var(--soft)!important;border:0!important;border-radius:22px!important;padding:14px!important}
+.nd .cyc,.nd .qrow{border:0;border-radius:22px;background:var(--bg);padding:14px 18px}.nd .cyc.late{background:light-dark(#fdeceb,#33201f)}
+.nd .prevt th.td{background:var(--y)!important;color:#101418!important;border-radius:10px}
+.nd .pvt{background:var(--bg);border-radius:var(--r);padding:14px 16px}
+/* ---------- heures */
+.nd .hcards{gap:12px!important}.nd .hcard.hc2{background:var(--bg);border-radius:var(--r);box-shadow:none;transition:box-shadow .25s,transform .2s}.nd .hcard.on{outline:0;box-shadow:0 0 0 2.5px var(--y)}.nd .hcard .tri{border-radius:12px;height:24px;padding:0 10px}
+.nd .hc2-c span{border-radius:12px}.nd .hc2-c span:not(.on){color:var(--mut)}.nd .hc2-todo{font-size:13px}.nd .hc-relance{color:inherit;font-weight:600}
+.nd .hk>div{background:var(--soft);border:0!important;border-radius:22px;padding:16px 20px}.nd .hk .nt{border-radius:12px}
+.nd .hlist li{border-radius:14px;transition:background-color .2s}.nd .hlist .w span{white-space:nowrap}.nd .hlist .w span+span{margin-left:8px}
+.nd .tabbar{border:0;gap:8px}.nd .tabbar button{min-height:42px;border:0;border-radius:21px;background:var(--soft)}.nd .tabbar button.on{background:var(--ink);color:var(--bg)}
+.nd .htabs .prevt.hrs td{border-radius:10px;height:40px;font-weight:600;font-variant-numeric:tabular-nums}.nd .htabs .prevt.hrs td.hv{background:var(--soft)}.nd .htabs .prevt.hrs td.ok{background:light-dark(#dcefdc,#1c3320)}
+.nd .htabs .prevt.hrs td:not(.hv):not(.tot){background:none}
+.nd .htabs .prevt.hrs .tri{display:inline-flex;align-items:center;justify-content:center;height:26px;border-radius:13px;vertical-align:middle}
+.nd .htabs .prevt.hrs th.pn{position:sticky;left:0;z-index:2;background:var(--bg)}
+.nd .htabs .prevt.hrs .tot{position:sticky;right:0;z-index:2;background:var(--bg)!important;padding:0 2px 0 12px;text-align:right;box-shadow:-10px 0 10px -10px rgba(16,20,24,.18)}
+.nd .htabs .prevt.hrs td.tot b{font-size:15px}.nd .htabs .prevt.hrs td.hv{min-width:33px}
+@media(max-width:860px){.nd .hdet{grid-template-columns:minmax(0,1fr)!important}.nd .plan{min-width:900px}}
+@media(max-width:560px){.nd .plrow{grid-template-columns:62px repeat(var(--nd,31),minmax(26px,1fr))}.nd .hcards{grid-template-columns:1fr 1fr!important}.nd .plcard{padding:12px 10px}.nd .hk{grid-template-columns:1fr!important}.nd .hcard.hc2{padding:14px!important}}
+.nd .plan{min-width:928px}.nd .plh.td{width:auto!important;height:auto!important;display:block!important;margin:0!important;line-height:1.1!important}.nd .plh.td span{display:block!important}
+@media(max-width:560px){.nd .plan{--plab:62px;min-width:870px}.nd .plrow .pllab b,.nd .pllab{font-size:12px}}
+.nd .hlist .w{display:flex;flex-wrap:wrap;gap:0 10px}.nd .hlist .w span+span{margin:0}
+@media(max-width:560px){.nd .hlist .nt{display:block;font-size:11px}.nd .hlist li>b{text-align:right}}
+@media(min-width:1180px){.nd .htabs .prevt.hrs{table-layout:fixed;border-spacing:1px}.nd .htabs .prevt.hrs th.pn{width:54px}.nd .htabs .prevt.hrs th.tot{width:120px}.nd .htabs .prevt.hrs td.hv{min-width:0;font-size:11.5px;letter-spacing:-.03em;padding:0;border-radius:8px}}
+.nd .prevt th.td{width:auto;height:auto;margin:0;box-shadow:none;position:static;display:table-cell}
+@media(min-width:1180px){.nd .htabs .prevt.hrs td.hv{font-size:11px}.nd .htabs .prevt.hrs th.tot{width:112px}.nd .htabs .prevt.hrs th.pn{width:52px}}
+@media(max-width:560px){.nd .btab td:nth-child(3){padding:0;width:0}.nd .btab .hbar{display:none}.nd .btab td,.nd .btab th{padding-left:6px;padding-right:6px}.nd .btab{font-size:14px}}
+.nd .ym b{color:var(--ink)!important}.nd .yd.today{box-shadow:0 0 0 2px var(--y)!important;outline:0!important;border-color:transparent!important;font-weight:800;opacity:1}
+.nd .prevt .tri{display:inline-flex;align-items:center;justify-content:center;border-radius:12px;vertical-align:middle}
+.nd .prevt td.td{outline-color:var(--y)}
+.nd .htabs .prevt.hrs td.tot{padding-left:4px}.nd .htabs .prevt.hrs td.tot .note{font-size:11px;letter-spacing:-.02em}
+.nd .ltab.ann th,.nd .ltab.ann td{padding-left:5px;padding-right:5px;white-space:nowrap}.nd .ltab.ann .capb{width:44px}
+@media(max-width:560px){.nd .selbar{bottom:86px;padding:12px 14px}.nd .ygrid{grid-template-columns:1fr 1fr!important;gap:8px!important}.nd .ym{padding:10px 8px!important;min-width:0}}
+.nd .plhead>div:first-child{position:sticky;left:0;z-index:2;background:var(--bg);align-self:stretch}

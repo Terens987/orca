@@ -63,7 +63,7 @@ function planning(ym, today) {
   const [y, m] = ym.split('-').map(Number), nd = new Date(y, m, 0).getDate(), first = `${ym}-01`, last = `${ym}-${pad(nd)}`;
   const days = Array.from({ length: nd }, (_, i) => `${ym}-${pad(i + 1)}`);
   const lo = selA && selB ? (selA < selB ? selA : selB) : selA, hi = selA && selB ? (selA < selB ? selB : selA) : selA;
-  const cols = `grid-template-columns:120px repeat(${nd},minmax(26px,1fr))`;
+  const cols = `grid-template-columns:var(--plab,120px) repeat(${nd},minmax(24px,1fr))`;
   const head = `<div class="plrow plhead" style="${cols}"><div></div>${days.map(dt => { const wd = dow(dt); return `<div class="plh${[0, 6].includes(wd) ? ' we' : ''}${dt === today ? ' td' : ''}${dt < today ? ' past' : ''}"><span>${'DLMMJVS'[wd]}</span>${+dt.slice(8)}</div>`; }).join('')}</div>`;
   const free = `<div class="plrow plfree" style="${cols}"><div class="pllab"><b>Places libres</b><span class="note">${MAX_ABS} absents max.</span></div>${days.map(dt => {
     const n = absentsOn(dt).length, f = MAX_ABS - n, past = dt < today, locked = !!tdsFor(dt);
@@ -81,7 +81,7 @@ function planning(ym, today) {
     const cells = days.map((dt, i) => `<div class="plc${[0, 6].includes(dow(dt)) ? ' we' : ''}${dt < today ? ' past' : ''}${tri === (selWho || S.user) && lo && dt >= lo && dt <= hi ? ' insel' : ''}" style="grid-column:${i + 2}" ${(mine || isChef()) && dt >= today ? `data-sel="${dt}" data-who="${tri}"` : ''}></div>`).join('');
     return `<div class="plrow plp${mine ? ' me' : ''}" style="${cols}"><div class="pllab">${triTag(tri)}<span class="note">${mine ? 'Moi' : esc(nameOf(tri).split(' ')[0] || '')}</span></div>${cells}${bars}</div>`;
   }).join('');
-  return `<div class="scroll"><div class="plan">${head}${free}${rows}</div></div>
+  return `<div class="scroll" data-defil="abs${ym}"><div class="plan">${head}${free}${rows}</div></div>
   <div class="pleg2" style="margin:8px 0"><span><i class="f2"></i>2 places libres</span><span><i class="f1"></i>1 place</span><span><i class="f0g"></i>complet</span><span><i class="lk"></i>TdS validé (switch)</span>${S.user ? '<span class="note">Touche ta ligne pour poser : 1er jour puis dernier jour.</span>' : ''}</div>`;
 }
 
@@ -98,7 +98,7 @@ function calView() {
   const nav = `<div class="calnav"><button data-cnav="-1" aria-label="Précédent">◀</button><b class="${cMode === 'mois' || cMode === 'planning' ? 'cap' : ''}">${title}</b><button data-cnav="1" aria-label="Suivant">▶</button><button data-cnav="0">Aujourd'hui</button></div>`;
   const focus = `<div class="chips">${S.roster.map(r => `<button class="fchip${tdsFocus.includes(r.tri) ? ' on' : ''}" data-focus="${esc(r.tri)}" style="--c:${esc(r.color || color(r.tri))}"><span class="dot"></span>${esc(r.tri)}</button>`).join('')}${tdsFocus.length ? '<button class="fchip" data-focus="">Tous</button>' : ''}</div>`;
   let body = cMode === 'planning' ? planning(cRef.slice(0, 7), today) : cMode === 'annee' ? yearCal(y, today) : cMode === 'mois' ? monthBig(cRef.slice(0, 7), today) : weekCal(mondayOf(cRef), today);
-  const leg = `<div class="pleg">${Object.entries(PCAT).filter(([k]) => !['pas_conge'].includes(k)).map(([k, v]) => `<span><i style="${chipStyle({ cat: k })}"></i>${v.l}</span>`).join('')}<span><i class="hat"></i>Intention non validée</span></div>`;
+  const leg = `<div class="pleg">${Object.entries(PCAT).filter(([k]) => k !== 'pas_conge' && prevAll().some(p => p.cat === k && visible(p) && p.from <= cRef.slice(0, 7) + '-31' && p.to >= cRef.slice(0, 7) + '-01')).map(([k, v]) => `<span><i style="${chipStyle({ cat: k })}"></i>${v.l}</span>`).join('')}<span><i class="hat"></i>Intention non validée</span></div>`;
   let bar = '';
   if (selA) {
     const lo = selB ? (selA < selB ? selA : selB) : selA, hi = selB ? (selA < selB ? selB : selA) : selA, n = daysBetween(lo, hi) + 1;
@@ -107,8 +107,7 @@ function calView() {
   }
   const [py, pm] = cRef.split('-').map(Number);
   const per = cMode === 'annee' ? [`${py}-01-01`, `${py}-12-31`, `année ${py}`] : cMode === 'semaine' ? [mondayOf(cRef), E.addDays(mondayOf(cRef), 6), `semaine du ${shortDate(mondayOf(cRef))} au ${shortDate(E.addDays(mondayOf(cRef), 6))}`] : [`${cRef.slice(0, 7)}-01`, `${cRef.slice(0, 7)}-${pad(new Date(py, pm, 0).getDate())}`, new Date(py, pm - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })];
-  return `<div class="tdsbar">${modes}${nav}</div><div style="margin-bottom:10px">${focus}</div>${body}${leg}${bar}${bilan(per[0], per[1], per[2])}
-  <p class="note">Touche un jour pour poser une intention (puis un 2e jour pour une période). La pastille indique les places d'absence restantes (2 maximum).</p>`;
+  return `<div class="tdsbar">${modes}${nav}</div><div style="margin-bottom:10px">${focus}</div><div class="box plcard">${body}${cMode === 'planning' ? leg : ''}</div>${bar}${bilan(per[0], per[1], per[2])}`;
 }
 function freeDot(dt) { const n = absentsOn(dt).length, f = MAX_ABS - n; return `<span class="fdot ${f < 0 ? 'fx' : f === 0 ? 'f0' : f === 1 ? 'f1' : 'f2'}" title="${f < 0 ? 'Dépassement : ' : ''}${n} absent(s)${n ? ' : ' + esc(absentsOn(dt).join(', ')) : ''} · ${Math.max(0, f)} place(s) libre(s)">${f < 0 ? '!' : f === 0 ? 'complet' : f}</span>`; }
 function monthBig(ym, today) {
