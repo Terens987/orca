@@ -86,6 +86,9 @@ function prevChip(f) {
   const tg = atsTarget(date, f.type); if (!tg || tg === (f.by || S.user)) return '';
   return f.prev === 'oui' ? `<button type="button" class="qk pv-ok" data-xprev="${f.id}" title="Toucher pour annuler">✓ ${esc(tg)} prévenu</button>` : `<button type="button" class="qk pv-no" data-xprev="${f.id}">⚠ Prévenir ${esc(tg)} · toucher quand c'est fait</button>`;
 }
+// événements de routine non repris dans « Depuis ta dernière vacation » (ils restent dans le PV du jour) :
+// bonbonnes commandées ou reçues, état de piste (RCC / RWYCC), fermeture ATS simple (une extension ou un retard reste affiché)
+const sinceRoutine = t => { t = String(t || ''); return /bonbonne/i.test(t) || /\b(RWYCC|RCC)\b/i.test(t) || (/^\s*fermeture\s+(de\s+l[ae']\s*)?(ATS|tour|terrain)\b/i.test(t) && !/retard|extension|prolong|d[ée]rog/i.test(t)); };
 // « Depuis ta dernière vacation » : faits marquants (événements, MEDEVAC, observations) survenus pendant ton absence
 function sinceBox() {
   const me = S.user, t = effTds(date); if (!me || !t || !t.ctrls.some(c => c.tri === me)) return '';
@@ -95,13 +98,13 @@ function sinceBox() {
   // jours entre ta dernière vacation et aujourd'hui (pas aujourd'hui : le PV du jour est déjà sous tes yeux)
   for (let dt = E.addDays(last, 1); dt < date; dt = E.addDays(dt, 1)) {
     const d = S.days[dt] || {};
-    for (const ev of d.events || []) items.push({ dt, t: ev.time, txt: ev.text, who: ev.author });
+    for (const ev of d.events || []) if (!sinceRoutine(ev.text)) items.push({ dt, t: ev.time, txt: ev.text, who: ev.author });
     for (const m of d.med || []) items.push({ dt, t: m.bria, txt: `MEDEVAC ${m.ind || ''}${m.tot ? ' · TOT ' + m.tot : ''}`, who: m.ctrl, med: 1 });
     for (const [k, o] of Object.entries(d.obs || {})) if (o && !/^\s*RAS\.?\s*$/i.test(o)) items.push({ dt, t: '', txt: o, who: '', obs: 1 });
   }
   // la veille de ta dernière vacation, ce qui s'est passé après ta fin de service
   const dl = S.days[last] || {}, rl = C(last), mine = rl.vac && rl.vac.find(v => v.tri === me);
-  if (mine) { const end = Math.max(...mine.work.filter(w => w.e != null).map(w => w.e)); for (const ev of dl.events || []) { const m = P(ev.time); if (m != null && m > end) items.push({ dt: last, t: ev.time, txt: ev.text, who: ev.author }); } }
+  if (mine) { const end = Math.max(...mine.work.filter(w => w.e != null).map(w => w.e)); for (const ev of dl.events || []) { const m = P(ev.time); if (m != null && m > end && !sinceRoutine(ev.text)) items.push({ dt: last, t: ev.time, txt: ev.text, who: ev.author }); } }
   if (!items.length) return '';
   const seen = (S.seenSince || {})[me];
   const key = date + ':' + items.length;
