@@ -6,6 +6,7 @@ function viewATS() {
   const cards = (r.ext || []).concat(r.ouv || []).map(f => f.type === 'ext'
     ? `<div class="card"><h3>Extension · ${esc(f.vol)}<button data-eats="${f.id}">Modifier</button></h3><div class="big">${F(f.close)} <span class="note">(iso ${F(r.tdsEnd)})</span></div><dl class="kv"><dt>${f.fact === 'dec' ? 'Décollage' : f.fact === 'arr' ? 'Atterrissage' : 'Posé'}</dt><dd>${F(f.mvMin)}</dd><dt>Facteur limitant</dt><dd>${f.fact === 'dec' ? 'Décollage (+15 min)' : f.fact === 'arr' ? 'Atterrissage (+15 min)' : 'Dégagement'}</dd><dt>Dépassement</dt><dd>${f.depass > 0 ? '+' + D(f.depass) : '—'}</dd></dl></div>`
     : `<div class="card"><h3>Ouverture anticipée · ${esc(f.vol)}<button data-eats="${f.id}">Modifier</button></h3><div class="big">${F(f.openMin)} <span class="note">(iso ${F(r.tdsStart)})</span></div><dl class="kv"><dt>Anticipation</dt><dd>${f.antic > 0 ? D(f.antic) : '—'}</dd><dt>Motif</dt><dd>${esc(f.motif || '—')}</dd></dl></div>`).join('');
+  if (!AIP_ATS[dow(todayISO())]) return `<div class="top"><h1>Horaires ATS</h1></div><div class="box"><p>${esc(SITE.ats.ref)}</p></div>`;
   const today = todayISO(), k = dow(today), [u1, u2] = AIP_ATS[k], o = utcLoc(u1), c = utcLoc(u2), rt = C(today), extT = !rt.empty && (rt.mainExt || rt.mainOuv);
   const names = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   return `<div class="top"><h1>Horaires ATS</h1></div>
@@ -17,7 +18,7 @@ const AIP_ATS = SITE.ats.utc;
 const utcLoc = h => { const m = (+h.slice(0, 2) * 60 + +h.slice(2) + SITE.utcOff * 60 + 2880) % 1440; return m; };
 function aipBox() {
   const names = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'], td = dow(date);
-  const rows = [1, 2, 3, 4, 5, 6, 0].map(k => { const [u1, u2] = AIP_ATS[k], o = utcLoc(u1), c = utcLoc(u2);
+  const rows = [1, 2, 3, 4, 5, 6, 0].filter(k => AIP_ATS[k]).map(k => { const [u1, u2] = AIP_ATS[k], o = utcLoc(u1), c = utcLoc(u2);
     return `<tr class="${k === td ? 'me' : ''}"><th>${names[k]}</th><td>${F(o - 15)}</td><td><b>${F(o)} – ${F(c)}</b></td><td>${D(c - o)}</td><td class="note">${u1.slice(0, 2)}:${u1.slice(2)} – ${u2.slice(0, 2)}:${u2.slice(2)} UTC</td></tr>`; }).join('');
   return `<div class="box" style="margin-top:16px"><h2>Semaine type</h2><p class="note" style="margin-top:-4px">${esc(SITE.ats.ref)} Heures locales (UTC${SITE.utcOff < 0 ? '−' : '+'}${Math.abs(SITE.utcOff)}).</p>
   <table class="ltab"><thead><tr><th>Jour</th><th>Prise de service</th><th>Ouverture – fermeture</th><th>Durée</th><th>En UTC</th></tr></thead><tbody>${rows}</tbody></table></div>`;

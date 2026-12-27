@@ -569,7 +569,7 @@
     window.VOLS_ARCH = {}; for (const k in refs) if (k.startsWith('ref:volsarch:') && refs[k] != null) window.VOLS_ARCH[k.slice(13)] = refs[k];
     await loadScripts(CFG.scripts);
     splash(null);
-    { const sm = document.querySelector('.brand small'); if (sm) sm.textContent = profile.site === 'DEMO' ? 'Démonstration' : profile.site === 'NTTB' ? 'NTTB · Bora Bora' : profile.site; }
+    { const sm = document.querySelector('.brand small'); if (sm) sm.textContent = profile.site === 'DEMO' ? 'Démonstration' : window.CABB && window.CABB.SITE && window.CABB.SITE.nom !== profile.site ? profile.site + ' · ' + window.CABB.SITE.nom : profile.site; }
     if (profile.site === 'DEMO' && window.CABB && window.CABB.S) { const r = (window.CABB.S.roster || []).find(x => x.tri === profile.tri); if (r && r.fn !== 'chef') { r.fn = 'chef'; window.CABB.replace(window.CABB.S); schedule(); } }
     paint(); setTimeout(sync, 800);
     setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);

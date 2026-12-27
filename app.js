@@ -6,11 +6,15 @@ const KEY = 'cabb.v1';
 // aérodromes : tout ce qui dépend du site passe par ici (ouverture future à d'autres terrains)
 // réglages par aérodrome : nom, fuseau, horaires ATS (UTC, 0 = dimanche), règles locales. Un nouveau terrain = une entrée ici.
 const ATS_NTTB = { ref: 'NOTAM C2523/26 (A1349/26 en anglais), en vigueur depuis le 20/10/2026, permanent : il remplace les horaires ATS de l\'AIP (AD 2 NTTB.3). Extension possible sans émission de NOTAM.', utc: { 1: ['1700', '0700'], 2: ['1715', '0600'], 3: ['1715', '0645'], 4: ['1700', '0600'], 5: ['1715', '0615'], 6: ['1700', '0700'], 0: ['1715', '0645'] } };
+// terrain créé mais pas encore configuré : aucun horaire affiché plutôt que ceux d'un autre terrain
+const ATS_VIDE = { ref: 'Horaires ATS à renseigner pour ce terrain.', utc: {} };
 const SITES = {
-  NTTB: { nom: 'Bora Bora', court: 'Bora', tour: 'Tour de Bora Bora (NTTB)', utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false },
-  DEMO: { nom: 'Démonstration', court: 'site', tour: 'Site de démonstration', utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false }
+  NTTB: { nom: 'Bora Bora', court: 'Bora', tour: 'Tour de Bora Bora (NTTB)', liste: 10, utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false },
+  NTTR: { nom: 'Raiatea', court: 'Raiatea', tour: 'Raiatea (NTTR)', utcOff: -10, ats: ATS_VIDE, maxAbs: 2, congeAn: 56, serviceMin: false },
+  NTTM: { nom: 'Moorea', court: 'Moorea', tour: 'Moorea (NTTM)', utcOff: -10, ats: ATS_VIDE, maxAbs: 2, congeAn: 56, serviceMin: false },
+  DEMO: { nom: 'Démonstration', court: 'site', liste: 10, tour: 'Site de démonstration', utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false }
 };
-const SITE = (() => { const c = (window.ORCA && ORCA.profile && ORCA.profile.site) || 'NTTB'; return Object.assign({ code: c, nom: c, court: c, tour: 'Tour ' + c, utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false }, SITES[c] || {}, { code: c }); })();
+const SITE = (() => { const c = (window.ORCA && ORCA.profile && ORCA.profile.site) || 'NTTB'; return Object.assign({ code: c, nom: c, court: c, tour: 'Tour ' + c, utcOff: -10, ats: ATS_VIDE, maxAbs: 2, congeAn: 56, serviceMin: false }, SITES[c] || {}, { code: c }); })();
 const surSite = `sur ${SITE.court === 'site' ? 'le site' : SITE.court}`, horsSite = `hors ${SITE.court === 'site' ? 'site' : SITE.court}`;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const COLORS = ['#1f5fbf', '#c2410c', '#0f766e', '#7c3aed', '#be123c', '#4d7c0f', '#0369a1', '#a16207'];
@@ -888,6 +892,7 @@ function viewATS() {
   const cards = (r.ext || []).concat(r.ouv || []).map(f => f.type === 'ext'
     ? `<div class="card"><h3>Extension · ${esc(f.vol)}<button data-eats="${f.id}">Modifier</button></h3><div class="big">${F(f.close)} <span class="note">(iso ${F(r.tdsEnd)})</span></div><dl class="kv"><dt>${f.fact === 'dec' ? 'Décollage' : f.fact === 'arr' ? 'Atterrissage' : 'Posé'}</dt><dd>${F(f.mvMin)}</dd><dt>Facteur limitant</dt><dd>${f.fact === 'dec' ? 'Décollage (+15 min)' : f.fact === 'arr' ? 'Atterrissage (+15 min)' : 'Dégagement'}</dd><dt>Dépassement</dt><dd>${f.depass > 0 ? '+' + D(f.depass) : '—'}</dd></dl></div>`
     : `<div class="card"><h3>Ouverture anticipée · ${esc(f.vol)}<button data-eats="${f.id}">Modifier</button></h3><div class="big">${F(f.openMin)} <span class="note">(iso ${F(r.tdsStart)})</span></div><dl class="kv"><dt>Anticipation</dt><dd>${f.antic > 0 ? D(f.antic) : '—'}</dd><dt>Motif</dt><dd>${esc(f.motif || '—')}</dd></dl></div>`).join('');
+  if (!AIP_ATS[dow(todayISO())]) return `<div class="top"><h1>Horaires ATS</h1></div><div class="box"><p>${esc(SITE.ats.ref)}</p></div>`;
   const today = todayISO(), k = dow(today), [u1, u2] = AIP_ATS[k], o = utcLoc(u1), c = utcLoc(u2), rt = C(today), extT = !rt.empty && (rt.mainExt || rt.mainOuv);
   const names = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   return `<div class="top"><h1>Horaires ATS</h1></div>
@@ -899,7 +904,7 @@ const AIP_ATS = SITE.ats.utc;
 const utcLoc = h => { const m = (+h.slice(0, 2) * 60 + +h.slice(2) + SITE.utcOff * 60 + 2880) % 1440; return m; };
 function aipBox() {
   const names = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'], td = dow(date);
-  const rows = [1, 2, 3, 4, 5, 6, 0].map(k => { const [u1, u2] = AIP_ATS[k], o = utcLoc(u1), c = utcLoc(u2);
+  const rows = [1, 2, 3, 4, 5, 6, 0].filter(k => AIP_ATS[k]).map(k => { const [u1, u2] = AIP_ATS[k], o = utcLoc(u1), c = utcLoc(u2);
     return `<tr class="${k === td ? 'me' : ''}"><th>${names[k]}</th><td>${F(o - 15)}</td><td><b>${F(o)} – ${F(c)}</b></td><td>${D(c - o)}</td><td class="note">${u1.slice(0, 2)}:${u1.slice(2)} – ${u2.slice(0, 2)}:${u2.slice(2)} UTC</td></tr>`; }).join('');
   return `<div class="box" style="margin-top:16px"><h2>Semaine type</h2><p class="note" style="margin-top:-4px">${esc(SITE.ats.ref)} Heures locales (UTC${SITE.utcOff < 0 ? '−' : '+'}${Math.abs(SITE.utcOff)}).</p>
   <table class="ltab"><thead><tr><th>Jour</th><th>Prise de service</th><th>Ouverture – fermeture</th><th>Durée</th><th>En UTC</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -2159,7 +2164,7 @@ const RULES_TXT = [
     ['Repos d\'au moins 11 h après une période de service : pas de PM suivi d\'un AM le lendemain.', 'Arrêté du 08/07/2024, art. 25'],
     ['5 jours de travail consécutifs au maximum.', 'Arrêté du 08/07/2024, art. 25'],
     ['Repos hebdomadaire : 35 h consécutives sur 7 jours glissants (2 jours consécutifs sans vacation de nuit).', 'Arrêté du 08/07/2024, art. 25'],
-    ['7 jours glissants : 44 h de vacations au maximum (hors forfait de relève et de prise de consigne), et 48 h de travail effectif au maximum. Les extensions horaires comptent. Bora Bora est en liste 10.', 'Arrêté du 08/07/2024, art. 25 et 27'],
+    ['7 jours glissants : 44 h de vacations au maximum (hors forfait de relève et de prise de consigne), et 48 h de travail effectif au maximum. Les extensions horaires comptent.' + (SITE.liste ? ` ${SITE.nom} est en liste ${SITE.liste}.` : ''), 'Arrêté du 08/07/2024, art. 25 et 27'],
     ['Moyenne de 44 h de travail effectif au maximum sur 12 semaines consécutives.', 'Arrêté du 08/07/2024, art. 25'],
     ['Durée annuelle : 1 420 h de travail effectif au maximum.', 'Arrêté du 08/07/2024, art. 3'],
     ['Au plus 64 h par an au-delà de 32 h par semaine (hors briefing et forfait de relève).', 'Arrêté du 08/07/2024, art. 24'],

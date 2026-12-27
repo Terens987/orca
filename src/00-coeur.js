@@ -3,11 +3,15 @@ const KEY = 'cabb.v1';
 // aérodromes : tout ce qui dépend du site passe par ici (ouverture future à d'autres terrains)
 // réglages par aérodrome : nom, fuseau, horaires ATS (UTC, 0 = dimanche), règles locales. Un nouveau terrain = une entrée ici.
 const ATS_NTTB = { ref: 'NOTAM C2523/26 (A1349/26 en anglais), en vigueur depuis le 20/10/2026, permanent : il remplace les horaires ATS de l\'AIP (AD 2 NTTB.3). Extension possible sans émission de NOTAM.', utc: { 1: ['1700', '0700'], 2: ['1715', '0600'], 3: ['1715', '0645'], 4: ['1700', '0600'], 5: ['1715', '0615'], 6: ['1700', '0700'], 0: ['1715', '0645'] } };
+// terrain créé mais pas encore configuré : aucun horaire affiché plutôt que ceux d'un autre terrain
+const ATS_VIDE = { ref: 'Horaires ATS à renseigner pour ce terrain.', utc: {} };
 const SITES = {
-  NTTB: { nom: 'Bora Bora', court: 'Bora', tour: 'Tour de Bora Bora (NTTB)', utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false },
-  DEMO: { nom: 'Démonstration', court: 'site', tour: 'Site de démonstration', utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false }
+  NTTB: { nom: 'Bora Bora', court: 'Bora', tour: 'Tour de Bora Bora (NTTB)', liste: 10, utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false },
+  NTTR: { nom: 'Raiatea', court: 'Raiatea', tour: 'Raiatea (NTTR)', utcOff: -10, ats: ATS_VIDE, maxAbs: 2, congeAn: 56, serviceMin: false },
+  NTTM: { nom: 'Moorea', court: 'Moorea', tour: 'Moorea (NTTM)', utcOff: -10, ats: ATS_VIDE, maxAbs: 2, congeAn: 56, serviceMin: false },
+  DEMO: { nom: 'Démonstration', court: 'site', liste: 10, tour: 'Site de démonstration', utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false }
 };
-const SITE = (() => { const c = (window.ORCA && ORCA.profile && ORCA.profile.site) || 'NTTB'; return Object.assign({ code: c, nom: c, court: c, tour: 'Tour ' + c, utcOff: -10, ats: ATS_NTTB, maxAbs: 2, congeAn: 56, serviceMin: false }, SITES[c] || {}, { code: c }); })();
+const SITE = (() => { const c = (window.ORCA && ORCA.profile && ORCA.profile.site) || 'NTTB'; return Object.assign({ code: c, nom: c, court: c, tour: 'Tour ' + c, utcOff: -10, ats: ATS_VIDE, maxAbs: 2, congeAn: 56, serviceMin: false }, SITES[c] || {}, { code: c }); })();
 const surSite = `sur ${SITE.court === 'site' ? 'le site' : SITE.court}`, horsSite = `hors ${SITE.court === 'site' ? 'site' : SITE.court}`;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const COLORS = ['#1f5fbf', '#c2410c', '#0f766e', '#7c3aed', '#be123c', '#4d7c0f', '#0369a1', '#a16207'];

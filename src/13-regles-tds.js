@@ -17,7 +17,7 @@ const RULES_TXT = [
     ['Repos d\'au moins 11 h après une période de service : pas de PM suivi d\'un AM le lendemain.', 'Arrêté du 08/07/2024, art. 25'],
     ['5 jours de travail consécutifs au maximum.', 'Arrêté du 08/07/2024, art. 25'],
     ['Repos hebdomadaire : 35 h consécutives sur 7 jours glissants (2 jours consécutifs sans vacation de nuit).', 'Arrêté du 08/07/2024, art. 25'],
-    ['7 jours glissants : 44 h de vacations au maximum (hors forfait de relève et de prise de consigne), et 48 h de travail effectif au maximum. Les extensions horaires comptent. Bora Bora est en liste 10.', 'Arrêté du 08/07/2024, art. 25 et 27'],
+    ['7 jours glissants : 44 h de vacations au maximum (hors forfait de relève et de prise de consigne), et 48 h de travail effectif au maximum. Les extensions horaires comptent.' + (SITE.liste ? ` ${SITE.nom} est en liste ${SITE.liste}.` : ''), 'Arrêté du 08/07/2024, art. 25 et 27'],
     ['Moyenne de 44 h de travail effectif au maximum sur 12 semaines consécutives.', 'Arrêté du 08/07/2024, art. 25'],
     ['Durée annuelle : 1 420 h de travail effectif au maximum.', 'Arrêté du 08/07/2024, art. 3'],
     ['Au plus 64 h par an au-delà de 32 h par semaine (hors briefing et forfait de relève).', 'Arrêté du 08/07/2024, art. 24'],
