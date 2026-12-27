@@ -2,7 +2,7 @@
 // GESTION DU TDS (chef CA)
 // =====================================================================
 function viewGES() {
-  if (!isChef()) return `<div class="top"><h1>Gestion du TDS</h1></div><div class="empty">Réservé au chef CA et au chef CA par intérim.</div>`;
+  if (!isChef()) return `<div class="top"><h1>Gestion du TdS</h1></div><div class="empty">Réservé au chef CA et au chef CA par intérim.</div>`;
   const pend = S.requests.filter(q => q.status === 'chef'), waitCol = S.requests.filter(q => q.status === 'col');
   const done = S.requests.filter(q => q.status === 'ok' || q.status === 'ko' || q.status === 'rev').slice(-6).reverse();
   const props = S.props || [], prep = props.filter(p => p.status !== 'val').length;

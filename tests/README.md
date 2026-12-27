@@ -15,3 +15,5 @@ Les tests ouvrent l'appli dans un navigateur automatique (Playwright) et remplac
 
 Lancer : `sh tests/lancer.sh` (depuis le dossier du dépôt).
 Prérequis : `pip install playwright` puis `python3 -m playwright install chromium`.
+
+- `test_parcours.py` : parcours complet à l'écran (30 saisies : PV, vols, TdS, absences, heures, licences…), sur ordinateur, téléphone et mode sombre. Avec deux adresses en argument, compare les données enregistrées par deux versions d'ORCA.

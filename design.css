@@ -434,3 +434,17 @@ body.nd #orca-pill{bottom:calc(90px + env(safe-area-inset-bottom))}
 /* connexion */
 .orca-login .orca-card{border-radius:32px;padding:28px}.orca-login .orca-card input:not([type=checkbox]){border:0;border-radius:16px;min-height:50px;padding:10px 16px;background:var(--soft);font-size:16px;width:100%;box-sizing:border-box}.orca-login .orca-card input:focus{outline:0;box-shadow:0 0 0 2px var(--y)}
 .orca-login .orca-card button.pri{background:var(--y);color:#101418;border:0;border-radius:26px;min-height:52px;width:100%;font-size:17px;font-weight:650}
+/* messages : au-dessus de la barre du bas sur téléphone, en haut quand une fenêtre est ouverte (les boutons restent accessibles) */
+@media(max-width:560px){.nd .toast{bottom:calc(98px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box}}
+body.nd:has(#ov) .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}
+/* derniers réglages après les tests */
+.nd .tm-h{flex-wrap:wrap}.nd .tm-h b{order:3;flex:1 0 100%;white-space:normal;overflow:visible;min-width:0}.nd .tm-h .tm-r{margin-left:auto}
+.nd .pvacts button{font-size:clamp(12px,1vw + 3px,14px);min-width:0;overflow-wrap:anywhere}@media(max-width:560px){.nd .pvacts button{font-size:13px}}
+.nd .tcards{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}.nd .tcard{min-width:0}
+@media(min-width:561px) and (max-width:720px){.nd .atst tr>*{padding:0 5px!important;font-size:14px}.nd .atst td b{font-size:15px}.nd .atst td.note{font-size:12px}}
+.nd .mut,.nd .vfoot,.nd .note{color:var(--mut)}body.nd .side a i:not(.cnt){color:var(--mut)}
+@media(max-width:360px){.nd .calnav{flex-wrap:wrap}.nd .calnav button{padding:8px 12px}}
+.nd .dlg .fg:has(input[name^=rw]){grid-template-columns:repeat(3,minmax(0,1fr))}.nd .dlg .fg>div:has(>.seg input[name^=rw]){grid-column:auto}.nd .dlg .fg>div>.seg:has(input[name^=rw]){flex-wrap:nowrap;gap:5px}.nd .dlg .fg>div>.seg:has(input[name^=rw]) span{min-width:50px;padding:0 6px}
+@media(max-width:560px){.nd .dlg .fg:has(input[name^=rw]){gap:8px}.nd .dlg .fg>div:has(>.seg input[name^=rw]){display:flex;align-items:center;justify-content:space-between}.nd .dlg .fg>div>.seg:has(input[name^=rw]) span{min-width:62px}}
+.nd .orca-box{border-radius:32px;padding:26px 28px;gap:14px}.nd .orca-box h2{font-size:22px}.nd .orca-box .pri{background:var(--ink);color:var(--bg)}.nd .orca-box select{padding:8px 12px;min-height:42px}
+@media(max-width:700px){.nd .orca-box{padding:22px 18px}.nd .orca-t,.nd .orca-t tbody{display:block}.nd .orca-t thead{display:none}.nd .orca-t tr{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0;border-top:1px solid var(--line);align-items:center}.nd .orca-t td{border:0;padding:0}.nd .orca-t td:first-child,.nd .orca-t td:last-child{flex:1 0 100%}}

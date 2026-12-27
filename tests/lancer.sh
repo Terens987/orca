@@ -9,4 +9,4 @@ trap 'kill $SRV' EXIT
 sleep 1
 cd tests
 node test_moteur.js
-for t in test_pages.py test_synchro.py test_fusion.py test_formations.py test_poste_partage.py test_vols_hors_ad.py test_terrains.py; do echo "== $t"; python3 "$t"; done
+for t in test_pages.py test_synchro.py test_fusion.py test_formations.py test_poste_partage.py test_vols_hors_ad.py test_terrains.py test_parcours.py; do echo "== $t"; python3 "$t"; done

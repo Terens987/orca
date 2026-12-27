@@ -856,7 +856,7 @@ function vCorbDay(dLoc) { const off = -SITE.utcOff * 60, d1 = E.addDays(dLoc, 1)
 function vUndoToast(msg, lot) { document.querySelectorAll('.toast.undo').forEach(t => t.remove());
   const t = document.createElement('div'); t.className = 'toast undo'; t.innerHTML = `<span>${esc(msg)}</span><button type="button">Annuler</button>`; document.body.append(t);
   t.querySelector('button').onclick = () => { const n = vRestore(x => x.lot === lot); t.remove(); toast(n ? `${n} vol${n > 1 ? 's' : ''} restauré${n > 1 ? 's' : ''}` : 'Déjà restauré'); };
-  setTimeout(() => t.remove(), 15000); }
+  setTimeout(() => t.remove(), 15000); addEventListener('hashchange', () => t.remove(), { once: true }); }   // on quitte la page : le message s'en va (les vols supprimés restent récupérables dans « Vols supprimés »)
 document.addEventListener('click', e => {
   if (e.target.closest('[data-vcorb]')) { const C = vCorbDay(vDate).sort((a, b) => b.t - a.t);
     return modal('Vols supprimés ce jour', `<p class="note">Gardés 7 jours après leur suppression, pour tous les postes. Restaurer remet le vol exactement comme il était.</p><ul class="vdl vcorbt">${C.map(x => { const v = x.v; return `<li><b>${esc(v.cs || v.reg)}</b> <span>${esc(VSENS[v.sens] || v.sens)}</span> <span class="mut">${vKey(v) ? vKey(v) + ' UTC' : 'sans heure'}${v.prev ? ' · prévu' : ''}</span> <span class="mut">supprimé par ${esc(x.by || '?')} le ${esc(x.at || '')}</span> <button type="button" class="qk" data-vrest="${x.id}">Restaurer</button></li>`; }).join('')}</ul>`, null, C.length > 1 ? `<button type="button" data-vrestall>Tout restaurer (${C.length})</button>` : '', ''); }
@@ -937,3 +937,5 @@ function vShipQ(on) { for (const [inp, k, lab] of [['vf_x', 'd', 'départ'], ['v
     q.innerHTML = `<b>🚢 Ce navire est-il dans la CTR ?</b><label><input type="radio" name="sq${k}" value="1"> Oui</label><label><input type="radio" name="sq${k}" value="0"> Non</label>`;
     i.insertAdjacentElement('afterend', q); q.addEventListener('change', e => { hv.value = e.target.value; vHorsCalc(); }); }
   q.hidden = !show; q.querySelectorAll('input').forEach(r => { r.checked = r.value === hv.value; }); } }
+// n° de vol rempli tout seul avec l'immatriculation : un clic dans la case le sélectionne en entier, pour pouvoir taper le vrai numéro directement
+document.addEventListener('click', e => { const i = e.target; if (i.id !== 'vf_c') return; const r = document.getElementById('vf_r'); if (r && i.value && i.value.replace(/[^A-Z0-9]/gi, '').toUpperCase() === r.value.replace(/[^A-Z0-9]/gi, '').toUpperCase()) i.select(); });
