@@ -5,8 +5,17 @@
   const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const dmy2iso = s => { const m = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(s); if (!m) return null; const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${pad(m[2])}-${pad(m[1])}`; };
   // lignes d'une page PDF reconstituées à partir des morceaux de texte (même hauteur = même ligne)
+  // case trop étroite : l'immatriculation est coupée en deux, « F- » au-dessus et « ORVV » en dessous de la ligne du vol → recollée à hauteur du vol
+  function joinImmat(items) {
+    const out = items.slice();
+    for (const a of items) { if (!/^[A-Z]{1,2}-$/.test((a.str || '').trim())) continue; const x = a.transform[4], y = a.transform[5];
+      const b = out.find(b => /^[A-Z]{3,5}$/.test((b.str || '').trim()) && Math.abs(b.transform[4] - x) < 16 && y - b.transform[5] > 4 && y - b.transform[5] < 16); if (!b) continue;
+      const t = a.transform.slice(); t[4] = Math.min(x, b.transform[4]); t[5] = (y + b.transform[5]) / 2;
+      out.splice(out.indexOf(b), 1); out[out.indexOf(a)] = { str: a.str.trim() + b.str.trim(), transform: t }; }
+    return out;
+  }
   function linesFromItems(items) {
-    const rows = [];
+    const rows = []; items = joinImmat(items);
     for (const it of items) { if (!it.str || !it.str.trim()) continue; const y = it.transform[5], x = it.transform[4];
       let r = rows.find(r => Math.abs(r.y - y) < 2.5); if (!r) rows.push(r = { y, parts: [] }); r.parts.push({ x, s: it.str }); }
     return rows.sort((a, b) => b.y - a.y).map(r => r.parts.sort((a, b) => a.x - b.x).map(p => p.s.trim()).join(' ').replace(/\s+/g, ' ').trim());
@@ -28,8 +37,9 @@
     };
     for (const l of lines) {
       // Air Tahiti (BRIA) : N° CIE VOL [BIG] IMMAT [MOD] TYPE DEP HEURE ARR HEURE …
-      let m = /^\d{1,2}\s+([A-Z]{2})\s+(\d{1,4})\s+(?:[A-Z]{2}\s+)?(F-?[A-Z]{4})\s+(?:[A-Z]{3,6}\s+)?([A-Z]{1,3}\d[A-Z0-9]{0,2})\s+(?:([A-Z]{4})\s+)?(\d{2}:\d{2})\s+([A-Z]{4})\s+(\d{2}:\d{2})/.exec(l);
-      if (m) { const cie = m[1], num = m[2].padStart(3, '0'); push(cie + num, COMP[cie] || cie, m[3], m[4], m[5] || '', m[6], m[7], m[8]); continue; }
+      // immatriculation facultative : un vol sans avion affecté est quand même repris
+      let m = /^\d{1,2}\s+([A-Z]{2})\s+(\d{1,4})\s+(?:[A-Z]{2}\s+)?(?:(F-?[A-Z]{4}|[A-Z]{1,2}-[A-Z]{3,5})\s+)?(?:(?!BET\b)[A-Z]{3,6}\s+)?([A-Z]{1,3}\d[A-Z0-9]{0,2}|BET)\s+(?:([A-Z]{4})\s+)?(\d{2}:\d{2})\s+([A-Z]{4})\s+(\d{2}:\d{2})/.exec(l);
+      if (m) { const cie = m[1], num = m[2].padStart(3, '0'); push(cie + num, COMP[cie] || cie, m[3] || '', m[4] === 'BET' ? 'BE20' : m[4], m[5] || '', m[6], m[7], m[8]); continue; }
       // Air Moana : IMMAT N°VOL DEP STD STA ARR ALT
       m = /^(F-?[A-Z]{4})\s+([A-Z]{2,3})(\d{1,4}[A-Z]?)\s+([A-Z]{4})\s+(\d{2}:\d{2})\s+(\d{2}:\d{2})\s+([A-Z]{4})\b/.exec(l);
       if (m) push(m[2] + m[3], COMP[m[2]] || m[2], m[1], '', m[4], m[5], m[7], m[6]);

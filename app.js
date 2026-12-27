@@ -3753,35 +3753,43 @@ function vProgApply(r) {
   return [n, nu];
 }
 let vImpRes = [];
+// vol prévu correspondant à un vol réel : même n° (VT64 = VT064), même sens, le plus proche à moins de 6 h ; chaque vol prévu ne sert qu'une fois
+const vCsN = s => String(s || '').toUpperCase().replace(/\s/g, '').replace(/^([A-Z]+)0+(?=\d)/, '$1');
+function vPrevDe(v, pris) { const cs = vCsN(v.cs), t = vAt(v); if (!cs) return null;
+  const e = x => Math.abs(vAt(x) - t), x = vAround(v).filter(x => x.prev && !x.rd && x.sens === v.sens && vCsN(x.cs) === cs && e(x) < 6 * 3600000 && !pris.has(x.id)).sort((a, b) => e(a) - e(b))[0];
+  if (x) pris.add(x.id); return x || null; }
 // fichier STATADS : comparaison avec ORCA, mouvement par mouvement (même jour UTC, même sens, même avion, heure à 15 min près)
 function vStatCmp(rows) {
   const byM = {}; for (const v of rows) (byM[v.d.slice(0, 7)] ||= []).push(v);
-  const fresh = [], extra = [], ok = [], months = {};
+  const fresh = [], upd = [], dup = [], extra = [], ok = [], months = {}, pris = new Set();
   const k = v => v.d + '|' + v.sens + '|' + String(v.reg || v.cs || '').toUpperCase();
   for (const m of Object.keys(byM).sort()) {
     const pool = {}; for (const v of volsOfMonth(m)) if (!v.prev) (pool[k(v)] ||= []).push(v);
     const near = (x, t) => { const u = vMin(vKey(x)); return t == null || u == null ? true : Math.abs(u - t) <= 15; };
     let add = 0; const left = [];
     for (const v of byM[m]) { if (v.tag === 999) continue; const L = pool[k(v)] || [], t = vMin(vKey(v)), i = L.findIndex(x => near(x, t));
-      if (i >= 0) { L.splice(i, 1); ok.push(v); } else left.push(v); }
+      if (i >= 0) { v._x = L.splice(i, 1)[0].id; ok.push(v); } else left.push(v); }
     // second passage : même vol avec un autre avion (immatriculation changée) → même jour, même sens, même indicatif, même heure
     for (const v of left) { const t = vMin(vKey(v)), cs = String(v.cs || '').toUpperCase(); let hit = null;
       for (const key in pool) { if (!key.startsWith(v.d + '|' + v.sens + '|')) continue; const L = pool[key], i = L.findIndex(x => cs && String(x.cs || '').toUpperCase() === cs && near(x, t)); if (i >= 0) { hit = L.splice(i, 1)[0]; break; } }
-      if (hit) ok.push(v); else { fresh.push(v); add++; } }
+      if (hit) { v._x = hit.id; ok.push(v); } else { const p = vPrevDe(v, pris); if (p) { v._old = { hd: p.hd, ha: p.ha, reg: p.reg }; upd.push(v); } else fresh.push(v); add++; } }
     const rest = Object.values(pool).flat(); extra.push(...rest);
     months[m] = { add, extra: rest.length, n: byM[m].length };
   }
-  return { fresh, upd: [], same: ok, extra, months };
+  // vols déjà enregistrés dont le vol prévu est resté à côté (en double)
+  for (const v of ok) { const p = vPrevDe(v, pris); if (p) { v._old = { hd: p.hd, ha: p.ha, reg: p.reg }; dup.push(v); } }
+  return { fresh, upd, dup, same: ok, extra, months };
 }
 // liste compacte des mouvements d'un programme, pour vérifier avant d'intégrer (date et heures UTC)
 function vImpList(r) {
-  const L = r.fresh.map(v => ({ v, k: 'n' })).concat(r.upd.map(v => ({ v, k: 'u' }))).sort((a, b) => (a.v.d + (vKey(a.v) || '')).localeCompare(b.v.d + (vKey(b.v) || '')));
+  const L = r.fresh.map(v => ({ v, k: 'n' })).concat(r.upd.map(v => ({ v, k: 'u' }))).concat((r.dup || []).map(v => ({ v, k: 'x' }))).sort((a, b) => (a.v.d + (vKey(a.v) || '')).localeCompare(b.v.d + (vKey(b.v) || '')));
   if (!L.length) return '';
   const row = ({ v, k }) => { const arr = v.sens === 'A' || v.sens === 'R', o = v._old || {}, ok = arr ? o.ha : o.hd;
-    return `<tr class="${k}"><td>${esc(vDm(v.d))}</td><td class="t">${k === 'u' && ok ? `<s>${esc(ok)}</s> → ` : ''}<b>${esc(vKey(v) || '')}</b></td><td class="${arr ? 'a' : 'd'}">${arr ? '↓ Arrivée' : '↑ Départ'}</td><td><b>${esc(v.cs || v.reg || '')}</b>${k === 'u' && v.reg && o.reg && o.reg !== v.reg ? ` <span class="note">${esc(o.reg)} → ${esc(v.reg)}</span>` : ''}</td><td>${esc(arr ? (v.from ? 'de ' + vAD(v.from) : '') : (v.to ? 'vers ' + vAD(v.to) : ''))}</td><td class="k">${k === 'u' ? 'mis à jour' : 'nouveau'}</td></tr>`; };
+    return `<tr class="${k}"><td>${esc(vDm(v.d))}</td><td class="t">${k !== 'n' && ok && ok !== vKey(v) ? `<s>${esc(ok)}</s> → ` : ''}<b>${esc(vKey(v) || '')}</b></td><td class="${arr ? 'a' : 'd'}">${arr ? '↓ Arrivée' : '↑ Départ'}</td><td><b>${esc(v.cs || v.reg || '')}</b>${k === 'u' && v.reg && o.reg && o.reg !== v.reg ? ` <span class="note">${esc(o.reg)} → ${esc(v.reg)}</span>` : ''}</td><td>${esc(arr ? (v.from ? 'de ' + vAD(v.from) : '') : (v.to ? 'vers ' + vAD(v.to) : ''))}</td><td class="k">${k === 'x' ? 'double retiré' : k === 'u' ? (r.kind === 'stat' ? 'prévu → réel' : 'mis à jour') : 'nouveau'}</td></tr>`; };
   const head = L.slice(0, 12), rest = L.slice(12);
   return `<table class="imv"><tbody>${head.map(row).join('')}</tbody></table>${rest.length ? `<details class="imvm"><summary>Voir les ${rest.length} autres mouvements</summary><table class="imv"><tbody>${rest.map(row).join('')}</tbody></table></details>` : ''}<p class="note">Dates et heures UTC.</p>`;
 }
+const vStatN = r => r.fresh.length + r.upd.length + r.dup.length;
 const vPl = (n, s, p) => n + ' ' + (n > 1 ? p || s + 's' : s);
 function vImpCard(r, i) {
   if (!r.kind) return `<div class="imf ko"><div class="imh"><span class="imb">Non reconnu</span><b>${esc(r.name)}</b></div>
@@ -3792,9 +3800,11 @@ function vImpCard(r, i) {
   if (r.kind === 'postes') L = [[r.fresh.length, 'n', 'postes de ' + vPl(r.fresh.length, 'jour') + ' pas encore importé' + (r.fresh.length > 1 ? 's' : '') + ` (${r.fresh.map(vDm).join(', ')})`], [r.upd.length, 'u', vPl(r.upd.length, 'jour') + ' où les postes ont changé, mis à jour' + ` (${r.upd.map(vDm).join(', ')})`], [r.same.length, 's', vPl(r.same.length, 'jour') + ' identique' + (r.same.length > 1 ? 's' : '') + ', ignoré' + (r.same.length > 1 ? 's' : '')]];
   if (r.kind === 'stat') { const ms = Object.entries(r.months), up = ms.filter(([, x]) => !x.add && !x.extra).map(([m]) => m), miss = ms.filter(([, x]) => x.add).map(([m]) => m), ex = ms.filter(([, x]) => x.extra).map(([m]) => m), mn = m => ST_MOIS[+m.slice(5) - 1] + ' ' + m.slice(2, 4);
     L = [[up.length, 's', `${vPl(up.length, 'mois', 'mois')} identique${up.length > 1 ? 's' : ''} dans ORCA (${up.map(mn).join(', ')})`], [r.fresh.length, 'n', `${vPl(r.fresh.length, 'mouvement manquant', 'mouvements manquants')} dans ORCA, à ajouter (${miss.map(mn).join(', ')})`],
+      [r.upd.length, 'u', `${vPl(r.upd.length, 'vol prévu remplacé', 'vols prévus remplacés')} par le vol réel (heure et avion du fichier)`],
+      [r.dup.length, 'u', `${vPl(r.dup.length, 'vol prévu en double', 'vols prévus en double')} avec un vol déjà enregistré : retiré${r.dup.length > 1 ? 's' : ''}`],
       [r.extra.length, 'u', `${vPl(r.extra.length, 'mouvement')} dans ORCA absent${r.extra.length > 1 ? 's' : ''} du fichier (${ex.map(mn).join(', ')}) : gardé${r.extra.length > 1 ? 's' : ''} tel${r.extra.length > 1 ? 's' : ''} quel${r.extra.length > 1 ? 's' : ''}`]];
-    if (!r.chef && r.fresh.length) L.push([1, 's', 'réservé au chef CA : rien ne sera intégré']); }
-  const sh = L.filter(x => x[0]), nothing = !r.fresh.length && !r.upd.length;
+    if (!r.chef && vStatN(r)) L.push([1, 's', 'réservé au chef CA : rien ne sera intégré']); }
+  const sh = L.filter(x => x[0]), nothing = !r.fresh.length && !r.upd.length && !(r.dup || []).length;
   return `<div class="imf ok"><div class="imh"><span class="imb">Reconnu</span><b>${esc(r.name)}</b></div><p class="imt">${esc(r.label)}</p>
     ${r.kind === 'prog' && !r.found.length ? `<p class="note">Aucun mouvement pour ${OACI} dans ce programme.</p>` : `<ul class="iml">${sh.map(x => `<li class="${x[1]}">${esc(x[2])}</li>`).join('')}</ul>${r.kind === 'prog' || (r.kind === 'stat' && r.chef) ? vImpList(r) : ''}`}${nothing && (r.kind !== 'prog' || r.found.length) ? '<p class="note">Tout est déjà dans ORCA : rien à intégrer.</p>' : ''}</div>`;
 }
@@ -3802,8 +3812,8 @@ async function volsImportDocs(files) {
   if (!files || !files.length) return; toast('Lecture du document…');
   files = await extIntercept(files); if (!files.length) return;   // notifications d'extension d'horaires : page dédiée
   vImpRes = []; for (const f of files) vImpRes.push(await vAnalyse(f));
-  const R = vImpRes, nv = R.filter(r => r.kind === 'prog').reduce((s, r) => s + r.fresh.length + r.upd.length, 0), np = R.filter(r => r.kind === 'postes').reduce((s, r) => s + r.fresh.length + r.upd.length, 0), st = R.filter(r => r.kind === 'stat' && r.chef && r.fresh.length);
-  const what = [nv && vPl(nv, 'mouvement'), np && 'postes de ' + vPl(np, 'jour'), st.length && vPl(st.reduce((t, r) => t + r.fresh.length, 0), 'mouvement manquant', 'mouvements manquants')].filter(Boolean);
+  const R = vImpRes, nv = R.filter(r => r.kind === 'prog').reduce((s, r) => s + r.fresh.length + r.upd.length, 0), np = R.filter(r => r.kind === 'postes').reduce((s, r) => s + r.fresh.length + r.upd.length, 0), st = R.filter(r => r.kind === 'stat' && r.chef && vStatN(r));
+  const what = [nv && vPl(nv, 'mouvement'), np && 'postes de ' + vPl(np, 'jour'), st.length && vPl(st.reduce((t, r) => t + vStatN(r), 0), 'mouvement')].filter(Boolean);
   modal(R.length > 1 ? 'Vérification des documents' : 'Vérification du document', `<div class="imw">${R.map(vImpCard).join('')}</div><p class="note">Seules les informations qui ne sont pas encore dans ORCA sont intégrées. Rien n'est fait avant « Intégrer ».</p>`,
     what.length ? () => { let n = 0, nu = 0, nd = 0;
       for (const r of R) { if (r.kind === 'prog') { const [a, b] = vProgApply(r); n += a; nu += b; }
@@ -3819,12 +3829,17 @@ document.addEventListener('click', async e => { const b = e.target.closest('[dat
   try { const path = await ORCA.sendFile(r.f); notify('chef', `Document non reconnu à l'import des vols : « ${r.name} ». À ajouter aux documents reconnus.`, 'notifs'); Object.assign(S.notifs.at(-1), { file: path, fname: r.name }); save();
     b.textContent = '✓ Envoyé à l\'administrateur'; b.classList.add('sent'); }
   catch (err) { b.disabled = false; b.textContent = 'Envoyer le document à l\'administrateur'; toast('Envoi impossible (' + (err.message === 'net' ? 'pas de réseau' : err.message) + ')'); } });
-// fichier STATADS : on n'ajoute que les mouvements absents d'ORCA (rien n'est remplacé ni supprimé)
+// fichier STATADS : ajoute les mouvements absents d'ORCA ; un vol prévu devient le vol réel, un prévu resté en double est retiré (les vols déjà enregistrés ne changent pas)
 async function volsStatAdd(st) {
   if (!isChef()) return toast('Réservé au chef CA');
   const t = todayISO(), p = new Date(+t.slice(0, 4), +t.slice(5, 7) - 2, 1), live = p.getFullYear() + '-' + pad(p.getMonth() + 1);
   const add = st.flatMap(r => r.fresh), byM = {}; for (const v of add) (byM[v.d.slice(0, 7)] ||= []).push(v);
-  let n = 0;
+  let n = 0, nu = 0, nx = 0; const pris = new Set(), ote = p => { const L = S.vols[p.d], i = L ? L.indexOf(p) : -1; if (i >= 0) L.splice(i, 1); };
+  // recherché à nouveau au moment d'intégrer : un collègue a pu valider le vol entre-temps
+  for (const v of st.flatMap(r => r.upd)) { const { _old, _x, ...w } = v, p = vPrevDe(v, pris);
+    if (vAround(v).some(x => !x.prev && x.sens === v.sens && vCsN(x.cs) === vCsN(v.cs) && Math.abs(vAt(x) - vAt(v)) <= 15 * 60000)) { if (p) { ote(p); nx++; } continue; }
+    const x = vJ(Object.assign({ id: uid() }, p || {}, w, { from: vAD(v.from), to: vAD(v.to) }, p ? { hp: p.hp || vKey(p), by: S.user, at: stamp() } : {})); delete x.prev; delete x.rd; if (p) ote(p); (S.vols[x.d] ||= []).push(x); nu++; }
+  for (const v of st.flatMap(r => r.dup)) { const x = vAround(v).find(x => x.id === v._x), p = x && !x.prev ? vPrevDe(v, pris) : null; if (!p) continue; x.hp ||= p.hp || vKey(p); if (!x.poste && p.poste) x.poste = p.poste; ote(p); nx++; }
   for (const m of Object.keys(byM).sort()) {
     if (m < live && (window.VOLS_ARCH || {})[m]) {
       if (!window.ORCA || !ORCA.putRef || !ORCA.online()) { toast('Il faut être connecté à internet pour compléter les mois archivés'); continue; }
@@ -3833,7 +3848,7 @@ async function volsStatAdd(st) {
     } else for (const v of byM[m]) { const x = vJ(Object.assign({ id: uid() }, v, { from: vAD(v.from), to: vAD(v.to) })); (S.vols[x.d] ||= []).push(x); n++; }
   }
   for (const v of add) if (v.reg) learnAvion(v);
-  save(); render(); toast(`Fichier STATADS : ${vPl(n, 'mouvement ajouté', 'mouvements ajoutés')}`);
+  save(); render(); toast('Fichier STATADS : ' + ([n && vPl(n, 'mouvement ajouté', 'mouvements ajoutés'), nu && vPl(nu, 'vol prévu remplacé', 'vols prévus remplacés'), nx && vPl(nx, 'double retiré', 'doubles retirés')].filter(Boolean).join(', ') || 'rien à changer'));
 }
 // à faire : bilan des vols du mois précédent
 function volsTodo() { const t = todayISO(), p = new Date(+t.slice(0, 4), +t.slice(5, 7) - 2, 1), ym = p.getFullYear() + '-' + pad(p.getMonth() + 1); return vMonths().includes(ym) && !((S.sent || {})[ym] || {}).stat ? ym : null; }
