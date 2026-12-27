@@ -21,7 +21,7 @@ function aipBox() {
   const rows = [1, 2, 3, 4, 5, 6, 0].filter(k => AIP_ATS[k]).map(k => { const [u1, u2] = AIP_ATS[k], o = utcLoc(u1), c = utcLoc(u2);
     return `<tr class="${k === td ? 'me' : ''}"><th>${names[k]}</th><td>${F(o - 15)}</td><td><b>${F(o)} – ${F(c)}</b></td><td>${D(c - o)}</td><td class="note">${u1.slice(0, 2)}:${u1.slice(2)} – ${u2.slice(0, 2)}:${u2.slice(2)} UTC</td></tr>`; }).join('');
   return `<div class="box" style="margin-top:16px"><h2>Semaine type</h2><p class="note" style="margin-top:-4px">${esc(SITE.ats.ref)} Heures locales (UTC${SITE.utcOff < 0 ? '−' : '+'}${Math.abs(SITE.utcOff)}).</p>
-  <table class="ltab"><thead><tr><th>Jour</th><th>Prise de service</th><th>Ouverture – fermeture</th><th>Durée</th><th>En UTC</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  <table class="ltab atst"><thead><tr><th>Jour</th><th>Prise de service</th><th>Ouverture – fermeture</th><th>Durée</th><th>En UTC</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 // contrôleur concerné par une fiche ATS : J2 pour une extension, J1 pour une ouverture anticipée
 const atsTarget = (dt, type) => { const t = effTds(dt); if (!t) return ''; const c = t.ctrls.find(x => x.role === (type === 'ouv' ? 'J1' : 'J2')) || t.ctrls[type === 'ouv' ? 0 : 1]; return c ? c.tri : ''; };

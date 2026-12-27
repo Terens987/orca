@@ -60,8 +60,8 @@ function reqCard(q, actions) {
   const rs = q.status === 'chef' && q.type !== 'aide' ? reqChecks(q) : null;
   const ko = rs ? rs.filter(r => !r.ok && !r.info).length : 0;
   return `<div class="card req ${q.status}"><h3><span>${esc(reqLabel(q))}</span><span class="chip ${q.status === 'ok' ? 'c' : ''}">${RSTAT[q.status]}</span></h3>
-  <div class="note">Déposée le ${esc(q.at)} par ${esc(q.by)}${q.motif ? ' · motif : ' + esc(q.motif) : ''}</div>${['col', 'chef'].includes(q.status) ? beforeAfter(q) : ''}
-  ${rs ? `<details ${ko ? 'open' : ''}><summary><b>${ko ? ko + ' règle(s) non respectée(s)' : 'Toutes les règles vérifiées sont respectées'}</b></summary>${ruleList(rs)}</details>` : ''}
+  <div class="note">Déposée le ${esc(/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(q.at || '') ? shortDate(q.at.slice(0, 10)) + ' à ' + q.at.slice(11, 16) : q.at)} par ${esc(q.by)}${q.motif ? ' · motif : ' + esc(q.motif) : ''}</div>${['col', 'chef'].includes(q.status) ? beforeAfter(q) : ''}
+  ${rs ? (ko ? `<div class="rbox ko"><b>${ko} règle(s) non respectée(s)</b>${ruleList(rs.filter(r => !r.ok && !r.info))}<details><summary class="note">Voir toutes les règles vérifiées (${rs.length})</summary>${ruleList(rs)}</details></div>` : `<details class="rok"><summary><b>✓ Toutes les règles vérifiées sont respectées</b> <span class="note">voir le détail</span></summary>${ruleList(rs)}</details>`) : ''}
   ${q.chefNote ? `<div class="note">Chef CA (${esc(q.chefBy || '')}) : ${esc(q.chefNote)}</div>` : ''}
   <div class="acts" style="margin-top:8px">${actions || ''}</div></div>`;
 }

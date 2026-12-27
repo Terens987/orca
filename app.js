@@ -919,7 +919,7 @@ function aipBox() {
   const rows = [1, 2, 3, 4, 5, 6, 0].filter(k => AIP_ATS[k]).map(k => { const [u1, u2] = AIP_ATS[k], o = utcLoc(u1), c = utcLoc(u2);
     return `<tr class="${k === td ? 'me' : ''}"><th>${names[k]}</th><td>${F(o - 15)}</td><td><b>${F(o)} – ${F(c)}</b></td><td>${D(c - o)}</td><td class="note">${u1.slice(0, 2)}:${u1.slice(2)} – ${u2.slice(0, 2)}:${u2.slice(2)} UTC</td></tr>`; }).join('');
   return `<div class="box" style="margin-top:16px"><h2>Semaine type</h2><p class="note" style="margin-top:-4px">${esc(SITE.ats.ref)} Heures locales (UTC${SITE.utcOff < 0 ? '−' : '+'}${Math.abs(SITE.utcOff)}).</p>
-  <table class="ltab"><thead><tr><th>Jour</th><th>Prise de service</th><th>Ouverture – fermeture</th><th>Durée</th><th>En UTC</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  <table class="ltab atst"><thead><tr><th>Jour</th><th>Prise de service</th><th>Ouverture – fermeture</th><th>Durée</th><th>En UTC</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 // contrôleur concerné par une fiche ATS : J2 pour une extension, J1 pour une ouverture anticipée
 const atsTarget = (dt, type) => { const t = effTds(dt); if (!t) return ''; const c = t.ctrls.find(x => x.role === (type === 'ouv' ? 'J1' : 'J2')) || t.ctrls[type === 'ouv' ? 0 : 1]; return c ? c.tri : ''; };
@@ -1331,8 +1331,8 @@ function reqCard(q, actions) {
   const rs = q.status === 'chef' && q.type !== 'aide' ? reqChecks(q) : null;
   const ko = rs ? rs.filter(r => !r.ok && !r.info).length : 0;
   return `<div class="card req ${q.status}"><h3><span>${esc(reqLabel(q))}</span><span class="chip ${q.status === 'ok' ? 'c' : ''}">${RSTAT[q.status]}</span></h3>
-  <div class="note">Déposée le ${esc(q.at)} par ${esc(q.by)}${q.motif ? ' · motif : ' + esc(q.motif) : ''}</div>${['col', 'chef'].includes(q.status) ? beforeAfter(q) : ''}
-  ${rs ? `<details ${ko ? 'open' : ''}><summary><b>${ko ? ko + ' règle(s) non respectée(s)' : 'Toutes les règles vérifiées sont respectées'}</b></summary>${ruleList(rs)}</details>` : ''}
+  <div class="note">Déposée le ${esc(/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(q.at || '') ? shortDate(q.at.slice(0, 10)) + ' à ' + q.at.slice(11, 16) : q.at)} par ${esc(q.by)}${q.motif ? ' · motif : ' + esc(q.motif) : ''}</div>${['col', 'chef'].includes(q.status) ? beforeAfter(q) : ''}
+  ${rs ? (ko ? `<div class="rbox ko"><b>${ko} règle(s) non respectée(s)</b>${ruleList(rs.filter(r => !r.ok && !r.info))}<details><summary class="note">Voir toutes les règles vérifiées (${rs.length})</summary>${ruleList(rs)}</details></div>` : `<details class="rok"><summary><b>✓ Toutes les règles vérifiées sont respectées</b> <span class="note">voir le détail</span></summary>${ruleList(rs)}</details>`) : ''}
   ${q.chefNote ? `<div class="note">Chef CA (${esc(q.chefBy || '')}) : ${esc(q.chefNote)}</div>` : ''}
   <div class="acts" style="margin-top:8px">${actions || ''}</div></div>`;
 }
