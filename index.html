@@ -299,7 +299,7 @@ main{padding:18px clamp(12px,2.5vw,28px) 60px}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:8px;gap:2px;z-index:5}.brand{padding:6px 10px;font-size:14px;white-space:nowrap;flex:none}.brand small{display:none}.side a{white-space:nowrap;flex:none}.side a i{display:none}.side .who{display:none}}
 </style>
 <div class="app">
-<script>window.ORCA_V = 144;</script>
+<script>window.ORCA_V = 145;</script>
 <nav class="side" id="nav">
   <div class="brand">ORCA<small>NTTB · Bora Bora</small><small class="ver" id="orca-ver"></small><span class="mcur"></span><button type="button" class="navpin" id="navpin" aria-label="Garder le menu déplié" title="Garder le menu déplié">📌</button><button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button></div>
   <a href="#notifs" data-v="notifs"><span class="nl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications</span> <i class="cnt"></i></a>
@@ -847,6 +847,8 @@ select.tsel.rqhit{outline:3px solid #e08a00;outline-offset:1px}
 #dropov{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(20,32,43,.45);pointer-events:none}#dropov.on{display:flex}#dropov>div{background:#fff;border:3px dashed #14202b;border-radius:16px;padding:28px 34px;max-width:460px;display:flex;flex-direction:column;gap:8px;text-align:center}#dropov b{font-size:20px}#dropov span{color:#5b6774}
 .tm-k .tm-eff{background:color-mix(in srgb,var(--c) 45%,#fff)!important;border-color:var(--c)!important;color:#14202b!important}.tm-k .tm-eff span,.tm-k .tm-eff small{color:#33465c!important}
 .vreg{color:#5b6774;font-weight:500;font-size:13px}.vtyp{color:#8a94a0;font-size:12px;margin-left:2px}.vft td.c-usg{font-size:12px;letter-spacing:.3px}.fc-real button{white-space:nowrap;min-width:104px}
+.c-real .fc-real.air{flex-wrap:wrap;width:100%;max-width:260px}.fc-real.air .vdl-l{flex:1 0 100%;font-size:12px;font-weight:600;margin:2px 0 -2px}.fc-real.air .vdest{flex:1 0 100%;width:100%;min-width:0;font-size:15px;padding:7px 8px}.vdest.manque{outline:2px solid #c62828;border-color:#c62828!important}.c-real .fc-real.air input{flex:1 1 56px;min-width:56px;width:56px;padding:6px 4px}.c-real .fc-real.air button[type=submit]{background:#e08a00;color:#101418;min-width:0;padding:6px 8px!important}.air-t{display:block;width:fit-content;font-size:12px;font-weight:700;margin-top:5px;padding:1px 8px;border-radius:9px;background:#e08a00;color:#101418}
+@media(max-width:760px){.c-real .fc-real.air{max-width:none}}
 .vsel-btn{border:2px solid #14202b!important;font-weight:700;background:#fff}
 @media(min-width:861px){
 .navpin{display:none;position:absolute;right:8px;top:14px;background:transparent!important;border:0!important;font-size:15px;opacity:.5;cursor:pointer;min-height:0;padding:4px}.navpin.on{opacity:1}.side:hover .navpin,body:not(.nav-mini) .navpin{display:block}

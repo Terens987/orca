@@ -10,6 +10,7 @@ Les tests ouvrent l'appli dans un navigateur automatique (Playwright) et remplac
 | `test_pages.py` | Chaque page s'affiche sans erreur |
 | `test_synchro.py` | Connexion, synchro entre deux postes, hors ligne puis retour du réseau, refus des droits, création et validation d'un compte |
 | `test_fusion.py` | Deux personnes modifient le même PV en même temps : les deux saisies sont gardées |
+| `test_vols_hors_ad.py` | Vol hors aérodrome en deux temps : départ validé, vol en cours en haut de la liste, puis lieu et heure d'arrivée |
 
 Lancer : `sh tests/lancer.sh` (depuis le dossier du dépôt).
 Prérequis : `pip install playwright` puis `python3 -m playwright install chromium`.

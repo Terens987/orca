@@ -3091,6 +3091,22 @@ const avion = reg => S.avions[(reg || '').toUpperCase()] || null;
 const vMasse = m => { m = String(m || '').replace(',', '.'); return m && !isNaN(+m) ? String(+(+m).toFixed(1)).replace('.', ',') + ' t' : ''; };
 const vFiche = a => a ? [a.typ, vMasse(a.mtow), S.usagers[a.comp] || a.comp].filter(Boolean).join(', ') : '';
 // champs demandés selon le type de vol
+// vol en cours : premier horaire fait (décollage, entrée dans l'espace, départ hors AD), il reste le second à valider
+const vRd = v => !!(v.prev && v.rd);
+// réellement parti : un vol dont le départ est encore à venir n'est pas « en vol »
+const vEnVol = v => vRd(v) && !!v.hd && Date.parse(v.d + 'T' + v.hd + ':00Z') <= Date.now() + 10 * 60000;
+const vHors = v => v.sens === 'S' || v.sens === 'R' || v.sens === 'V';
+// vol hors AD pas encore parti : le premier appui enregistre le départ, le second l'arrivée
+const vHorsDep = v => vHors(v) && !vEnVol(v) && (v.sens !== 'R' || !!(v.hd && !v.ha));
+// lieu d'arrivée choisi dans le tableau, gardé si la page se redessine avant la validation
+const vDest = {};
+function vDestOpts(v) { const L = vLieux(), cur = vDest[v.id] ?? vAD(v.to), n = {};
+  for (const d in S.vols) for (const x of S.vols[d]) for (const c of [vAD(x.from), vAD(x.to)]) if (/^NT[A-Z]{2}$/.test(c) && c !== OACI && !L[c]) n[c] = (n[c] || 0) + 1;
+  const ad = Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 12); if (cur && !L[cur] && !ad.includes(cur)) ad.unshift(cur);
+  const o = (c, t) => `<option value="${esc(c)}"${c === cur ? ' selected' : ''}>${esc(t)}</option>`;
+  return `<option value="">Choisir le lieu…</option><optgroup label="Hors aérodrome">${Object.keys(L).map(c => o(c, c + (L[c].n ? ' · ' + L[c].n : ''))).join('')}</optgroup>${ad.length ? `<optgroup label="Aérodromes">${ad.map(c => o(c, c)).join('')}</optgroup>` : ''}<option value="*">Autre lieu…</option>`; }
+document.addEventListener('change', e => { const i = e.target.closest && e.target.closest('[data-vdest]'); if (!i) return; const id = i.dataset.vdest; i.classList.remove('manque');
+  if (i.value === '*') { delete vDest[id]; const v = Object.values(S.vols).flat().find(x => x.id === id); i.value = ''; if (v) volEdit(v); return; } vDest[id] = i.value; });
 const vSpec = s => ({
   A: { x: 'Provenance', h: 'Heure d\'arrivée' }, D: { x: 'Destination', h: 'Heure de départ' },
   // hors AD : un lieu de la CTR autre que l'aéroport (hélistation, hélisurface…)
@@ -3119,12 +3135,13 @@ function viewVOLS() {
   const L = volsOfDay(vDate), isToday = vDate === today, now = Date.now();
   const abs = (v, t) => Date.parse(v.d + 'T' + (t || vKey(v) || '00:00') + ':00Z');
   const isA = v => v.sens === 'A' || v.sens === 'R', kind = v => v.sens === 'A' ? 'arr' : v.sens === 'D' ? 'dep' : 'oth';   // vert = arrivée, rouge = départ, orange = tout le reste (local, transit, hors aérodrome)
-  const late = v => isToday && v.prev && vKey(v) && abs(v) < now - 15 * 60000;
+  const late = v => isToday && v.prev && !vEnVol(v) && vKey(v) && abs(v) < now - 15 * 60000;
   const todo = L.filter(v => v.prev), done = L.filter(v => !v.prev);
-  const next = isToday ? todo.filter(v => vKey(v)).sort((x, y) => abs(x) - abs(y))[0] : null;
+  const next = isToday ? todo.filter(v => vKey(v) && !vEnVol(v)).sort((x, y) => abs(x) - abs(y))[0] : null;
   const turn = x => L.find(y => (y.sens === 'D' || y.sens === 'S') && y.reg && y.reg === x.reg && abs(y) >= abs(x));
   const ecart = v => { if (!v.hp || v.prev) return ''; let m = vMin(vKey(v)) - vMin(v.hp); if (m > 720) m -= 1440; if (m < -720) m += 1440; return m ? `<em class="${m > 0 ? 'lt' : 'ad'}">${m > 0 ? '+' : ''}${m} min</em>` : '<em>à l\'heure</em>'; };
-  const verb = v => isA(v) ? 'Atterri' : v.sens === 'D' || v.sens === 'S' ? 'Décollé' : v.sens === 'L' ? (v.rd ? 'Atterri' : 'Décollé') : v.sens === 'T' ? (v.rd ? 'Sorti' : 'Entré') : 'Terminé';
+  const verb = v => vHors(v) ? (vHorsDep(v) ? 'Décollé' : 'Arrivé') : isA(v) ? 'Atterri' : v.sens === 'D' || v.sens === 'S' ? 'Décollé' : v.sens === 'L' ? (v.rd ? 'Atterri' : 'Décollé') : v.sens === 'T' ? (v.rd ? 'Sorti' : 'Entré') : 'Terminé';
+  const nowLab = v => vEnVol(v) ? verb(v) + ' maintenant' : 'Maintenant';
   // arrivée / départ : la couleur dit déjà le sens, pas de flèche ; les autres vols gardent provenance → destination
   const dirAD = v => v.sens === 'A' ? (vAD(v.from) || '?') : v.sens === 'D' ? (vAD(v.to) || '?') : v.sens === 'L' ? 'local' : (vAD(v.from) || '?') + ' → ' + (vAD(v.to) || '?');
   // trajet : l'heure collée au terrain concerné (NTTB pour une arrivée ou un départ, les deux terrains sinon) ; heure réelle si faite, sinon prévue
@@ -3133,8 +3150,8 @@ function viewVOLS() {
     const g = (f, hd, t, ha) => `<span class="tjg">${h(hd)}${ad(f)}${ar}${ad(t)}${h(ha)}</span>`;
     if (v.sens === 'A') return g(vAD(v.from), '', OACI, v.ha);
     if (v.sens === 'D') return g(OACI, v.hd, vAD(v.to), '');
-    if (v.sens === 'L') return g(OACI, v.hd, OACI, v.rd ? 'en vol' : v.ha);
-    return g(vAD(v.from), v.hd, vAD(v.to), v.rd ? '…' : v.ha); };
+    if (v.sens === 'L') return g(OACI, v.hd, OACI, vRd(v) ? 'en vol' : v.ha);
+    return g(vAD(v.from), v.hd, vAD(v.to), vRd(v) ? '…' : v.ha); };
   const row = v => { const a = avion(v.reg), t = vKey(v), hp = v.prev ? t : v.hp, k = kind(v);
     const typ = v.typ || (a && a.typ) || '', usg = S.usagers[v.comp || (a && a.comp)] || v.comp || '';
     const ck = vSel && vSel.has(v.id);
@@ -3145,14 +3162,14 @@ function viewVOLS() {
       <td class="c-tr">${trajet(v)}</td>
       <td class="mut c-usg" title="${esc(usg)}">${esc(v.comp || (a && a.comp) || '')}</td>
       <td class="c-real">${v.prev
-        ? `<form class="fc-real" data-vreal="${v.d}|${v.id}"><label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="hh:mm" maxlength="5" data-verb="${verb(v)}"><button type="submit" title="${verb(v)} : sans heure tapée, c'est l'heure actuelle UTC">Maintenant</button></form>${late(v) ? '<span class="late-t">en retard</span>' : ''}`
+        ? `<form class="fc-real${vEnVol(v) ? ' air' : ''}" data-vreal="${v.d}|${v.id}">${vHors(v) && vEnVol(v) ? `<label class="vdl-l" for="ad_${v.id}">Arrivée</label><select id="ad_${v.id}" class="vdest" data-vdest="${v.id}">${vDestOpts(v)}</select>` : ''}<label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="${vEnVol(v) ? 'Heure' : 'hh:mm'}" maxlength="5" data-now="${nowLab(v)}" data-verb="${verb(v)}"><button type="submit" title="${verb(v)} : sans heure tapée, c'est l'heure actuelle UTC">${nowLab(v)}</button></form>${vEnVol(v) ? `<span class="air-t">${v.sens === 'T' ? "Dans l'espace" : 'En vol'} depuis ${v.hd}</span>` : late(v) ? '<span class="late-t">en retard</span>' : ''}`
         : `<span class="fc-ok">✓ ${isA(v) || v.sens === 'L' ? 'atterri' : v.sens === 'T' ? 'sorti' : v.sens === 'D' ? 'décollé' : 'fait'} ${ecart(v)}</span>`}</td>
       <td class="c-pz">${vSurPlateforme(v) && posteOf(v) ? `poste <b>${esc(posteOf(v))}</b>` : ''}</td></tr>`; };
-  // à venir en haut (le prochain d'abord), puis réalisés (le plus récent d'abord)
+  // à venir en haut (les vols en cours, puis le prochain), puis réalisés (le plus récent d'abord)
   // vols sans heure (vols locaux / départ préparés) : juste après le dernier mouvement horodaté du même avion, vols locaux avant le départ
   const lastOf = {}; for (const v of L) if (vKey(v) && v.reg) lastOf[v.reg] = Math.max(lastOf[v.reg] || 0, abs(v));
   const upK = v => vKey(v) ? abs(v) : (lastOf[v.reg] || 8.64e15) + (v.sens === 'D' ? 2 : 1);
-  const up = todo.slice().sort((x, y) => upK(x) - upK(y) || L.indexOf(x) - L.indexOf(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
+  const up = todo.slice().sort((x, y) => vEnVol(y) - vEnVol(x) || upK(x) - upK(y) || L.indexOf(x) - L.indexOf(y)), past = done.slice().sort((x, y) => abs(y) - abs(x));
   if (vSel && vSelDay !== vDate) vSel = null;
   const head = '<thead><tr><th>Date</th><th>Type</th><th>Vol</th><th>Trajet</th><th class="c-usg">Expl.</th><th>Heure réelle</th><th></th></tr></thead>';
   const nRec = L.filter(v => v.src === 'copie' && v.prev).length, nPrev = L.filter(v => v.prev).length;
@@ -3177,7 +3194,7 @@ function viewVOLS() {
     const ak = x => { const t = ab(x); return isNaN(t) ? Infinity : t; };   // vol sans heure (départ prévu pas encore saisi) : après les vols horodatés, donc après l'arrivée du même avion
     for (const x of L.slice().sort((p, q) => (ak(p) - ak(q)) || ((p.sens === 'D') - (q.sens === 'D')))) {
       if (x.sens === 'A' || x.sens === 'D') { const k = x.reg || x.cs || x.id; (byAc[k] ||= []).push(x); continue; }
-      const s = tm(x, x.hd), e = x.rd && (x.sens === 'L' || x.sens === 'T') ? (now > s ? now : NaN) : tm(x, x.ha); items.push({ kind: 'oth', x, s: isNaN(s) ? e : s, e: isNaN(e) || isNaN(s) ? null : e, lab: x.cs || x.reg, title: `${x.cs || x.reg} · ${VSENS[x.sens] || x.sens} ${x.hd || ''}${x.ha ? '–' + x.ha : ''}` }); }
+      const s = tm(x, x.hd), e = vRd(x) ? (now > s ? now : NaN) : tm(x, x.ha); items.push({ kind: 'oth', x, s: isNaN(s) ? e : s, e: isNaN(e) || isNaN(s) ? null : e, lab: x.cs || x.reg, title: `${x.cs || x.reg} · ${VSENS[x.sens] || x.sens} ${x.hd || ''}${x.ha ? '–' + x.ha : ''}` }); }
     for (const k in byAc) { const l = byAc[k]; let pend = null;
       for (const x of l) { if (x.sens === 'A') { if (pend) items.push({ kind: 'rot', a: pend, s: ab(pend), e: null }); pend = x; }
         else { if (pend) { let e = ab(x), est = 0; if (isNaN(e) && !isNaN(ab(pend))) { const se = solEnd(pend); if (se) { e = se; est = 1; } } items.push({ kind: 'rot', a: pend, d: x, s: ab(pend), e: isNaN(e) ? null : e, est }); pend = null; } else if (!isNaN(ab(x))) items.push({ kind: 'rot', d: x, s: null, e: ab(x) }); } }
@@ -3248,24 +3265,33 @@ function volsCleanAuto() {
   delete S.vprefill; if (n) setTimeout(save);
 }
 // heure réelle tapée par le contrôleur : « 1803 », « 18:03 », « 18h03 », vide = maintenant
-function volsSetReal(dk, id, raw) {
+function volsSetReal(dk, id, raw, dest) {
   const v = (S.vols[dk] || []).find(x => x.id === id); if (!v) return;
   let t; const s = (raw || '').replace(/\D/g, '');
   if (!s) t = vNowUTC().t; else { const p = s.padStart(4, '0'); if (s.length < 3 || +p.slice(0, 2) > 23 || +p.slice(2) > 59) return toast('Heure à taper comme 1803 ou 18:03'); t = p.slice(0, 2) + ':' + p.slice(2); }
+  // vol hors AD en cours : on enregistre l'arrivée (lieu et heure), jamais le départ une seconde fois
+  if (vHors(v) && vEnVol(v)) {
+    const to = vAD(dest ?? vDest[id] ?? v.to); if (!to || to === '*') { const i = document.getElementById('ad_' + id); if (i) { i.classList.add('manque'); i.focus(); } return toast('Choisis d\'abord le lieu d\'arrivée'); }
+    if (to === OACI) return toast(`Arrivée à ${OACI} : ouvre le vol et choisis « Arrivée »`);
+    const da = s ? (t < v.hd ? E.addDays(v.d, 1) : v.d) : vNowUTC().d, mn = Math.max(0, Math.round((Date.parse(da + 'T' + t + ':00Z') - Date.parse(v.d + 'T' + v.hd + ':00Z')) / 60000));
+    if (mn > 360 && !volsSetReal.ok) return ask(`${t} UTC pour ${v.cs || v.reg} ?`, `Ça fait ${Math.floor(mn / 60)} h ${String(mn % 60).padStart(2, '0')} de vol (départ à ${v.hd} UTC). Vérifie qu'il s'agit bien de l'heure UTC.`, 'Confirmer', () => { volsSetReal.ok = 1; close(); volsSetReal(dk, id, s || t, to); volsSetReal.ok = 0; });
+    if (to !== vAD(v.to)) { delete v.shipA; if (v.ship != null) { if (v.ship) v.shipD = 1; delete v.ship; } }
+    v.to = to; v.sens = vHorsType(vAD(v.from), to, { d: !!(v.shipD ?? v.ship), a: !!(v.shipA ?? v.ship) }) || v.sens; v.ha = t; if (da !== v.d) v.da = da; else delete v.da;
+    delete v.prev; delete v.rd; delete vDest[id]; v.by = S.user; v.at = stamp(); save(); render(); return toast(`${v.cs || v.reg} : arrivé à ${to} à ${t} UTC`); }
   // vol local : 1er appui = décollage (le vol reste en cours), 2e appui = atterrissage
-  if ((v.sens === 'L' || v.sens === 'T') && v.rd) { v.ha = t; if (v.hd && t < v.hd) v.da = E.addDays(v.d, 1); else delete v.da; delete v.prev; v.by = S.user; v.at = stamp(); save(); render(); return toast(`${v.cs || v.reg} : ${v.sens === 'T' ? 'sorti' : 'atterri'} à ${t} UTC`); }
+  if ((v.sens === 'L' || v.sens === 'T') && v.rd) { v.ha = t; if (v.hd && t < v.hd) v.da = E.addDays(v.d, 1); else delete v.da; delete v.prev; delete v.rd; v.by = S.user; v.at = stamp(); save(); render(); return toast(`${v.cs || v.reg} : ${v.sens === 'T' ? 'sorti' : 'atterri'} à ${t} UTC`); }
   const plan = vKey(v) ? Date.parse(v.d + 'T' + vKey(v) + ':00Z') : Date.parse((v.jour ? vUTCDate(v.jour, t) : v.d) + 'T' + t + ':00Z');   // vol sans heure : sa journée locale décide du jour UTC
   // jour UTC le plus proche de l'heure prévue (vol qui passe minuit UTC)
   const d = [E.addDays(v.d, -1), v.d, E.addDays(v.d, 1)].sort((x, y) => Math.abs(Date.parse(x + 'T' + t + ':00Z') - plan) - Math.abs(Date.parse(y + 'T' + t + ':00Z') - plan))[0];
   const gap = Math.round(Math.abs(Date.parse(d + 'T' + t + ':00Z') - plan) / 60000);
   if (gap > 180 && !volsSetReal.ok) return ask(`${t} UTC pour ${v.cs || v.reg} ?`, `C'est ${Math.floor(gap / 60)} h ${String(gap % 60).padStart(2, '0')} d'écart avec l'heure prévue (${vKey(v)} UTC). Vérifie qu'il s'agit bien de l'heure UTC.`, 'Confirmer', () => { volsSetReal.ok = 1; close(); volsSetReal(dk, id, raw); volsSetReal.ok = 0; });
-  v.hp ||= vKey(v); if (v.sens === 'A' || v.sens === 'R') v.ha = t; else v.hd = t; if (v.sens === 'L' || v.sens === 'T') { v.rd = 1; v.ha = ''; delete v.da; } else delete v.prev; v.by = S.user; v.at = stamp();
+  const hDep = vHorsDep(v); v.hp ||= vKey(v); if (v.sens === 'A' || (v.sens === 'R' && !hDep)) v.ha = t; else v.hd = t; if (v.sens === 'L' || v.sens === 'T' || hDep) { v.rd = 1; v.ha = ''; delete v.da; } else { delete v.prev; delete v.rd; } v.by = S.user; v.at = stamp();
   if (d !== dk) { S.vols[dk] = S.vols[dk].filter(x => x !== v); v.d = d; (S.vols[d] ||= []).push(v); }
-  learnAvion(v); save(); render(); toast(`${v.cs || v.reg} : ${v.sens === 'A' ? 'atterri' : 'décollé'} à ${t} UTC`);
+  learnAvion(v); save(); render(); toast(`${v.cs || v.reg} : ${v.sens === 'A' || (v.sens === 'R' && !hDep) ? 'atterri' : 'décollé'} à ${t} UTC`);
 }
 // le bouton dit ce qu'il va enregistrer : « Atterri maintenant » ou « Atterri à 18:03 »
 document.addEventListener('input', e => { const i = e.target.closest('[data-verb]'); if (!i) return; const s = i.value.replace(/\D/g, ''), b = i.form.querySelector('[type=submit]');
-  b.textContent = s.length >= 3 ? '✓ ' + s.padStart(4, '0').replace(/(\d\d)(\d\d)/, '$1:$2') : s ? '✓' : 'Maintenant'; });
+  b.textContent = s.length >= 3 ? '✓ ' + s.padStart(4, '0').replace(/(\d\d)(\d\d)/, '$1:$2') : s ? '✓' : i.dataset.now || 'Maintenant'; });
 // heures : les deux points s'ajoutent tout seuls (1803 → 18:03)
 document.addEventListener('input', e => { const i = e.target; if (!i.matches || !i.matches('#vf_h, #vf_h2, .fc-real input')) return;
   const s = i.value.replace(/\D/g, '').slice(0, 4), f = s.length > 2 ? s.slice(0, 2) + ':' + s.slice(2) : s; if (i.value !== f) i.value = f; }, true);
@@ -3421,7 +3447,8 @@ function volEdit(v, sens, tpl) {
       hd: fd._hors ? h : A ? h2 : h, ha: fd._hors ? h2 : A ? h : h2, from: sens === 'D' || sens === 'L' ? OACI : ad, to: sens === 'A' || sens === 'L' ? OACI : sens === 'D' ? ad : ad2 });   // local = décolle et atterrit sur le terrain ; transit = traverse l'espace sans se poser
     if (!fd.prev) delete n.prev; delete n.apL;
     if (fd._hors) { n.from = (fd.ad || '').toUpperCase().trim(); n.to = (fd.ad2 || '').toUpperCase().trim(); delete n.ship; delete n.shipD; delete n.shipA; if (fd.shipd === '1' && vAD(n.from) === 'SHIP') n.shipD = 1; if (fd.shipa === '1' && vAD(n.to) === 'SHIP') n.shipA = 1; }
-    if (sens === 'L' || sens === 'T' || fd._hors) { if (fd.d2 && fd.d2 !== n.d) n.da = fd.d2; else delete n.da; if (h && !h2) { n.prev = 1; n.rd = 1; } else if (h && h2) { delete n.rd; } } else { delete n.da; delete n.rd; }
+    if (sens === 'L' || sens === 'T' || fd._hors) { if (fd.d2 && fd.d2 !== n.d) n.da = fd.d2; else delete n.da; if (h && !h2) { n.prev = 1; n.rd = 1; } else if (h && h2) { delete n.rd; if (vRd(v)) delete n.prev; } }   // arrivée remplie dans la fiche d'un vol en cours : il est réalisé
+    else { delete n.da; delete n.rd; }
     // arrivée prévue retardée dans le formulaire : comme au clic droit, le départ prévu du même passage au sol recule d'autant (jamais un départ réel, jamais si l'arrivée avance)
     let spD = null, dmn = 0;
     if (!isNew && v.prev && v.sens === 'A' && n.sens === 'A' && vKey(v) && vKey(n)) { dmn = Math.round((Date.parse(n.d + 'T' + vKey(n) + ':00Z') - Date.parse(v.d + 'T' + vKey(v) + ':00Z')) / 60000);
@@ -3435,7 +3462,7 @@ function volEdit(v, sens, tpl) {
   vUtcHint(); vSaveLabel(v.sens); vLocalCalc(); vHorsCalc();
   { const x = document.getElementById('vf_x'); if (x && tpl && x.value) { x.dataset.auto = 1; x.dataset.why = 'Repris de l\'arrivée (venait de ' + x.value + ') · modifiable'; } vTerrainAuto(); }
   // modification d'un vol : curseur sur l'heure du mouvement, tout sélectionné pour la retaper d'un coup
-  if (!isNew) setTimeout(() => { const i = document.getElementById((v.sens === 'L' || v.sens === 'T') && v.rd ? 'vf_h2' : 'vf_h'); if (i) { i.focus(); i.select(); } }, 30);
+  if (!isNew) setTimeout(() => { const i = document.getElementById(vHors(v) && vEnVol(v) ? (v.to ? 'vf_h2' : 'vf_y') : (v.sens === 'L' || v.sens === 'T') && v.rd ? 'vf_h2' : 'vf_h'); if (i) { i.focus(); i.select(); } }, 30);
   // nouveau vol : le curseur est déjà dans l'immatriculation (sauf vol préparé à partir d'une arrivée : immat déjà remplie, on va à l'heure)
   else setTimeout(() => { const i = document.getElementById(tpl ? 'vf_h' : 'vf_r'); if (i) { i.focus(); if (i.select) i.select(); } }, 30);
 }
@@ -3445,7 +3472,7 @@ function vLocalCalc(e) { const mn = document.getElementById('vf_main'); if (!mn 
   const ok = x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x.value);
   if (e && e.target === d2) d2.dataset.man = 1;
   if (!d2.dataset.man && d.value) d2.value = ok(h) && ok(h2) && h2.value < h.value ? E.addDays(d.value, 1) : d.value;
-  if (du) { if (ok(h) && ok(h2) && d.value && d2.value) { const m = Math.round((Date.parse(d2.value + 'T' + h2.value + ':00Z') - Date.parse(d.value + 'T' + h.value + ':00Z')) / 60000); const lab = mn.classList.contains('s-T') ? 'Temps dans l\'espace' : 'Durée du vol'; if (mn.classList.contains('s-H') && !(ok(h) && ok(h2))) { du.innerHTML = ''; return; } du.innerHTML = m >= 0 ? `<span>${lab}</span><b>${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}</b>` : `<span>${lab}</span><b class="late-t">fin avant le début ?</b>`; } else du.innerHTML = mn.classList.contains('s-H') ? '' : `<span>${mn.classList.contains('s-T') ? 'Temps dans l\'espace' : 'Durée du vol'}</span><b>— (${mn.classList.contains('s-T') ? 'sortie' : 'atterrissage'} pas encore saisi${mn.classList.contains('s-T') ? 'e' : ''})</b>`; } }
+  if (du) { if (ok(h) && ok(h2) && d.value && d2.value) { const m = Math.round((Date.parse(d2.value + 'T' + h2.value + ':00Z') - Date.parse(d.value + 'T' + h.value + ':00Z')) / 60000); const lab = mn.classList.contains('s-T') ? 'Temps dans l\'espace' : 'Durée du vol'; if (mn.classList.contains('s-H') && !(ok(h) && ok(h2))) { du.innerHTML = ''; return; } du.innerHTML = m >= 0 ? `<span>${lab}</span><b>${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}</b>` : `<span>${lab}</span><b class="late-t">fin avant le début ?</b>`; } else du.innerHTML = mn.classList.contains('s-H') ? (ok(h) && !h2.value ? '<span>Arrivée vide : le vol reste en vol, tout en haut de « À venir »</span>' : '') : `<span>${mn.classList.contains('s-T') ? 'Temps dans l\'espace' : 'Durée du vol'}</span><b>— (${mn.classList.contains('s-T') ? 'sortie' : 'atterrissage'} pas encore saisi${mn.classList.contains('s-T') ? 'e' : ''})</b>`; } }
 function vHorsCalc() { const mn = document.getElementById('vf_main'), det = document.getElementById('vf_det'), sw = document.getElementById('vf_shipw'); if (!mn || !det) return;
   vShipQ(mn.classList.contains('s-H')); if (!mn.classList.contains('s-H')) { det.hidden = true; return; }
   const dep = (document.getElementById('vf_x').value || '').toUpperCase().trim(), arr = (document.getElementById('vf_y').value || '').toUpperCase().trim(), L = vLieux(), ship = document.getElementById('vf_ship');
@@ -3895,11 +3922,11 @@ function vCtxClose() { document.querySelectorAll('.vctx').forEach(m => m.remove(
 function vCtxOpen(x, y, html) { vCtxClose(); vCtxT = Date.now(); const m = document.createElement('div'); m.className = 'vctx'; m.innerHTML = html; document.body.append(m);
   const r = m.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px'; }
 function vCtxFlight(v, x, y) {
-  const nowVerb = v.sens === 'A' || v.sens === 'R' ? 'Atterri' : v.sens === 'L' ? (v.rd ? 'Atterri' : 'Décollé') : v.sens === 'T' ? (v.rd ? 'Sorti' : 'Entré') : 'Parti';
-  const todo = v.prev || v.rd, it = (a, l, c = '') => `<button type="button" class="${c}" data-vca="${a}">${l}</button>`;
-  vCtxOpen(x, y, `<p class="vctx-h">${esc(v.cs || v.reg)}${v.reg && v.cs !== v.reg ? ' · ' + esc(v.reg) : ''} · ${esc((VSENS[v.sens] || v.sens).toLowerCase())}${vKey(v) ? ' ' + esc(vKey(v)) + ' UTC' : ''}${v.prev ? ' (prévu)' : ''}</p>
+  const nowVerb = vHors(v) ? (vHorsDep(v) ? 'Décollé' : 'Arrivé') : v.sens === 'A' || v.sens === 'R' ? 'Atterri' : v.sens === 'L' ? (v.rd ? 'Atterri' : 'Décollé') : v.sens === 'T' ? (v.rd ? 'Sorti' : 'Entré') : 'Parti';
+  const todo = v.prev, it = (a, l, c = '') => `<button type="button" class="${c}" data-vca="${a}">${l}</button>`;
+  vCtxOpen(x, y, `<p class="vctx-h">${esc(v.cs || v.reg)}${v.reg && v.cs !== v.reg ? ' · ' + esc(v.reg) : ''} · ${esc((VSENS[v.sens] || v.sens).toLowerCase())}${vKey(v) ? ' ' + esc(vKey(v)) + ' UTC' : ''}${vEnVol(v) ? ' (en cours)' : v.prev ? ' (prévu)' : ''}</p>
     ${todo ? it('now', `✓ ${nowVerb} maintenant`, 'go ' + (v.sens === 'A' || v.sens === 'R' ? 'go-a' : v.sens === 'D' || v.sens === 'S' ? 'go-d' : 'go-o')) + it('at', `🕐 ${nowVerb} à une autre heure…`) + '<hr>' : ''}
-    ${v.prev ? `<div class="vctx-r"><span>⏱ Heure prévue</span>${[-30, -15, 15, 30, 60].map(n => `<button type="button" data-vca="${n > 0 ? '+' : ''}${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</div>` : ''}
+    ${v.prev && !vEnVol(v) ? `<div class="vctx-r"><span>⏱ Heure prévue</span>${[-30, -15, 15, 30, 60].map(n => `<button type="button" data-vca="${n > 0 ? '+' : ''}${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</div>` : ''}
     ${vSurPlateforme(v) ? `<div class="vctx-r"><span>🅿 Poste</span>${['A', 'B', 'C', 'D'].map(p => `<button type="button" data-vca="p${p}"${posteOf(v) === p ? ' aria-pressed="true"' : ''}>${p}</button>`).join('')}</div>` : ''}
     <hr>${it('edit', '✎ Modifier le vol…')}${it('strip', '📄 Strip de ce vol')}<hr>${it('del', '🗑 Supprimer (annulable)', 'danger')}`);
   document.querySelector('.vctx').dataset.id = v.id;
