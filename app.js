@@ -230,7 +230,7 @@ const myQuick = () => S.quickBy[S.user || '?'] || [];
 const setMyQuick = l => { S.quickBy[S.user || '?'] = l; save(); };
 function viewPV() {
   const d = day(), r = C();
-  const head = `<div class="top"><div><h1 class="cap1" title="PV du ${longDate(date)}">${longDate(date).replace(/ \d{4}$/, '')}</h1><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">${srcTds()}${S.user ? `<span class="note">Saisie en tant que ${triTag(S.user)}</span>` : '<span class="note" style="color:var(--warn)">Choisis ton trigramme (menu « Connecté ») pour signer les saisies.</span>'}</div></div>${dateNav()}</div>`;
+  const head = `<div class="top"><div><h1 class="cap1" title="PV du ${longDate(date)}">${longDate(date).replace(/ \d{4}$/, '')} ${typeof vRelBadge === 'function' && date !== todayISO() ? vRelBadge(date) : ''}</h1><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">${srcTds()}${S.user ? `<span class="note">Saisie en tant que ${triTag(S.user)}</span>` : '<span class="note" style="color:var(--warn)">Choisis ton trigramme (menu « Connecté ») pour signer les saisies.</span>'}</div></div>${pvNav()}</div>` + pvPast();
   if (r.empty) return head + `<div class="empty">Aucun tableau de service pour ce jour (TDS intégrés : du 30/11/2026 au 21/02/2027).<br><br><a href="#tds"><button class="pri" type="button">Voir les tableaux de service</button></a></div>`;
 
   const ext = r.mainExt;
@@ -517,6 +517,7 @@ async function pvImportFiles(files) {
   if (!xs.length) return toast('Dépose un fichier .xlsx de PV');
   let list = [];
   try { for (const f of xs) list.push(...await window.parsePVxlsx(await f.arrayBuffer())); } catch (e) { return toast('PV illisible : ' + e.message); }
+  if (!list.length) return toast('Aucun PV reconnu dans ce fichier (il faut des feuilles LUN à DIM) : rien n\'est intégré');
   const today = todayISO(), plan = [];
   for (const r of list.sort((x, y) => x.iso.localeCompare(y.iso))) {
     const x = S.days[r.iso] || {}, skip = r.iso > today ? 'jour à venir, ignoré' : !r.filled ? 'feuille vide, ignorée' : '';
@@ -658,6 +659,19 @@ VIEWS.pvlist = () => {
     <div class="pvyr">${Array.from({ length: 12 }, (_, i) => month(i + 1)).join('')}</div>`;
 };
 document.addEventListener('click', e => { const g = e.target.closest('[data-pvlgo]'); if (g) { date = g.dataset.pvlgo; location.hash = '#pv'; return; } const yb = e.target.closest('[data-pvly]'); if (yb) { pvYear = +yb.dataset.pvly; render(); } });
+
+// navigation entre les jours du PV : même présentation que la page Vols (veille · jour · lendemain, calendrier, aujourd'hui)
+function pvNav() { const today = todayISO();
+  return `<div class="vnav vdnav pvnav"><button data-d="-1" aria-label="Jour précédent">‹</button><div class="vdays">${[-1, 0, 1].map(k => { const d = E.addDays(date, k), dt = new Date(d + 'T12:00:00');
+    return `<button type="button" data-pvday="${d}" class="${d === today ? 'vtd' : ''}${k === 0 ? ' vsel' : ''}"${k === 0 ? ' aria-current="date"' : ''}>${dt.toLocaleDateString('fr-FR', { weekday: 'short' })} ${dt.getDate()}</button>`; }).join('')}</div><button data-d="1" aria-label="Jour suivant">›</button>
+    <button type="button" data-pvcal aria-label="Choisir une date" title="Choisir une date">📅</button><input type="date" id="dpick" value="${date}" aria-label="Date" tabindex="-1" class="pvdpick"><button data-d="0" ${date === today ? 'disabled' : ''}>Aujourd'hui</button><a class="btnlike" href="#pvlist">Tous les PV</a></div>`; }
+// bandeau quand le PV affiché n'est pas celui d'aujourd'hui
+function pvPast() { const t = todayISO(); if (date === t) return '';
+  const passe = date < t; return `<div class="pvpast ${passe ? 'old' : 'fut'}" role="status"><b>${passe ? 'PV d\'un jour passé' : 'PV d\'un jour à venir'}</b><span>${esc(longDate(date))}</span><button type="button" data-d="0">Revenir au PV d'aujourd'hui</button></div>`; }
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-pvday]'); if (d) { date = d.dataset.pvday; render(); return; }
+  if (e.target.closest('[data-pvcal]')) { const p = document.getElementById('dpick'); if (p) { try { p.showPicker(); } catch (err) { p.focus(); p.click(); } } }
+});
 // =====================================================================
 // TDS
 // =====================================================================
@@ -1973,7 +1987,6 @@ function todos() {
   if (licAll()) { const pm = new Date(+today.slice(0, 4), +today.slice(5, 7) - 2, 1), ym = pm.getFullYear() + '-' + pad(pm.getMonth() + 1), s = (S.sent || {})[ym] || {}; add(['dca', 'ext', 'hdn', 'stats', 'eva'].filter(k => !s[k]).length, `rapport(s) mensuel(s) de ${pm.toLocaleDateString('fr-FR', { month: 'long' })} à envoyer (Récap EVAH, extensions, heures de nuit, statistiques, EVA et EVAH)`, 'exports'); }
   if (chef && typeof formCands === 'function') add(formCands().length, 'stage(s) ou mission(s) à relier dans Formations', 'formations');
   const pw = typeof pvWeeks === 'function' ? pvWeeks().filter(w => !w.sent && w.due) : []; if (pw.length && (chef || dow(today) === 1)) add(pw.length, `PV de semaine à envoyer à la subdivision (${pw.map(w => w.num).join(', ')})`, chef ? 'exports' : 'pv');
-  if (licAll() && typeof volsTodo === 'function') { const ym = volsTodo(); if (ym) add(1, `bilan des vols de ${new Date(ym + '-15').toLocaleDateString('fr-FR', { month: 'long' })} à envoyer au SEAC`, 'vols'); }
   if (me && typeof toSaisir === 'function') add(toSaisir(me).length, 'jour(s) d\'heures à saisir dans OLAFATCO', 'heures');
   return out;
 }
@@ -3190,7 +3203,9 @@ const vJ = v => { if (v && vForceI(v.typ, v.comp)) v.fr = 'I'; return v; };
 
 function viewVOLS() {
   const today = todayISO(); if (!/^\d{4}-\d\d-\d\d$/.test(vDate || '') || isNaN(Date.parse(vDate))) vDate = today; vMonth ||= today.slice(0, 7);
-  const tabs = [['jour', 'Journée'], ['liste', 'Historique'], ['bilan', 'Bilan du mois'], ['parc', 'Avions et exploitants']];
+  // « Bilan du mois » retiré (v157) : les statistiques mensuelles sont dans la page Statistiques
+  if (vTab === 'bilan') vTab = 'jour';
+  const tabs = [['jour', 'Journée'], ['liste', 'Historique'], ['parc', 'Avions et exploitants']];
   const nav = `<nav class="vtabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${vTab === k}" data-vtab="${k}">${l}</button>`).join('')}</nav>`;
   if (vTab !== 'jour') return `<div class="top"><h1>Vols</h1></div>${nav}` + (vTab === 'liste' ? volsListe() : vTab === 'bilan' ? volsBilan() : volsParc());
   volsCleanAuto();
@@ -3775,6 +3790,9 @@ async function vAnalyse(f) {
       if (!p.err && p.cie) return vProgRes(r, p);
     } else {
       const txt = new TextDecoder('windows-1252').decode(await f.arrayBuffer()), rows = VolsProg.parseStatads(txt);
+      // fichier STATADS anormal (trop de mouvements sur un jour, ou beaucoup de lignes illisibles) : refusé, rien n'est proposé
+      if (rows.length) { const perDay = {}; for (const v of rows) perDay[v.d] = (perDay[v.d] || 0) + 1; const maxD = Object.entries(perDay).sort((a, b) => b[1] - a[1])[0];
+        if (maxD[1] > 300 || rows.bad > Math.max(20, rows.length / 10)) return Object.assign(r, { readErr: true, why: maxD[1] > 300 ? `${maxD[1]} mouvements le ${vDm(maxD[0])} : nombre anormal, le fichier n'est pas un export STATADS valide.` : `${rows.bad} lignes illisibles sur ${rows.length + rows.bad} : le fichier semble abîmé.` }); }
       if (rows.length) { const ms = [...new Set(rows.map(x => x.d.slice(0, 7)))].sort(); return Object.assign(r, vStatCmp(rows), { kind: 'stat', label: `Fichier des vols STATADS · ${rows.length} mouvements (${vDm(rows.map(x => x.d).sort()[0])}/${ms[0].slice(2, 4)} → ${vDm(rows.map(x => x.d).sort().at(-1))}/${ms.at(-1).slice(2, 4)})`, chef: isChef(), rows }); }
       const q = VolsProg.parseVolsCsv(txt, OACI, SITE.utcOff); if (!q.err) return vProgRes(r, q);
       const p = VolsProg.parseProgramme(txt.split(/\r?\n/).map(l => l.replace(/[;,\t]+/g, ' ')), OACI, SITE.utcOff); if (!p.err && p.vols.length) return vProgRes(r, p);
@@ -3841,7 +3859,7 @@ const vStatN = r => r.fresh.length + r.upd.length + r.dup.length;
 const vPl = (n, s, p) => n + ' ' + (n > 1 ? p || s + 's' : s);
 function vImpCard(r, i) {
   if (!r.kind) return `<div class="imf ko"><div class="imh"><span class="imb">Non reconnu</span><b>${esc(r.name)}</b></div>
-    <p class="imt">${r.readErr ? 'Fichier illisible.' : 'Ce type de document n\'est pas encore connu d\'ORCA.'} Rien ne sera intégré.</p>
+    <p class="imt">${r.readErr ? (r.why ? esc(r.why) : 'Fichier illisible.') : 'Ce type de document n\'est pas encore connu d\'ORCA.'} Rien ne sera intégré.</p>
     <button type="button" class="imsend" data-imsend="${i}">Envoyer le document à l'administrateur</button><p class="note">Il le reçoit en notification, avec le fichier, pour l'ajouter aux documents reconnus.</p></div>`;
   let L = [];
   if (r.kind === 'prog') L = [[r.fresh.length, 'n', vPl(r.fresh.length, 'mouvement nouveau', 'mouvements nouveaux') + ', ajouté' + (r.fresh.length > 1 ? 's' : '') + ' comme prévu' + (r.fresh.length > 1 ? 's' : '')], [r.upd.length, 'u', vPl(r.upd.length, 'mouvement prévu', 'mouvements prévus') + ' mis à jour (heure ou avion changé)'], [r.same.length, 's', vPl(r.same.length, 'mouvement déjà dans ORCA', 'mouvements déjà dans ORCA') + ', ignoré' + (r.same.length > 1 ? 's' : '')]];
@@ -4510,41 +4528,50 @@ function stOps(m, max = 6) {
 }
 
 // ---------- page Statistiques
-let stSel = null;
+let stSel = null, stMode = 'mois';   // stMode : 'mois' ou 'an' (vue de l'année entière)
+// somme de plusieurs mois (vue à l'année)
+function stSum(L) { const z = stZ(), M = L.filter(Boolean); if (!M.length) return null;
+  for (const m of M) { ['I', 'V'].forEach(r => m[r].forEach((x, k) => z[r][k] += x)); z.IC += m.IC; z.VC += m.VC; z.em += m.em || 0; z.ehm += m.ehm || 0; for (const o in m.ops || {}) z.ops[o] = (z.ops[o] || 0) + m.ops[o]; }
+  z.cum = M.at(-1).cum; z.src = M.some(m => m.src === 'hist') ? 'hist' : 'orca'; return z; }
 VIEWS.stats = () => viewSTATS();
 function viewSTATS() {
   stCache = {};
   const today = todayISO(), cur = today.slice(0, 7); stSel ||= cur;
-  const y = +stSel.slice(0, 4), mi = +stSel.slice(5) - 1, Y0 = stYear(y), Y1 = stYear(y - 1), Y2 = stYear(y - 2), m = Y0[mi], p = Y1[mi];
-  const prevOk = !!(stMonth(stAdd(stSel, -1)) || stMonth(stAdd(stSel, -12))), nextOk = stSel < cur;
-  const nav = `<div class="datenav"><button data-stm="-1" aria-label="Mois précédent" ${prevOk ? '' : 'disabled'}>◀</button><b class="cap" style="min-width:160px;text-align:center">${stName(stSel)}</b><button data-stm="1" aria-label="Mois suivant" ${nextOk ? '' : 'disabled'}>▶</button></div>`;
-  if (!m) return `<div class="top"><h1>Statistiques</h1>${nav}</div><div class="empty">Pas de données de vols pour ${stName(stSel)}.</div>`;
+  const an = stMode === 'an', y = +stSel.slice(0, 4), cy = +cur.slice(0, 4), mi = +stSel.slice(5) - 1, Y0 = stYear(y), Y1 = stYear(y - 1), Y2 = stYear(y - 2);
+  // vue à l'année : de janvier jusqu'au mois en cours (année en cours) ou décembre, comparée à la même période de l'année d'avant
+  const lastI = y === cy ? +cur.slice(5) - 1 : 11, m = an ? stSum(Y0.slice(0, lastI + 1)) : Y0[mi], p = an ? stSum(Y1.slice(0, lastI + 1)) : Y1[mi];
+  const enCours = an ? y === cy : stSel === cur, nom = an ? 'Année ' + y : stName(stSel), avant = an ? String(y - 1) + (y === cy ? ' (même période)' : '') : stName(stAdd(stSel, -12)).replace(/^\S+ /, '');
+  const prevOk = an ? Y1.some(Boolean) : !!(stMonth(stAdd(stSel, -1)) || stMonth(stAdd(stSel, -12))), nextOk = an ? y < cy : stSel < cur;
+  const modes = `<div class="vchips stmode"><button type="button" class="vchip" aria-pressed="${!an}" data-stmode="mois">Mois</button><button type="button" class="vchip" aria-pressed="${an}" data-stmode="an">Année</button></div>`;
+  const nav = `<div class="datenav">${modes}<button data-stm="-1" aria-label="${an ? 'Année précédente' : 'Mois précédent'}" ${prevOk ? '' : 'disabled'}>◀</button><b class="cap" style="min-width:160px;text-align:center">${nom}</b><button data-stm="1" aria-label="${an ? 'Année suivante' : 'Mois suivant'}" ${nextOk ? '' : 'disabled'}>▶</button></div>`;
+  if (!m) return `<div class="top"><h1>Statistiques</h1>${nav}</div><div class="empty">Pas de données de vols pour ${an ? 'l\'année ' + y : stName(stSel)}.</div>`;
   const ib = stBrut(m.I), vb = stBrut(m.V), pib = p ? stBrut(p.I) : null, pvb = p ? stBrut(p.V) : null;
-  const part = stSel === cur ? `<span class="note">mois en cours, à jour au ${shortDate(today)}</span>` : m.src === 'hist' ? '<span class="note">totaux repris du classeur de l\'année</span>' : '';
+  const part = enCours ? `<span class="note">${an ? 'année' : 'mois'} en cours, à jour au ${shortDate(today)}</span>` : m.src === 'hist' ? '<span class="note">totaux repris du classeur de l\'année</span>' : '';
   const kpi = (lab, v, sub, cls = '') => `<div class="stk ${cls}"><span>${lab}</span><b>${v}</b><em>${sub}</em></div>`;
-  const ev = (a, b) => { if (stSel === cur) return 'mois en cours'; const e = stEvo(a, b); return e == null ? 'pas de comparaison' : `<i class="${e >= 0 ? 'up' : 'dn'}">${stPct(e)}</i> vs ${stName(stAdd(stSel, -12)).replace(/^\S+ /, '')}`; };
+  const ev = (a, b) => { if (enCours && !an) return 'mois en cours'; const e = stEvo(a, b); return e == null ? 'pas de comparaison' : `<i class="${e >= 0 ? 'up' : 'dn'}">${stPct(e)}</i> vs ${avant}`; };
   const labels = ST_MOIS.map(x => x.charAt(0).toUpperCase() + x.slice(1, 3));
   const ops = stOps(m);
   const evaM = Y0.map(x => x ? x.em : null), evahM = Y0.map(x => x ? x.ehm : null);
   return `<div class="top"><h1>Statistiques</h1>${nav}</div>
-  <div class="stkpi">${kpi('Mouvements IFR', stFmt(ib), ev(ib, pib))}${kpi('Mouvements VFR', stFmt(vb), ev(vb, pvb))}${kpi(`Meq cumulés ${y}`, stFmt(m.cum), stSel === cur ? `au ${shortDate(today)}` : ev(m.cum, p && p.cum))}${kpi('Missions EVA · EVAH', `${m.em} · ${m.ehm}`, 'pendant · hors horaires ATS', 'ev')}</div>
-  ${part && stSel !== cur ? `<p style="margin:-4px 0 10px">${part}</p>` : ''}
+  <div class="stkpi">${kpi('Mouvements IFR', stFmt(ib), ev(ib, pib))}${kpi('Mouvements VFR', stFmt(vb), ev(vb, pvb))}${kpi(`Meq cumulés ${y}`, stFmt(m.cum), enCours ? `au ${shortDate(today)}` : ev(m.cum, p && p.cum))}${kpi('Missions EVA · EVAH', `${m.em} · ${m.ehm}`, 'pendant · hors horaires ATS', 'ev')}</div>
+  ${part && !enCours ? `<p style="margin:-4px 0 10px">${part}</p>` : ''}
   <div class="stgrid">
     <div class="box"><h3>Mouvements équivalents cumulés</h3>${stLine([{ v: Y0.map(x => x && x.cum), c: ST_PAL[0] }, { v: Y1.map(x => x && x.cum), c: ST_PAL[1] }, { v: Y2.map(x => x && x.cum), c: ST_PAL[2] }], labels)}
       <div class="stlg"><span><i style="background:${ST_PAL[0]}"></i>${y}</span><span><i style="background:${ST_PAL[1]}"></i>${y - 1}</span><span><i style="background:${ST_PAL[2]}"></i>${y - 2}</span></div></div>
     <div class="box"><h3>Mouvements par mois (IFR + VFR)</h3>${stBars([{ n: String(y), v: Y0.map(x => x && stBrut(x.I) + stBrut(x.V)), c: ST_PAL[0] }, { n: String(y - 1), v: Y1.map(x => x && stBrut(x.I) + stBrut(x.V)), c: ST_PAL[2] }], labels)}
       <div class="stlg"><span><i style="background:${ST_PAL[0]}"></i>${y}</span><span><i style="background:${ST_PAL[2]}"></i>${y - 1}</span></div></div>
-    <div class="box"><h3>Répartition par exploitant · ${stName(stSel)}</h3><div class="stpie">${stPie(ops)}<ul>${ops.map(o => `<li><i style="background:${o.c}"></i>${esc(o.n)}<b>${stFmt(o.v)}</b></li>`).join('')}</ul></div></div>
+    <div class="box"><h3>Répartition par exploitant · ${nom}</h3><div class="stpie">${stPie(ops)}<ul>${ops.map(o => `<li><i style="background:${o.c}"></i>${esc(o.n)}<b>${stFmt(o.v)}</b></li>`).join('')}</ul></div></div>
     <div class="box"><h3>Missions EVA et EVAH par mois</h3>${stBars([{ n: 'EVA', v: evaM, c: '#3f6e9e' }, { n: 'EVAH', v: evahM, c: '#b3261e' }], labels)}
       <div class="stlg"><span><i style="background:#3f6e9e"></i>EVA (pendant les horaires ATS)</span><span><i style="background:#b3261e"></i>EVAH (hors horaires ATS)</span></div></div>
   </div>
-  <div class="box"><h3>Détail de ${stName(stSel)}</h3><div class="scroll"><table class="ltab sttab"><thead><tr><th></th><th>Arrivées</th><th>Départs</th><th>Transits</th><th>Vols locaux</th><th>Tours de piste</th><th>Total brut</th><th>Dont commerciaux</th><th>Meq</th></tr></thead><tbody>
+  <div class="box"><h3>Détail ${an ? 'de l\'année ' + y + (y === cy ? ' (jusqu\'à ' + stName(cur) + ')' : '') : 'de ' + stName(stSel)}</h3><div class="scroll"><table class="ltab sttab"><thead><tr><th></th><th>Arrivées</th><th>Départs</th><th>Transits</th><th>Vols locaux</th><th>Tours de piste</th><th>Total brut</th><th>Dont commerciaux</th><th>Meq</th></tr></thead><tbody>
     ${['I', 'V'].map(r => `<tr><th>${r === 'I' ? 'IFR' : 'VFR'}</th>${m[r].map(x => `<td>${stFmt(x)}</td>`).join('')}<td><b>${stFmt(stBrut(m[r]))}</b></td><td>${stFmt(m[r + 'C'])}</td><td><b>${stFmt(stMeq(m[r]))}</b></td></tr>`).join('')}</tbody></table></div>
     <p class="note">Règles de calcul : mois en heure locale ; vol local compté double en mouvements équivalents (Meq) ; Meq cumulés = IFR cumulés + VFR cumulés × min(0,5 ; IFR cumulés ÷ 100 000). Les jets sont comptés IFR, sauf les militaires (Marine nationale, armée de l'air).</p></div>
-  ${licAll() && stSel < cur ? rapportsHTML(stSel, true) : ''}`;
+  ${!an && licAll() && stSel < cur ? rapportsHTML(stSel, true) : ''}`;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-stm]'); if (b) { stSel = stAdd(stSel || todayISO().slice(0, 7), +b.dataset.stm); render(); }
+  const md = e.target.closest('[data-stmode]'); if (md) { stMode = md.dataset.stmode; render(); return; }
+  const b = e.target.closest('[data-stm]'); if (b) { const cur = todayISO().slice(0, 7); stSel = stAdd(stSel || cur, +b.dataset.stm * (stMode === 'an' ? 12 : 1)); if (stSel > cur) stSel = cur; render(); }
 });
 
 // ---------- rapports mensuels (page Envois aux subdivisions, et rappel dans Statistiques)

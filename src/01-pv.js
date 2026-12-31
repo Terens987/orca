@@ -15,7 +15,7 @@ const myQuick = () => S.quickBy[S.user || '?'] || [];
 const setMyQuick = l => { S.quickBy[S.user || '?'] = l; save(); };
 function viewPV() {
   const d = day(), r = C();
-  const head = `<div class="top"><div><h1 class="cap1" title="PV du ${longDate(date)}">${longDate(date).replace(/ \d{4}$/, '')}</h1><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">${srcTds()}${S.user ? `<span class="note">Saisie en tant que ${triTag(S.user)}</span>` : '<span class="note" style="color:var(--warn)">Choisis ton trigramme (menu « Connecté ») pour signer les saisies.</span>'}</div></div>${dateNav()}</div>`;
+  const head = `<div class="top"><div><h1 class="cap1" title="PV du ${longDate(date)}">${longDate(date).replace(/ \d{4}$/, '')} ${typeof vRelBadge === 'function' && date !== todayISO() ? vRelBadge(date) : ''}</h1><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">${srcTds()}${S.user ? `<span class="note">Saisie en tant que ${triTag(S.user)}</span>` : '<span class="note" style="color:var(--warn)">Choisis ton trigramme (menu « Connecté ») pour signer les saisies.</span>'}</div></div>${pvNav()}</div>` + pvPast();
   if (r.empty) return head + `<div class="empty">Aucun tableau de service pour ce jour (TDS intégrés : du 30/11/2026 au 21/02/2027).<br><br><a href="#tds"><button class="pri" type="button">Voir les tableaux de service</button></a></div>`;
 
   const ext = r.mainExt;
@@ -302,6 +302,7 @@ async function pvImportFiles(files) {
   if (!xs.length) return toast('Dépose un fichier .xlsx de PV');
   let list = [];
   try { for (const f of xs) list.push(...await window.parsePVxlsx(await f.arrayBuffer())); } catch (e) { return toast('PV illisible : ' + e.message); }
+  if (!list.length) return toast('Aucun PV reconnu dans ce fichier (il faut des feuilles LUN à DIM) : rien n\'est intégré');
   const today = todayISO(), plan = [];
   for (const r of list.sort((x, y) => x.iso.localeCompare(y.iso))) {
     const x = S.days[r.iso] || {}, skip = r.iso > today ? 'jour à venir, ignoré' : !r.filled ? 'feuille vide, ignorée' : '';
@@ -443,3 +444,16 @@ VIEWS.pvlist = () => {
     <div class="pvyr">${Array.from({ length: 12 }, (_, i) => month(i + 1)).join('')}</div>`;
 };
 document.addEventListener('click', e => { const g = e.target.closest('[data-pvlgo]'); if (g) { date = g.dataset.pvlgo; location.hash = '#pv'; return; } const yb = e.target.closest('[data-pvly]'); if (yb) { pvYear = +yb.dataset.pvly; render(); } });
+
+// navigation entre les jours du PV : même présentation que la page Vols (veille · jour · lendemain, calendrier, aujourd'hui)
+function pvNav() { const today = todayISO();
+  return `<div class="vnav vdnav pvnav"><button data-d="-1" aria-label="Jour précédent">‹</button><div class="vdays">${[-1, 0, 1].map(k => { const d = E.addDays(date, k), dt = new Date(d + 'T12:00:00');
+    return `<button type="button" data-pvday="${d}" class="${d === today ? 'vtd' : ''}${k === 0 ? ' vsel' : ''}"${k === 0 ? ' aria-current="date"' : ''}>${dt.toLocaleDateString('fr-FR', { weekday: 'short' })} ${dt.getDate()}</button>`; }).join('')}</div><button data-d="1" aria-label="Jour suivant">›</button>
+    <button type="button" data-pvcal aria-label="Choisir une date" title="Choisir une date">📅</button><input type="date" id="dpick" value="${date}" aria-label="Date" tabindex="-1" class="pvdpick"><button data-d="0" ${date === today ? 'disabled' : ''}>Aujourd'hui</button><a class="btnlike" href="#pvlist">Tous les PV</a></div>`; }
+// bandeau quand le PV affiché n'est pas celui d'aujourd'hui
+function pvPast() { const t = todayISO(); if (date === t) return '';
+  const passe = date < t; return `<div class="pvpast ${passe ? 'old' : 'fut'}" role="status"><b>${passe ? 'PV d\'un jour passé' : 'PV d\'un jour à venir'}</b><span>${esc(longDate(date))}</span><button type="button" data-d="0">Revenir au PV d'aujourd'hui</button></div>`; }
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-pvday]'); if (d) { date = d.dataset.pvday; render(); return; }
+  if (e.target.closest('[data-pvcal]')) { const p = document.getElementById('dpick'); if (p) { try { p.showPicker(); } catch (err) { p.focus(); p.click(); } } }
+});

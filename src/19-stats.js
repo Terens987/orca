@@ -92,41 +92,50 @@ function stOps(m, max = 6) {
 }
 
 // ---------- page Statistiques
-let stSel = null;
+let stSel = null, stMode = 'mois';   // stMode : 'mois' ou 'an' (vue de l'année entière)
+// somme de plusieurs mois (vue à l'année)
+function stSum(L) { const z = stZ(), M = L.filter(Boolean); if (!M.length) return null;
+  for (const m of M) { ['I', 'V'].forEach(r => m[r].forEach((x, k) => z[r][k] += x)); z.IC += m.IC; z.VC += m.VC; z.em += m.em || 0; z.ehm += m.ehm || 0; for (const o in m.ops || {}) z.ops[o] = (z.ops[o] || 0) + m.ops[o]; }
+  z.cum = M.at(-1).cum; z.src = M.some(m => m.src === 'hist') ? 'hist' : 'orca'; return z; }
 VIEWS.stats = () => viewSTATS();
 function viewSTATS() {
   stCache = {};
   const today = todayISO(), cur = today.slice(0, 7); stSel ||= cur;
-  const y = +stSel.slice(0, 4), mi = +stSel.slice(5) - 1, Y0 = stYear(y), Y1 = stYear(y - 1), Y2 = stYear(y - 2), m = Y0[mi], p = Y1[mi];
-  const prevOk = !!(stMonth(stAdd(stSel, -1)) || stMonth(stAdd(stSel, -12))), nextOk = stSel < cur;
-  const nav = `<div class="datenav"><button data-stm="-1" aria-label="Mois précédent" ${prevOk ? '' : 'disabled'}>◀</button><b class="cap" style="min-width:160px;text-align:center">${stName(stSel)}</b><button data-stm="1" aria-label="Mois suivant" ${nextOk ? '' : 'disabled'}>▶</button></div>`;
-  if (!m) return `<div class="top"><h1>Statistiques</h1>${nav}</div><div class="empty">Pas de données de vols pour ${stName(stSel)}.</div>`;
+  const an = stMode === 'an', y = +stSel.slice(0, 4), cy = +cur.slice(0, 4), mi = +stSel.slice(5) - 1, Y0 = stYear(y), Y1 = stYear(y - 1), Y2 = stYear(y - 2);
+  // vue à l'année : de janvier jusqu'au mois en cours (année en cours) ou décembre, comparée à la même période de l'année d'avant
+  const lastI = y === cy ? +cur.slice(5) - 1 : 11, m = an ? stSum(Y0.slice(0, lastI + 1)) : Y0[mi], p = an ? stSum(Y1.slice(0, lastI + 1)) : Y1[mi];
+  const enCours = an ? y === cy : stSel === cur, nom = an ? 'Année ' + y : stName(stSel), avant = an ? String(y - 1) + (y === cy ? ' (même période)' : '') : stName(stAdd(stSel, -12)).replace(/^\S+ /, '');
+  const prevOk = an ? Y1.some(Boolean) : !!(stMonth(stAdd(stSel, -1)) || stMonth(stAdd(stSel, -12))), nextOk = an ? y < cy : stSel < cur;
+  const modes = `<div class="vchips stmode"><button type="button" class="vchip" aria-pressed="${!an}" data-stmode="mois">Mois</button><button type="button" class="vchip" aria-pressed="${an}" data-stmode="an">Année</button></div>`;
+  const nav = `<div class="datenav">${modes}<button data-stm="-1" aria-label="${an ? 'Année précédente' : 'Mois précédent'}" ${prevOk ? '' : 'disabled'}>◀</button><b class="cap" style="min-width:160px;text-align:center">${nom}</b><button data-stm="1" aria-label="${an ? 'Année suivante' : 'Mois suivant'}" ${nextOk ? '' : 'disabled'}>▶</button></div>`;
+  if (!m) return `<div class="top"><h1>Statistiques</h1>${nav}</div><div class="empty">Pas de données de vols pour ${an ? 'l\'année ' + y : stName(stSel)}.</div>`;
   const ib = stBrut(m.I), vb = stBrut(m.V), pib = p ? stBrut(p.I) : null, pvb = p ? stBrut(p.V) : null;
-  const part = stSel === cur ? `<span class="note">mois en cours, à jour au ${shortDate(today)}</span>` : m.src === 'hist' ? '<span class="note">totaux repris du classeur de l\'année</span>' : '';
+  const part = enCours ? `<span class="note">${an ? 'année' : 'mois'} en cours, à jour au ${shortDate(today)}</span>` : m.src === 'hist' ? '<span class="note">totaux repris du classeur de l\'année</span>' : '';
   const kpi = (lab, v, sub, cls = '') => `<div class="stk ${cls}"><span>${lab}</span><b>${v}</b><em>${sub}</em></div>`;
-  const ev = (a, b) => { if (stSel === cur) return 'mois en cours'; const e = stEvo(a, b); return e == null ? 'pas de comparaison' : `<i class="${e >= 0 ? 'up' : 'dn'}">${stPct(e)}</i> vs ${stName(stAdd(stSel, -12)).replace(/^\S+ /, '')}`; };
+  const ev = (a, b) => { if (enCours && !an) return 'mois en cours'; const e = stEvo(a, b); return e == null ? 'pas de comparaison' : `<i class="${e >= 0 ? 'up' : 'dn'}">${stPct(e)}</i> vs ${avant}`; };
   const labels = ST_MOIS.map(x => x.charAt(0).toUpperCase() + x.slice(1, 3));
   const ops = stOps(m);
   const evaM = Y0.map(x => x ? x.em : null), evahM = Y0.map(x => x ? x.ehm : null);
   return `<div class="top"><h1>Statistiques</h1>${nav}</div>
-  <div class="stkpi">${kpi('Mouvements IFR', stFmt(ib), ev(ib, pib))}${kpi('Mouvements VFR', stFmt(vb), ev(vb, pvb))}${kpi(`Meq cumulés ${y}`, stFmt(m.cum), stSel === cur ? `au ${shortDate(today)}` : ev(m.cum, p && p.cum))}${kpi('Missions EVA · EVAH', `${m.em} · ${m.ehm}`, 'pendant · hors horaires ATS', 'ev')}</div>
-  ${part && stSel !== cur ? `<p style="margin:-4px 0 10px">${part}</p>` : ''}
+  <div class="stkpi">${kpi('Mouvements IFR', stFmt(ib), ev(ib, pib))}${kpi('Mouvements VFR', stFmt(vb), ev(vb, pvb))}${kpi(`Meq cumulés ${y}`, stFmt(m.cum), enCours ? `au ${shortDate(today)}` : ev(m.cum, p && p.cum))}${kpi('Missions EVA · EVAH', `${m.em} · ${m.ehm}`, 'pendant · hors horaires ATS', 'ev')}</div>
+  ${part && !enCours ? `<p style="margin:-4px 0 10px">${part}</p>` : ''}
   <div class="stgrid">
     <div class="box"><h3>Mouvements équivalents cumulés</h3>${stLine([{ v: Y0.map(x => x && x.cum), c: ST_PAL[0] }, { v: Y1.map(x => x && x.cum), c: ST_PAL[1] }, { v: Y2.map(x => x && x.cum), c: ST_PAL[2] }], labels)}
       <div class="stlg"><span><i style="background:${ST_PAL[0]}"></i>${y}</span><span><i style="background:${ST_PAL[1]}"></i>${y - 1}</span><span><i style="background:${ST_PAL[2]}"></i>${y - 2}</span></div></div>
     <div class="box"><h3>Mouvements par mois (IFR + VFR)</h3>${stBars([{ n: String(y), v: Y0.map(x => x && stBrut(x.I) + stBrut(x.V)), c: ST_PAL[0] }, { n: String(y - 1), v: Y1.map(x => x && stBrut(x.I) + stBrut(x.V)), c: ST_PAL[2] }], labels)}
       <div class="stlg"><span><i style="background:${ST_PAL[0]}"></i>${y}</span><span><i style="background:${ST_PAL[2]}"></i>${y - 1}</span></div></div>
-    <div class="box"><h3>Répartition par exploitant · ${stName(stSel)}</h3><div class="stpie">${stPie(ops)}<ul>${ops.map(o => `<li><i style="background:${o.c}"></i>${esc(o.n)}<b>${stFmt(o.v)}</b></li>`).join('')}</ul></div></div>
+    <div class="box"><h3>Répartition par exploitant · ${nom}</h3><div class="stpie">${stPie(ops)}<ul>${ops.map(o => `<li><i style="background:${o.c}"></i>${esc(o.n)}<b>${stFmt(o.v)}</b></li>`).join('')}</ul></div></div>
     <div class="box"><h3>Missions EVA et EVAH par mois</h3>${stBars([{ n: 'EVA', v: evaM, c: '#3f6e9e' }, { n: 'EVAH', v: evahM, c: '#b3261e' }], labels)}
       <div class="stlg"><span><i style="background:#3f6e9e"></i>EVA (pendant les horaires ATS)</span><span><i style="background:#b3261e"></i>EVAH (hors horaires ATS)</span></div></div>
   </div>
-  <div class="box"><h3>Détail de ${stName(stSel)}</h3><div class="scroll"><table class="ltab sttab"><thead><tr><th></th><th>Arrivées</th><th>Départs</th><th>Transits</th><th>Vols locaux</th><th>Tours de piste</th><th>Total brut</th><th>Dont commerciaux</th><th>Meq</th></tr></thead><tbody>
+  <div class="box"><h3>Détail ${an ? 'de l\'année ' + y + (y === cy ? ' (jusqu\'à ' + stName(cur) + ')' : '') : 'de ' + stName(stSel)}</h3><div class="scroll"><table class="ltab sttab"><thead><tr><th></th><th>Arrivées</th><th>Départs</th><th>Transits</th><th>Vols locaux</th><th>Tours de piste</th><th>Total brut</th><th>Dont commerciaux</th><th>Meq</th></tr></thead><tbody>
     ${['I', 'V'].map(r => `<tr><th>${r === 'I' ? 'IFR' : 'VFR'}</th>${m[r].map(x => `<td>${stFmt(x)}</td>`).join('')}<td><b>${stFmt(stBrut(m[r]))}</b></td><td>${stFmt(m[r + 'C'])}</td><td><b>${stFmt(stMeq(m[r]))}</b></td></tr>`).join('')}</tbody></table></div>
     <p class="note">Règles de calcul : mois en heure locale ; vol local compté double en mouvements équivalents (Meq) ; Meq cumulés = IFR cumulés + VFR cumulés × min(0,5 ; IFR cumulés ÷ 100 000). Les jets sont comptés IFR, sauf les militaires (Marine nationale, armée de l'air).</p></div>
-  ${licAll() && stSel < cur ? rapportsHTML(stSel, true) : ''}`;
+  ${!an && licAll() && stSel < cur ? rapportsHTML(stSel, true) : ''}`;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-stm]'); if (b) { stSel = stAdd(stSel || todayISO().slice(0, 7), +b.dataset.stm); render(); }
+  const md = e.target.closest('[data-stmode]'); if (md) { stMode = md.dataset.stmode; render(); return; }
+  const b = e.target.closest('[data-stm]'); if (b) { const cur = todayISO().slice(0, 7); stSel = stAdd(stSel || cur, +b.dataset.stm * (stMode === 'an' ? 12 : 1)); if (stSel > cur) stSel = cur; render(); }
 });
 
 // ---------- rapports mensuels (page Envois aux subdivisions, et rappel dans Statistiques)

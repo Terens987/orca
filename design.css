@@ -461,3 +461,13 @@ body.nd:has(#ov) .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}
 body.nd .side a,body.nd.nav-mini .side a{height:42px;min-height:42px;white-space:nowrap!important;overflow:hidden;box-sizing:border-box}
 body.nd .side a .nl,body.nd.nav-mini .side a .nl{white-space:nowrap!important}
 body.nd .side .brand,body.nd.nav-mini .side .brand,body.nd.nav-mini:not(.nav-pinned) .side:not(:hover) .brand{height:77px;box-sizing:border-box;overflow:hidden}
+.stmode{display:flex;gap:4px;margin-right:8px}.stmode .vchip[aria-pressed="true"]{background:#101418!important;color:#fff!important}.stmode .vchip{min-height:40px}
+/* PV : navigation des jours comme dans Vols, et bandeau quand le PV affiché n'est pas celui d'aujourd'hui */
+.pvnav .pvdpick{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.pvnav button[data-d="0"]:disabled{opacity:.4}
+.pvpast{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-radius:18px;padding:10px 16px;margin:0 0 14px;font-size:15px}
+.pvpast.old{background:light-dark(#fff1cc,#3a3010);color:light-dark(#5c4300,#ffe3a0);box-shadow:0 0 0 1.5px #e0a800 inset}
+.pvpast.fut{background:light-dark(#e3eefb,#14263b);color:light-dark(#174f7a,#cfe3ff);box-shadow:0 0 0 1.5px #5a8fd0 inset}
+.pvpast button{margin-left:auto;min-height:36px}
+.pvnav button[data-d="0"],.pvnav button[data-pvcal]{font-size:14px}.pvnav .btnlike{font-size:14px;text-decoration:none!important;color:var(--ink)!important;display:inline-flex;align-items:center;padding:0 16px;min-height:44px;font-weight:600}
+.pvpast span{text-transform:none}.pvpast span::first-letter{text-transform:uppercase}
+.vrel{white-space:nowrap}

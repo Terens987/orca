@@ -67,7 +67,7 @@
     }
     return legs.length && i === tk.length - 1 ? legs : null;
   }
-  const CS = /^((?:[A-Z]{2,3}\d{1,4}[A-Z]?)(?:\/(?:[A-Z]{2,3})?\d{1,4}[A-Z]?)*)(?:\s+(.*))?$/;
+  const CS = /^((?:[A-Z]{2,3}\d{1,4}[A-Z]{0,2})(?:\/(?:[A-Z]{2,3})?\d{1,4}[A-Z]{0,2})*)(?:\s+(.*))?$/;
   // lignes de texte → notification { origine, recu, vols: [{ d, cs, route, legs, deg }] }
   function parse(lines) {
     lines = (lines || []).map(l => String(l).replace(/\s+/g, ' ').trim()).filter(Boolean);

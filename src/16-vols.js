@@ -74,7 +74,9 @@ const vJ = v => { if (v && vForceI(v.typ, v.comp)) v.fr = 'I'; return v; };
 
 function viewVOLS() {
   const today = todayISO(); if (!/^\d{4}-\d\d-\d\d$/.test(vDate || '') || isNaN(Date.parse(vDate))) vDate = today; vMonth ||= today.slice(0, 7);
-  const tabs = [['jour', 'Journée'], ['liste', 'Historique'], ['bilan', 'Bilan du mois'], ['parc', 'Avions et exploitants']];
+  // « Bilan du mois » retiré (v157) : les statistiques mensuelles sont dans la page Statistiques
+  if (vTab === 'bilan') vTab = 'jour';
+  const tabs = [['jour', 'Journée'], ['liste', 'Historique'], ['parc', 'Avions et exploitants']];
   const nav = `<nav class="vtabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${vTab === k}" data-vtab="${k}">${l}</button>`).join('')}</nav>`;
   if (vTab !== 'jour') return `<div class="top"><h1>Vols</h1></div>${nav}` + (vTab === 'liste' ? volsListe() : vTab === 'bilan' ? volsBilan() : volsParc());
   volsCleanAuto();
@@ -659,6 +661,9 @@ async function vAnalyse(f) {
       if (!p.err && p.cie) return vProgRes(r, p);
     } else {
       const txt = new TextDecoder('windows-1252').decode(await f.arrayBuffer()), rows = VolsProg.parseStatads(txt);
+      // fichier STATADS anormal (trop de mouvements sur un jour, ou beaucoup de lignes illisibles) : refusé, rien n'est proposé
+      if (rows.length) { const perDay = {}; for (const v of rows) perDay[v.d] = (perDay[v.d] || 0) + 1; const maxD = Object.entries(perDay).sort((a, b) => b[1] - a[1])[0];
+        if (maxD[1] > 300 || rows.bad > Math.max(20, rows.length / 10)) return Object.assign(r, { readErr: true, why: maxD[1] > 300 ? `${maxD[1]} mouvements le ${vDm(maxD[0])} : nombre anormal, le fichier n'est pas un export STATADS valide.` : `${rows.bad} lignes illisibles sur ${rows.length + rows.bad} : le fichier semble abîmé.` }); }
       if (rows.length) { const ms = [...new Set(rows.map(x => x.d.slice(0, 7)))].sort(); return Object.assign(r, vStatCmp(rows), { kind: 'stat', label: `Fichier des vols STATADS · ${rows.length} mouvements (${vDm(rows.map(x => x.d).sort()[0])}/${ms[0].slice(2, 4)} → ${vDm(rows.map(x => x.d).sort().at(-1))}/${ms.at(-1).slice(2, 4)})`, chef: isChef(), rows }); }
       const q = VolsProg.parseVolsCsv(txt, OACI, SITE.utcOff); if (!q.err) return vProgRes(r, q);
       const p = VolsProg.parseProgramme(txt.split(/\r?\n/).map(l => l.replace(/[;,\t]+/g, ' ')), OACI, SITE.utcOff); if (!p.err && p.vols.length) return vProgRes(r, p);
@@ -725,7 +730,7 @@ const vStatN = r => r.fresh.length + r.upd.length + r.dup.length;
 const vPl = (n, s, p) => n + ' ' + (n > 1 ? p || s + 's' : s);
 function vImpCard(r, i) {
   if (!r.kind) return `<div class="imf ko"><div class="imh"><span class="imb">Non reconnu</span><b>${esc(r.name)}</b></div>
-    <p class="imt">${r.readErr ? 'Fichier illisible.' : 'Ce type de document n\'est pas encore connu d\'ORCA.'} Rien ne sera intégré.</p>
+    <p class="imt">${r.readErr ? (r.why ? esc(r.why) : 'Fichier illisible.') : 'Ce type de document n\'est pas encore connu d\'ORCA.'} Rien ne sera intégré.</p>
     <button type="button" class="imsend" data-imsend="${i}">Envoyer le document à l'administrateur</button><p class="note">Il le reçoit en notification, avec le fichier, pour l'ajouter aux documents reconnus.</p></div>`;
   let L = [];
   if (r.kind === 'prog') L = [[r.fresh.length, 'n', vPl(r.fresh.length, 'mouvement nouveau', 'mouvements nouveaux') + ', ajouté' + (r.fresh.length > 1 ? 's' : '') + ' comme prévu' + (r.fresh.length > 1 ? 's' : '')], [r.upd.length, 'u', vPl(r.upd.length, 'mouvement prévu', 'mouvements prévus') + ' mis à jour (heure ou avion changé)'], [r.same.length, 's', vPl(r.same.length, 'mouvement déjà dans ORCA', 'mouvements déjà dans ORCA') + ', ignoré' + (r.same.length > 1 ? 's' : '')]];

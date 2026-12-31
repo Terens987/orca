@@ -47,11 +47,13 @@
     return { date: dLoc, vols: out, cie: /AirMoana|Air Moana/i.test(text) ? 'Air Moana' : /BRIA/.test(text) ? 'Air Tahiti (BRIA)' : '' };
   }
   // fichier de vols STATADS (vols_XXXX.csv) : DVOL;HDEP;REG;CS;COMP;TYP;MTOW;AD_DEP;AD_DEST;HARR;FR;COM;TAG;SENS
+  // ligne STATADS plausible : date réelle, heures HH:MM ou vides, sens connu, un avion ou un indicatif
+  const okHM = h => h === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(h), okStat = v => !isNaN(Date.parse(v.d + 'T00:00:00Z')) && v.d >= '2000-01-01' && okHM(v.hd) && okHM(v.ha) && 'ADLSRTV'.includes(v.sens || '?') && (v.sens || '').length === 1 && !!(v.reg || v.cs);
   function parseStatads(txt) {
-    const out = [];
+    const out = []; let bad = 0;
     for (const raw of txt.split(/\r?\n/)) { const c = raw.split(';'); if (c.length < 14 || !/^\d{4}-\d{2}-\d{2}$/.test(c[0])) continue;
-      out.push({ d: c[0], hd: c[1].slice(0, 5), reg: c[2].trim(), cs: c[3].trim(), comp: c[4].trim(), typ: c[5].trim(), mtow: c[6].trim(), from: c[7].trim(), to: c[8].trim(), ha: c[9].slice(0, 5), fr: c[10].trim(), com: c[11] === '1' ? 1 : 0, tag: +c[12] || 0, sens: c[13].trim() }); }
-    return out;
+      out.push({ d: c[0], hd: c[1].slice(0, 5), reg: c[2].trim(), cs: c[3].trim(), comp: c[4].trim(), typ: c[5].trim(), mtow: c[6].trim(), from: c[7].trim(), to: c[8].trim(), ha: c[9].slice(0, 5), fr: c[10].trim(), com: c[11] === '1' ? 1 : 0, tag: +c[12] || 0, sens: c[13].trim() }); if (!okStat(out[out.length - 1])) { out.pop(); bad++; } }
+    out.bad = bad; return out;
   }
   function toStatadsLine(v) {
     const t = s => s ? s + ':00' : '';
