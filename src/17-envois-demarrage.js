@@ -53,7 +53,10 @@ window.CABB = { replace(n) { S = n; try { localStorage.setItem(KEY, JSON.stringi
   document.addEventListener('drop', e => { if (!outside(e)) return; n = 0; ov().classList.remove('on'); if (e.target.closest && e.target.closest('#pvdrop')) return; e.preventDefault();
     const fs = files(e.dataTransfer); if (!fs.length) { const u = (e.dataTransfer.getData && (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'))) || ''; return toast(/^https?:/.test(u) ? 'Outlook a envoyé un lien et pas le fichier : télécharge la pièce jointe, puis glisse-la depuis la barre de téléchargements' : 'Aucun fichier reçu : enregistre la pièce jointe puis dépose-la, ou utilise « Importer un document »'); }
     const xl = fs.filter(f => /\.xlsx$/i.test(f.name)), docs = fs.filter(f => !/\.xlsx$/i.test(f.name));
-    if (xl.length) hrsIntercept(xl).then(rest => { if (!rest.length) return; if (window.parsePVxlsx) pvImportFiles(rest); else toast('Lecture des PV Excel indisponible ici'); });
+    if (xl.length) hrsIntercept(xl).then(async rest => { const vn = [], pv = [];
+      for (const f of rest) { let ok = false; try { ok = !!window.readXlsxRich && vnrIs(await readXlsxRich(await f.arrayBuffer())); } catch (er) { } (ok ? vn : pv).push(f); }
+      if (vn.length) { if ((location.hash || '') !== '#vols') location.hash = '#vols'; setTimeout(() => volsImportDocs(vn), 150); }
+      if (!pv.length) return; if (window.parsePVxlsx) pvImportFiles(pv); else toast('Lecture des PV Excel indisponible ici'); });
     if (docs.length) extIntercept(docs).then(rest => { if (!rest.length) return; if ((location.hash || '') !== '#vols') location.hash = '#vols'; setTimeout(() => volsImportDocs(rest), 150); }); }); })();
 // ---------- menu de gauche : réduit aux icônes (déplié au survol), ou épinglé déplié
 (() => { const pin = () => { let p = false; try { const v = localStorage.getItem('orca.navpin'); p = v === '1' || (v == null && innerWidth >= 1180); } catch (e) { } document.body.classList.add('nav-mini'); document.body.classList.toggle('nav-pinned', p); const b = document.getElementById('navpin'); if (b) { b.classList.toggle('on', p); b.title = b.ariaLabel = p ? 'Réduire le menu aux icônes' : 'Garder le menu déplié'; } };

@@ -13,7 +13,7 @@
       const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
       const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
       p += 46 + nl + el + cl;
-      if (!/^xl\/(workbook\.xml|sharedStrings\.xml|_rels\/workbook\.xml\.rels|worksheets\/sheet\d+\.xml)$/.test(name)) continue;
+      if (!/^xl\/(workbook\.xml|sharedStrings\.xml|styles\.xml|_rels\/workbook\.xml\.rels|worksheets\/sheet\d+\.xml)$/.test(name)) continue;
       const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), data = u8.subarray(start, start + csize);
       let bytes = data;
       if (method === 8) bytes = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
@@ -113,6 +113,39 @@
     return { iso, day, filled: !!filled, ctrls: ctrls.map(c => c.tri) };
   }
 
+  // lecture « riche » : texte sans les passages barrés + couleur de police de la cellule (rouge, bleu, gris), pour les fichiers où la mise en forme a un sens
+  const colCls = c => { if (!c) return '';
+    const rgb = (c.getAttribute('rgb') || '').toUpperCase().slice(-6), th = c.getAttribute('theme'), tint = +(c.getAttribute('tint') || 0);
+    if (rgb) { const r = parseInt(rgb.slice(0, 2), 16), g = parseInt(rgb.slice(2, 4), 16), b = parseInt(rgb.slice(4, 6), 16);
+      if (r > 180 && g < 90 && b < 90) return 'rouge'; if (b > 150 && r < 90) return 'bleu'; if (Math.abs(r - g) < 16 && Math.abs(g - b) < 16 && r > 70 && r < 200) return 'gris'; return ''; }
+    if ((th === '0' || th === '1') && tint < -0.2 || (th === '1' || th === '0') && tint > 0.3) return 'gris'; return ''; };
+  async function readRich(buf) {
+    const f = await unzip(buf), X = n => n ? [...n.childNodes].filter(x => x.nodeType === 1) : [];
+    const st = f['xl/styles.xml'] ? xml(f['xl/styles.xml']) : null;
+    const fonts = st ? X(st.getElementsByTagName('fonts')[0]).map(fn => ({ col: colCls(fn.getElementsByTagName('color')[0]), strike: !!fn.getElementsByTagName('strike')[0] && fn.getElementsByTagName('strike')[0].getAttribute('val') !== '0' })) : [];
+    const xfs = st ? X(st.getElementsByTagName('cellXfs')[0]).map(x => fonts[+x.getAttribute('fontId')] || {}) : [];
+    // texte riche : liste de morceaux { t, sk } ; sk = barré (true/false), ou null si le morceau suit la police de la cellule
+    const runs = si => { const R = [...si.getElementsByTagName('r')]; if (!R.length) return [{ t: [...si.getElementsByTagName('t')].map(t => t.textContent).join(''), sk: null }];
+      return R.map(r => { const pr = r.getElementsByTagName('rPr')[0], sk = pr ? pr.getElementsByTagName('strike')[0] : null; return { t: [...r.getElementsByTagName('t')].map(x => x.textContent).join(''), sk: pr ? !!sk && sk.getAttribute('val') !== '0' : null }; }); };
+    const keep = (R, base) => { let txt = '', cut = false; for (const x of R) { if (x.sk == null ? base : x.sk) { cut = true; continue; } txt += x.t; } return { txt, cut }; };
+    const ss = f['xl/sharedStrings.xml'] ? [...xml(f['xl/sharedStrings.xml']).getElementsByTagName('si')].map(runs) : [];
+    const rels = {}; for (const r of xml(f['xl/_rels/workbook.xml.rels']).getElementsByTagName('Relationship')) rels[r.getAttribute('Id')] = r.getAttribute('Target').replace(/^\/?(xl\/)?/, 'xl/');
+    const sheets = {};
+    for (const s of xml(f['xl/workbook.xml']).getElementsByTagName('sheet')) {
+      const path = rels[s.getAttribute('r:id') || s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')];
+      if (!f[path]) continue; const cells = {};
+      for (const c of xml(f[path]).getElementsByTagName('c')) {
+        const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], is = c.getElementsByTagName('is')[0], fo = xfs[+(c.getAttribute('s') || 0)] || {};
+        let val = null, cut = false;
+        if ((t === 's' && v) || (t === 'inlineStr' && is)) { const o = keep(t === 's' ? ss[+v.textContent] || [] : runs(is), !!fo.strike); val = o.txt; cut = o.cut; }
+        else if (t === 'str' && v) val = fo.strike ? '' : v.textContent; else if (t === 'b' && v) val = v.textContent === '1'; else if (v) val = +v.textContent;
+        if ((val !== null && val !== '') || fo.col) cells[c.getAttribute('r')] = { v: val === '' ? null : val, col: fo.col || '', cut };
+      }
+      sheets[s.getAttribute('name')] = cells;
+    }
+    return sheets;
+  }
+  window.readXlsxRich = readRich;
   window.readXlsxBook = readBook;   // lecture brute d'un classeur (feuilles → cellules), utilisée aussi par la comparaison des heures
   window.parsePVxlsx = async buf => {
     const sheets = await readBook(buf), out = [];

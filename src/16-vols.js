@@ -104,7 +104,7 @@ function viewVOLS() {
     return `<tr class="${k} ${v.prev ? 'todo' : 'done'}${late(v) ? ' late' : ''}${v === next ? ' next' : ''}${ck ? ' sel' : ''}" id="vr_${v.id}" data-vedit="${v.d}|${v.id}">
       <td class="dt mut c-dt">${vSel ? `<span class="vck${ck ? ' on' : ''}" aria-hidden="true">${ck ? '✓' : ''}</span>` : ''}${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</td>
       <td class="c-ty"><span class="vk ${k}">${isA(v) ? 'Arrivée' : v.sens === 'D' ? 'Départ' : esc(VSENS[v.sens] || v.sens)}</span></td>
-      <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.cs && v.reg && v.cs !== v.reg ? ` <span class="vreg">(${esc(v.reg)})</span>` : ''} <span class="vtyp">${esc(typ)}</span>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}${v.src === 'copie' && v.prev ? '<span class="vrec">recopié</span>' : ''}</td>
+      <td class="c-vol"><b>${esc(v.cs || v.reg || '—')}</b>${v.cs && v.reg && v.cs !== v.reg ? ` <span class="vreg">(${esc(v.reg)})</span>` : ''} <span class="vtyp">${esc(typ)}</span>${v.ponct ? ' <span class="mut">ponctuel</span>' : ''}${v.src === 'copie' && v.prev ? '<span class="vrec">recopié</span>' : ''}${v.note && v.prev ? `<span class="vrec" title="${esc(v.note)}">${esc(v.note)}</span>` : ''}</td>
       <td class="c-tr">${trajet(v)}</td>
       <td class="c-real">${v.prev
         ? `<form class="fc-real${vEnVol(v) ? ' air' : ''}" data-vreal="${v.d}|${v.id}">${vHors(v) && vEnVol(v) ? `<label class="vdl-l" for="ad_${v.id}">Arrivée</label><select id="ad_${v.id}" class="vdest" data-vdest="${v.id}">${vDestOpts(v)}</select>` : ''}<label class="sr" for="r_${v.id}">Heure réelle UTC</label><input id="r_${v.id}" inputmode="numeric" autocomplete="off" placeholder="${vEnVol(v) ? 'Heure' : 'hh:mm'}" maxlength="5" data-now="${nowLab(v)}" data-verb="${verb(v)}"><button type="submit" title="${verb(v)} : sans heure tapée, c'est l'heure actuelle UTC">${nowLab(v)}</button></form>${vEnVol(v) ? `<span class="air-t">${v.sens === 'T' ? "Dans l'espace" : 'En vol'} depuis ${v.hd}</span>` : late(v) ? '<span class="late-t">en retard</span>' : ''}`
@@ -193,7 +193,7 @@ function viewVOLS() {
   <section class="vsum">
     <div class="vs-l"><p><b>${done.length}</b> mouvement${done.length > 1 ? 's' : ''} réalisé${done.length > 1 ? 's' : ''} sur <b>${L.length}</b> prévu${L.length > 1 ? 's' : ''} ce jour${todo.length ? ` · <b>${todo.length}</b> encore à venir` : ''}</p><div class="vbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
       <div class="vcnt">${[['arr', 'Arrivées'], ['dep', 'Départs'], ['oth', 'Autres']].map(([k, l]) => { const all = L.filter(x => kind(x) === k); return k === 'oth' && !all.length ? '' : `<span><i class="d-${k}"></i>${l} <b>${all.filter(x => !x.prev).length}</b> / ${all.length}</span>`; }).join('')}</div></div>
-    <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Ajouter un vol</button><button type="button" data-vprog title="Programme des vols, planning des postes ou fichier STATADS (PDF ou CSV)">Importer un document</button><button type="button" data-vcopy title="Recopie comme prévus les vols Air Tahiti et Air Moana du même jour la semaine dernière (montre la liste avant)">Recopier les vols de J-7</button></div>
+    <div class="vs-r"><button type="button" class="pri big" data-vnew="">+ Ajouter un vol</button><button type="button" data-vprog title="Programme des vols, planning des postes, fichier STATADS ou vols non réguliers du BRIA (PDF, CSV ou Excel)">Importer un document</button><button type="button" data-vcopy title="Recopie comme prévus les vols Air Tahiti et Air Moana du même jour la semaine dernière (montre la liste avant)">Recopier les vols de J-7</button></div>
   </section>
   ${!L.length ? `<div class="vempty"><p><b>Aucun vol prévu ce jour.</b></p><p>Importe le programme des compagnies, ou ajoute un vol.</p></div>` : frise + selBar + table('À venir', vus, up.length, plus) + table('Réalisés', past) + selBot}
   ${(() => { const n = vCorbDay(vDate).length; return n ? `<p class="vcorbl"><button type="button" class="qk" data-vcorb>🗑 Vols supprimés ce jour (${n}) · restaurer</button></p>` : ''; })()}
@@ -231,7 +231,7 @@ function volsSetReal(dk, id, raw, dest) {
   if ((v.sens === 'L' || v.sens === 'T') && v.rd) { v.ha = t; if (v.hd && t < v.hd) v.da = E.addDays(v.d, 1); else delete v.da; delete v.prev; delete v.rd; v.by = S.user; v.at = stamp(); save(); render(); return toast(`${v.cs || v.reg} : ${v.sens === 'T' ? 'sorti' : 'atterri'} à ${t} UTC`); }
   const plan = vKey(v) ? Date.parse(v.d + 'T' + vKey(v) + ':00Z') : Date.parse((v.jour ? vUTCDate(v.jour, t) : v.d) + 'T' + t + ':00Z');   // vol sans heure : sa journée locale décide du jour UTC
   // jour UTC le plus proche de l'heure prévue (vol qui passe minuit UTC)
-  const d = [E.addDays(v.d, -1), v.d, E.addDays(v.d, 1)].sort((x, y) => Math.abs(Date.parse(x + 'T' + t + ':00Z') - plan) - Math.abs(Date.parse(y + 'T' + t + ':00Z') - plan))[0];
+  const d = !s ? vNowUTC().d : [E.addDays(v.d, -1), v.d, E.addDays(v.d, 1)].sort((x, y) => Math.abs(Date.parse(x + 'T' + t + ':00Z') - plan) - Math.abs(Date.parse(y + 'T' + t + ':00Z') - plan))[0];
   const gap = Math.round(Math.abs(Date.parse(d + 'T' + t + ':00Z') - plan) / 60000);
   if (gap > 180 && !volsSetReal.ok) return ask(`${t} UTC pour ${v.cs || v.reg} ?`, `C'est ${Math.floor(gap / 60)} h ${String(gap % 60).padStart(2, '0')} d'écart avec l'heure prévue (${vKey(v)} UTC). Vérifie qu'il s'agit bien de l'heure UTC.`, 'Confirmer', () => { volsSetReal.ok = 1; close(); volsSetReal(dk, id, raw); volsSetReal.ok = 0; });
   const hDep = vHorsDep(v); v.hp ||= vKey(v); if (v.sens === 'A' || (v.sens === 'R' && !hDep)) v.ha = t; else v.hd = t; if (v.sens === 'L' || v.sens === 'T' || hDep) { v.rd = 1; v.ha = ''; delete v.da; } else { delete v.prev; delete v.rd; } v.by = S.user; v.at = stamp();
@@ -258,7 +258,11 @@ document.addEventListener('click', e => { if (e.target.closest('[data-vnow="vf_h
 // (les cases se remplissent aussi toutes seules d'après l'avion : on relit la fiche après chaque action, pas seulement quand on touche aux détails)
 const vResMaj = () => { const r = document.getElementById('vf_res'), f = r && r.closest('form'); if (f && f.fr) r.textContent = vResume(f.comp.value.toUpperCase().trim(), f.fr.value, f.com.value, f.tag.value); };
 for (const ev of ['input', 'change', 'click', 'focusout']) document.addEventListener(ev, () => { if (document.getElementById('vf_res')) { setTimeout(vResMaj); setTimeout(vResMaj, 60); } });
-document.addEventListener('submit', e => { const f = e.target.closest('[data-vreal]'); if (!f) return; e.preventDefault(); const [d, id] = f.dataset.vreal.split('|'); volsSetReal(d, id, f.querySelector('input').value); });
+document.addEventListener('submit', e => { const f = e.target.closest('[data-vreal]'); if (!f) return; e.preventDefault(); const [d, id] = f.dataset.vreal.split('|'), val = f.querySelector('input').value;
+  // « Maintenant » (sans heure tapée) sur un vol prévu un autre jour qu'aujourd'hui : on demande confirmation
+  const v = (S.vols[d] || []).find(x => x.id === id), jour = v && vJour(v);
+  if (!val.trim() && v && jour !== todayISO()) return vNowAsk(v, jour, () => { volsSetReal.ok = true; try { volsSetReal(d, id, ''); } finally { volsSetReal.ok = false; } });
+  volsSetReal(d, id, val); });
 function volsListe() {
   const ms = vMonths(); if (!ms.includes(vMonth)) vMonth = ms[0] || todayISO().slice(0, 7);
   const all = volsOfMonth(vMonth), q = vFilt.q.trim().toUpperCase();
@@ -515,7 +519,7 @@ document.addEventListener('click', e => {
   const ed = e.target.closest('[data-vedit]'); if (ed) { const [d, id] = ed.dataset.vedit.split('|'), v = (S.vols[d] || []).find(x => x.id === id); if (v) volEdit(v); return; }
   const dl = e.target.closest('[data-vdel]'); if (dl) { const [d, id] = dl.dataset.vdel.split('|'); return ask('Supprimer ce mouvement ?', 'Il disparaît aussi des statistiques.', 'Supprimer', () => { const v = (S.vols[d] || []).find(x => x.id === id); S.vols[d] = (S.vols[d] || []).filter(x => x.id !== id); if (!S.vols[d].length) delete S.vols[d]; const lot = v ? vTrash([v]) : null; save(); close(); render(); if (lot) vUndoToast(`${v.cs || v.reg} supprimé`, lot); }); }
   const vn = e.target.closest('[data-vnow]'); if (vn) { const i = document.getElementById(vn.dataset.vnow); if (i) i.value = vNowUTC().t; return; }
-  if (e.target.closest('[data-vprog]')) { let i = document.getElementById('vprogf'); if (!i) { i = document.createElement('input'); i.type = 'file'; i.id = 'vprogf'; i.accept = '.pdf,.csv,.doc,.docx,.htm,.html,.mht,.mhtml'; i.multiple = true; i.hidden = true; document.body.append(i); } i.value = ''; return i.click(); }
+  if (e.target.closest('[data-vprog]')) { let i = document.getElementById('vprogf'); if (!i) { i = document.createElement('input'); i.type = 'file'; i.id = 'vprogf'; i.accept = '.pdf,.csv,.xlsx,.doc,.docx,.htm,.html,.mht,.mhtml'; i.multiple = true; i.hidden = true; document.body.append(i); } i.value = ''; return i.click(); }
   if (e.target.closest('[data-vcopy]')) return vCopyModal();
   if (e.target.closest('[data-vexp]')) { const q = vFilt.q.trim().toUpperCase(), L = volsOfMonth(vMonth).filter(v => (!vFilt.sens || v.sens === vFilt.sens) && (vFilt.com === '' || String(v.com ? 1 : 0) === vFilt.com) && (!q || [v.reg, v.cs, v.comp, v.typ, v.from, v.to].some(x => (x || '').toUpperCase().includes(q)))); return volsDownload(L, `vols_${OACI}_${vMonth}.csv`); }
   if (e.target.closest('[data-vbcsv]')) return volsDownload(volsOfMonth(vMonth), `vols_${OACI}_${vMonth}.csv`);
@@ -644,6 +648,7 @@ const vAround = v => vAllD(v.d).concat(vAllD(E.addDays(v.d, -1)), vAllD(E.addDay
 async function vAnalyse(f) {
   const r = { f, name: f.name, kind: null };
   try {
+    if (/\.xlsx$/i.test(f.name) && window.readXlsxRich) { const bk = await readXlsxRich(await f.arrayBuffer()); if (vnrIs(bk)) return vVnrRes(r, bk); return r; }
     if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
       const lib = await loadPdfJs(), doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise; let items = [], lines = [];
       for (let p = 1; p <= doc.numPages; p++) { const pg = await doc.getPage(p), H = pg.getViewport({ scale: 1 }).height, tc = await pg.getTextContent();
@@ -674,7 +679,7 @@ function vPostesRes(r, q) {
 function vProgApply(r) {
   let n = 0, nu = 0;
   for (const v of r.found) { const x = vAround(v).find(x => vNear(x, v));
-    if (!x) { const a = avion(v.reg) || {}; (S.vols[v.d] ||= []).push(vJ({ id: uid(), d: v.d, sens: v.sens, hd: v.hd, ha: v.ha, reg: v.reg, cs: v.cs, comp: v.comp || a.comp || '', typ: v.typ || a.typ || '', mtow: a.mtow || '', from: vAD(v.from), to: vAD(v.to), fr: a.fr || 'I', com: a.com == null ? 1 : a.com, tag: 0, prev: 1, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog', by: S.user, at: stamp() })); n++; }
+    if (!x) { const a = avion(v.reg) || {}; (S.vols[v.d] ||= []).push(vJ({ id: uid(), d: v.d, sens: v.sens, hd: v.hd, ha: v.ha, reg: v.reg, cs: v.cs, comp: v.comp || a.comp || '', typ: v.typ || a.typ || '', mtow: a.mtow || v.mtow || '', note: v.note || '', from: vAD(v.from), to: vAD(v.to), fr: a.fr || 'I', com: a.com == null ? 1 : a.com, tag: 0, prev: 1, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog', by: S.user, at: stamp() })); n++; }
     else if (x.prev && (x.hd !== v.hd || x.ha !== v.ha || (v.reg && x.reg !== v.reg))) { Object.assign(x, { hd: v.hd, ha: v.ha, hp: v.sens === 'A' ? v.ha : v.hd, src: 'prog' }); if (v.reg) x.reg = v.reg; nu++; } }
   return [n, nu];
 }
@@ -732,7 +737,7 @@ function vImpCard(r, i) {
     if (!r.chef && vStatN(r)) L.push([1, 's', 'réservé au chef CA : rien ne sera intégré']); }
   const sh = L.filter(x => x[0]), nothing = !r.fresh.length && !r.upd.length && !(r.dup || []).length;
   return `<div class="imf ok"><div class="imh"><span class="imb">Reconnu</span><b>${esc(r.name)}</b></div><p class="imt">${esc(r.label)}</p>
-    ${r.kind === 'prog' && !r.found.length ? `<p class="note">Aucun mouvement pour ${OACI} dans ce programme.</p>` : `<ul class="iml">${sh.map(x => `<li class="${x[1]}">${esc(x[2])}</li>`).join('')}</ul>${r.kind === 'prog' || (r.kind === 'stat' && r.chef) ? vImpList(r) : ''}`}${nothing && (r.kind !== 'prog' || r.found.length) ? '<p class="note">Tout est déjà dans ORCA : rien à intégrer.</p>' : ''}</div>`;
+    ${(r.warns || []).length ? `<ul class="iml">${r.warns.map(w => `<li class="u">⚠ ${esc(w)}</li>`).join('')}</ul>` : ''}${r.kind === 'prog' && !r.found.length ? `<p class="note">Aucun mouvement pour ${OACI} dans ce programme.</p>` : `<ul class="iml">${sh.map(x => `<li class="${x[1]}">${esc(x[2])}</li>`).join('')}</ul>${r.kind === 'prog' || (r.kind === 'stat' && r.chef) ? vImpList(r) : ''}`}${nothing && (r.kind !== 'prog' || r.found.length) ? '<p class="note">Tout est déjà dans ORCA : rien à intégrer.</p>' : ''}</div>`;
 }
 async function volsImportDocs(files) {
   if (!files || !files.length) return; toast('Lecture du document…');
@@ -966,3 +971,56 @@ function medVolGap(dLoc, tot) {
   return { vol: F(dep), ldg: arr != null && Math.abs(arr - t) <= 2 };
 }
 const medGapTxt = (tot, g) => `TOT ${tot} sur le PV, départ ${g.vol} dans la liste des vols${g.ldg ? ` (${tot} y est l'heure d'atterrissage)` : ''} : à vérifier`;
+
+// ---------- « Vols non réguliers » du BRIA (Excel, onglet Data) → vols prévus de la plateforme
+// une ligne = un avion ; la case remarque porte « NTTB 27 dec 17h40 / 02 jan 8h30 » (arrivée / départ, heure locale) ; texte barré = annulé, ignoré
+// provenance : NTAA si la colonne « ETD NTAA » a une heure, sinon la colonne « From » ; destination : NTAA si « ETA NTAA » a une heure, sinon « To »
+const VNR_MOIS = { jan: 1, fev: 2, fév: 2, mar: 3, avr: 4, mai: 5, jun: 6, juin: 6, jui: 7, juil: 7, aou: 8, aoû: 8, aout: 8, août: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12, déc: 12 };
+const vnrIs = book => { const d = book && book.Data; return !!d && /USAGER/i.test(String((d.A2 || {}).v || '')) && /IMMAT/i.test(String((d.B2 || {}).v || '')); };
+function vnrParse(book) {
+  const D = book.Data, out = [], warns = [], cell = (c, r) => D[c + r] || {}, txt = (c, r) => String(cell(c, r).v == null ? '' : cell(c, r).v).trim();
+  const lines = s => s.split(/\n/).map(x => x.trim()).filter(Boolean), serial = n => typeof n === 'number' && n > 30000 ? new Date(Math.round((n - 25569) * 86400000)) : null;
+  const rows = [...new Set(Object.keys(D).map(k => +k.replace(/^[A-Z]+/, '')))].filter(r => r >= 3).sort((a, b) => a - b);
+  for (const r of rows) {
+    const B = lines(txt('B', r)); if (!B.length) continue;
+    const rem = txt('H', r).replace(/\s+/g, ' '), code = OACI, i = rem.toUpperCase().indexOf(code); if (i < 0) continue;
+    const reg = B[0].replace(/[\s-]/g, '').toUpperCase(), cs2 = (B[1] || '').replace(/\s/g, '').toUpperCase(), cs = /^[A-Z]{2,3}\d{1,4}[A-Z]?$/.test(cs2) ? cs2 : reg;
+    const nm = reg + (cs !== reg ? ' / ' + cs : '');
+    if (/ANNUL|REPORT/i.test(rem)) { warns.push(`${nm} : vol annulé ou reporté d'après le BRIA, ignoré`); continue; }
+    const m = new RegExp(code + '\\s*:?\\s*(\\d{1,2})\\s*([a-zéûô]+)\\.?\\s*(\\d{1,2})\\s*[h:]\\s*(\\d{2})(?:\\s*[\\/-]\\s*(?:(\\d{1,2})\\s*([a-zéûô]+)\\.?\\s*)?(\\d{1,2})\\s*[h:]\\s*(\\d{2}))?', 'i').exec(rem.slice(i));
+    if (!m) { warns.push(`${nm} : passage à ${code} sans date ni heure lisible (« ${rem.slice(i, i + 50)} »), à saisir à la main`); continue; }
+    const ref = serial(cell('D', r).v) || serial(cell('J', r).v) || new Date(), ry = ref.getUTCFullYear(), rm = ref.getUTCMonth() + 1;
+    const when = (dd, mo, h, mi) => { const M = VNR_MOIS[String(mo || '').toLowerCase()] || VNR_MOIS[String(mo || '').toLowerCase().slice(0, 3)]; if (!M) return null;
+      const y = M < rm - 6 ? ry + 1 : M > rm + 6 ? ry - 1 : ry, t = Date.UTC(y, M - 1, +dd, +h, +mi) - SITE.utcOff * 3600000, z = new Date(t).toISOString();
+      return { d: z.slice(0, 10), hm: z.slice(11, 16), t }; };
+    const arr = when(m[1], m[2], m[3], m[4]), dep = m[7] ? when(m[5] || m[1], m[6] || m[2], m[7], m[8]) : null;
+    if (!arr) { warns.push(`${nm} : mois illisible dans « ${rem.slice(i, i + 40)} »`); continue; }
+    const C = lines(txt('C', r)), F = lines(txt('F', r)), L = lines(txt('L', r)), a = avion(reg) || {};
+    const typB = (C[0] || '').toUpperCase(), typ = a.typ || typB.replace(/\s/g, ''), mtow = a.mtow || (C[1] || '').replace(',', '.').replace(/[^\d.]/g, '');
+    const from = txt('G', r) ? 'NTAA' : (F[0] || '').toUpperCase(), to = txt('I', r) ? 'NTAA' : (L[0] || '').toUpperCase();
+    const col = cell('A', r).col || cell('B', r).col, extra = lines(txt('H', r)).filter(x => !x.toUpperCase().includes(code) && !/^(DCT|\d)/i.test(x));
+    const note = [col === 'rouge' ? '⚠ point bloquant (BRIA)' : '', ...extra].filter(Boolean).join(' · ');
+    if (!a.typ && typB) warns.push(`${nm} : avion inconnu d'ORCA, type « ${typB} » repris du BRIA, à vérifier`);
+    if (col === 'rouge') warns.push(`${nm} : en rouge dans le fichier du BRIA (point bloquant, à vérifier)`);
+    const base = { reg, cs, typ, mtow, comp: a.comp || '', note, usager: txt('A', r) };
+    out.push(Object.assign({ sens: 'A', d: arr.d, ha: arr.hm, hd: '', from, to: OACI, _t: arr.t }, base));
+    if (dep) out.push(Object.assign({ sens: 'D', d: dep.d, hd: dep.hm, ha: '', from: OACI, to, _t: dep.t }, base));
+  }
+  return { out, warns };
+}
+function vVnrRes(r, book) {
+  const { out, warns } = vnrParse(book), now = Date.now(), same = x => v => (x.reg && v.reg && x.reg.toUpperCase() === v.reg.toUpperCase() || x.cs === v.cs) && x.sens === v.sens && Math.abs(vAt(x) - v._t) < 3 * 3600000;
+  const fut = [], past = [];
+  for (const v of out) (v._t >= now - 3600000 ? fut : past).push(v);
+  for (const v of past) if (!vAround(v).some(x => same(x)(v))) warns.push(`${v.cs} : ${v.sens === 'A' ? 'arrivée' : 'départ'} du ${vDm(v.d)} déjà passé et absent d'ORCA (rien n'est ajouté)`);
+  // un vol déjà enregistré ou prévu (même avion, même sens, à 3 h près) n'est pas recréé
+  const p = { vols: fut.filter(v => !vAround(v).some(x => !x.prev && same(x)(v))), cie: 'vols non réguliers (BRIA)', date: todayISO() };
+  const res = vProgRes(r, p); res.label = `Vols non réguliers du BRIA · ${vPl(out.length / 1 | 0, 'mouvement')} pour ${OACI}, dont ${fut.length} à venir`; res.warns = warns; res.same = res.same.concat(fut.filter(v => !p.vols.includes(v)));
+  return res;
+}
+
+// « Maintenant » sur un vol d'un autre jour que celui d'aujourd'hui : confirmation avant d'enregistrer l'heure actuelle
+function vNowAsk(v, jour, go) {
+  const what = (v.sens === 'A' || v.sens === 'R') ? 'l\'arrivée' : v.sens === 'D' ? 'le départ' : 'le mouvement';
+  ask('Ce vol n\'est pas prévu aujourd\'hui', `${v.cs || v.reg || 'Ce vol'} est prévu le ${longDate(jour)}, pas aujourd'hui. Enregistrer quand même ${what} maintenant, à ${vNowUTC().t} UTC ?`, 'Oui, enregistrer maintenant', () => { close(); go(); });
+}
