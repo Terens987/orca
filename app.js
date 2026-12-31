@@ -4761,6 +4761,8 @@ tr.insp td.k span,tr.ext td.k span{background:#e3f0f5;color:#174f63}tr.rel td.k 
 .d{color:#555;font-size:9pt;margin-top:2px}.ob{color:#1f3a5f;font-size:9pt;margin-top:2px;font-style:italic}tr.night td{background:#1f3a5f;color:#fff;font-weight:bold;font-size:9pt;padding:4px 8px}
 h4{font-size:10.5pt;color:#1f3a5f;margin:14px 0 6px}.vcs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.vc{display:flex;gap:10px;border:1px solid #d5dde8;border-radius:5px;padding:7px 10px;break-inside:avoid}
 .tri{font-weight:bold;padding:2px 7px;border-radius:3px;height:fit-content;background:#e3ecf6}.vc em{color:#b3261e;font-style:normal;font-weight:bold;font-size:8pt}`;
+// mots qui signalent une panne ou un défaut dans un commentaire d'inspection
+const PVH_PANNE = /\b(HS|hors service|d[ée]faut|panne|cass[ée]|endommag|fissur|ne fonctionne|[àa] changer|[àa] remplacer|FOD|ampoule|grill[ée])/i;
 const PVH_J = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'], PVH_JC = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 const pvhH = m => D(m);
 // lignes du PV telles qu'affichées dans l'application (mêmes lignes, même ordre), avec libellé et détail séparés
@@ -4789,13 +4791,16 @@ function pvhFaits(dt) {
   for (const e of d.events || []) { if (!e.text || sinceRoutine(e.text) || /^\s*(appel du bria|infos? à|tot\b)/i.test(e.text)) continue;
     const k = e.time || ''; if (seen[k] && seen[k].text.length >= e.text.length) continue; seen[k] = e; }
   for (const e of Object.values(seen)) tec.push({ dt, t: e.time || '', text: e.text.trim() });
+  // panne ou défaut noté seulement dans le commentaire d'une inspection de piste (ex. « FAE 11 toujours en défaut », « 1 PAPI 11 HS »)
+  for (const [k, lab] of [['im', 'Inspection du matin'], ['ia', 'Inspection de l\'après-midi']]) { const i = (d.insp || {})[k], c = String((i && i.comment) || '').trim();
+    if (c && PVH_PANNE.test(c)) tec.push({ dt, t: i.time || '', text: `${lab} : ${c}`, chip: c }); }
   tec.sort((a, b) => a.t.localeCompare(b.t));
   return { ext, meds, tec };
 }
 function pvhResume(days, num) {
   const F2 = dt => `${PVH_JC[days.indexOf(dt)]} ${+dt.slice(8)}`, all = days.map(pvhFaits);
   const ext = all.flatMap(x => x.ext), meds = all.flatMap(x => x.meds), tec = all.flatMap(x => x.tec), totExt = ext.reduce((t, x) => t + (x.b - x.a), 0);
-  const cases = days.map((dt, i) => { const f = all[i], chips = [...f.tec.map(t => `<span class="c t">${esc(t.t ? t.t + ' ' : '')}${esc(t.text.slice(0, 28))}${t.text.length > 28 ? '…' : ''}</span>`),
+  const cases = days.map((dt, i) => { const f = all[i], chips = [...f.tec.map(t => { const x = t.chip || t.text; return `<span class="c t">${esc(t.t ? t.t + ' ' : '')}${esc(x.slice(0, 28))}${x.length > 28 ? '…' : ''}</span>`; }),
     ...f.ext.map(x => `<span class="c e">${esc(x.what)} ${esc(x.vol)}</span>`), ...f.meds.map(m => `<span class="c m">MEDEVAC ${esc(m.ind)}</span>`)];
     return `<div class="day${chips.length ? '' : ' calm'}"><h3>${PVH_JC[i]} <span>${+dt.slice(8)}</span></h3>${chips.join('') || '<i>RAS</i>'}</div>`; }).join('');
   const medH = meds.map(m => `<div class="card med"><h2>MEDEVAC hors horaires ATS · ${esc(m.ind)} <small>${PVH_J[days.indexOf(m.dt)].toLowerCase()} ${+m.dt.slice(8)}</small></h2>
