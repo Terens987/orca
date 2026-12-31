@@ -206,7 +206,7 @@ document.addEventListener('click', e => {
     if (act === 'newmed') return editMED();
     if (act === 'newsup') return editSUP();
     if (act === 'newins') return editINS();
-    if (act === 'xport') { if (typeof exportWeekXlsx !== 'function') return toast('Export indisponible'); try { const n = exportWeekXlsx(date); toast('Fichier prêt : ' + n); } catch (err) { console.error(err); toast('Export impossible : ' + err.message); } return; }
+    if (act === 'xport') { if (typeof exportWeekPdf !== 'function') return toast('Export indisponible'); try { const n = exportWeekPdf(date); if (n) toast('PV de la semaine ouvert : « Enregistrer en PDF » sous ' + n); } catch (err) { console.error(err); toast('Export impossible : ' + err.message); } return; }
     if (act === 'close') { const d = day(); if (d.closed && !isChef()) return toast('Réouverture réservée au chef CA'); log(d, 'pv', d.closed ? 'Réouverture du PV' : 'Clôture du PV', '', S.user); d.closed = !d.closed; save(); return render(); }
     if (act === 'ref') return loadRef();
     if (act === 'copytds') return copyTDS();
@@ -221,10 +221,10 @@ document.addEventListener('click', e => {
   const l = e.target.closest('[data-lundi]'); if (l) return editLundi(+l.dataset.lundi);
   const ps = e.target.closest('[data-pvs]'); if (ps) { if (locked()) return; const d = day(), act = ps.dataset.pvs;
     if (act === 'undo') { log(d, 'lundi', 'PV S-1 envoyé', 'oui', 'annulé'); delete d.pvSent; save(); return render(); }
-    if (typeof exportWeekXlsx !== 'function') return toast('Export indisponible');
-    let file = ''; try { file = exportWeekXlsx(E.addDays(date, -7)); } catch (err) { console.error(err); return toast('Export impossible : ' + err.message); }
+    if (typeof exportWeekPdf !== 'function') return toast('Export indisponible');
+    let file = ''; try { file = exportWeekPdf(E.addDays(date, -7)); } catch (err) { console.error(err); return toast('Export impossible : ' + err.message); }
     if (act === 'go') { d.pvSent = { time: nowHM(), by: S.user, file }; log(d, 'lundi', 'PV S-1 envoyé', '', file); save(); render(); }
-    toast('Fichier prêt : ' + file + ' · à joindre au mail pour la subdivision'); return; }
+    toast('PV de la semaine ouvert : « Enregistrer en PDF » sous ' + file + ', puis le joindre au mail pour la subdivision'); return; }
   const dc = e.target.closest('[data-dca]'); if (dc) { const [k, y, t] = dc.dataset.dca.split('|'); if (k === 'copy') { const ta = $('#dcatxt'); ta.select(); try { navigator.clipboard ? navigator.clipboard.writeText(ta.value).then(() => toast('Texte copié'), () => { document.execCommand('copy'); toast('Texte copié'); }) : (document.execCommand('copy'), toast('Texte copié')); } catch (err) { toast('Sélectionne le texte et fais Ctrl+C'); } return; } return dcaPrint(y, t); }
   const dx = e.target.closest('[data-dgx]'); if (dx) { const [f0, t0] = dx.dataset.dgx.split('|'); if (typeof exportDerogXlsx !== 'function') return toast('Export indisponible'); try { toast('Fichier prêt : ' + exportDerogXlsx(derogs(f0, t0), f0, t0)); } catch (err) { toast('Export impossible : ' + err.message); } return; }
   const gp = e.target.closest('[data-gopv]'); if (gp) { if (gp.closest('#ov')) close(); date = gp.dataset.gopv; if (view() !== 'pv') location.hash = 'pv'; render(); window.scrollTo(0, 0); return; }

@@ -11,16 +11,16 @@ function viewEXP() {
   const ws = pvWeeks(), late = ws.filter(w => !w.sent), done = ws.filter(w => w.sent);
   const line = w => `<div class="expr ${w.sent ? 'ok' : 'todo'}"><div><b>${w.num}</b> <span class="note">semaine du ${shortDate(w.mon)} au ${shortDate(E.addDays(w.mon, 6))}</span></div>
     <div class="note">${w.sent ? `✓ Envoyé le ${shortDate(w.next)}${w.sent.time ? ' à ' + esc(w.sent.time) : ''}${w.sent.by ? ' par ' + esc(w.sent.by) : ''}` : 'Pas encore envoyé'}</div>
-    <div class="acts"><button type="button" data-expx="${w.mon}">Télécharger (Excel)</button>${isChef() ? `<button type="button" class="${w.sent ? 'ghost' : 'pri'}" data-exps="${w.mon}">${w.sent ? 'Annuler l\'envoi' : 'Marquer envoyé'}</button>` : ''}</div></div>`;
+    <div class="acts"><button type="button" data-expx="${w.mon}">Ouvrir le PDF</button>${isChef() ? `<button type="button" class="${w.sent ? 'ghost' : 'pri'}" data-exps="${w.mon}">${w.sent ? 'Annuler l\'envoi' : 'Marquer envoyé'}</button>` : ''}</div></div>`;
   return `<div class="top"><h1>Envois aux subdivisions</h1></div>
-  <div class="box"><h2>PV de la semaine</h2><p class="note">Chaque lundi, le PV de la semaine précédente part en Excel à la subdivision. Le contrôleur du lundi peut aussi l'envoyer depuis le PV du jour.</p>
+  <div class="box"><h2>PV de la semaine</h2><p class="note">Chaque lundi, le PV de la semaine précédente part en PDF à la subdivision (résumé, puis le PV de chaque jour). Le contrôleur du lundi peut aussi l'envoyer depuis le PV du jour.</p>
   <div class="expl">${late.length ? late.map(line).join('') : '<p class="expok">✓ Tout est envoyé</p>'}</div>
   ${done.length ? `<details class="expd"><summary>Déjà envoyés <span class="note">${done.length} sur les ${ws.length} dernières semaines</span></summary><div class="expl">${done.map(line).join('')}</div></details>` : ''}</div>
   ${licAll() ? rapportsHTML() : ''}
 `;
 }
 document.addEventListener('click', e => {
-  const x = e.target.closest('[data-expx]'); if (x) { if (window.exportWeekXlsx) window.exportWeekXlsx(x.dataset.expx); return; }
+  const x = e.target.closest('[data-expx]'); if (x) { exportWeekPdf(x.dataset.expx); return; }
   const s = e.target.closest('[data-exps]'); if (s && isChef()) { const w = pvWeeks().find(v => v.mon === s.dataset.exps); if (!w) return; const d = day(w.next);
     if (d.pvSent) { delete d.pvSent; log(d, 'lundi', 'PV S-1 envoyé', 'oui', 'annulé'); } else { d.pvSent = { time: nowHM(), by: S.user, file: w.num }; log(d, 'lundi', 'PV S-1 envoyé', '', w.num + ' (Envois subdivisions)'); }
     save(); render(); }
