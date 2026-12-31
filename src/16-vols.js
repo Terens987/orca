@@ -632,7 +632,8 @@ function volsBilanPrint(ym) {
 }
 // ---------- programme du BRIA (PDF) ou CSV de programme → vols prévus
 let pdfReady = null;
-const loadPdfJs = () => pdfReady ||= new Promise((res, rej) => { if (window.pdfjsLib) return res(window.pdfjsLib); const s = document.createElement('script'); s.src = 'lib/pdf.min.js'; s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js'; res(window.pdfjsLib); }; s.onerror = () => { pdfReady = null; rej(new Error('pdf')); }; document.head.append(s); });
+// pdf.js 4 (version corrigée de la faille CVE-2024-4367), chargé seulement quand un PDF est ouvert
+const loadPdfJs = () => pdfReady ||= import('./lib/pdf.min.mjs?v=' + (window.ORCA_V || 0)).then(m => { m.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.mjs?v=' + (window.ORCA_V || 0); return m; }).catch(e => { pdfReady = null; throw new Error('pdf'); });
 // poste de stationnement d'un vol, d'après le dernier planning d'affectation importé (facultatif, ne crée aucun vol)
 function posteOf(v) { if (v.poste) return v.poste; const m = (S.postes || {})[vJour(v)]; if (!m) return '';
   const num = (v.cs || '').replace(/^[A-Z]+/, '').replace(/^0+/, ''); return m[v.reg] || m[num] || m[v.cs] || ''; }

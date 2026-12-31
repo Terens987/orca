@@ -26,7 +26,7 @@ async def main():
         assert await pg.evaluate("fetch('https://example.org/').then(()=>'ouvert').catch(()=>'bloque')") == 'bloque'
         import io; from reportlab.pdfgen import canvas; import base64
         f = io.BytesIO(); c = canvas.Canvas(f); c.drawString(50, 700, 'VT923 NTAA NTTB'); c.save()
-        t = await pg.evaluate("""async b=>{await new Promise((r,j)=>{const s=document.createElement('script');s.src='lib/pdf.min.js';s.onload=r;s.onerror=j;document.head.append(s)});pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';const d=await pdfjsLib.getDocument({data:Uint8Array.from(atob(b),c=>c.charCodeAt(0)),isEvalSupported:false}).promise;return (await (await d.getPage(1)).getTextContent()).items.map(i=>i.str).join('')}""", base64.b64encode(f.getvalue()).decode())
+        t = await pg.evaluate("""async b=>{const pdfjsLib=await import('./lib/pdf.min.mjs');pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.mjs';const d=await pdfjsLib.getDocument({data:Uint8Array.from(atob(b),c=>c.charCodeAt(0)),isEvalSupported:false}).promise;return (await (await d.getPage(1)).getTextContent()).items.map(i=>i.str).join('')}""", base64.b64encode(f.getvalue()).decode())
         assert 'VT923' in t
         autres = [x for x in csp if 'example.org' not in x]; assert not autres, autres
         assert not errs, errs; print('poste partagé et protection de la page OK'); await b.close()
