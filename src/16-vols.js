@@ -786,7 +786,7 @@ function volsPvHint(dt, r) {
   if (!L.length && !P) return '';
   const lm = v => ((vMin(vKey(v)) + SITE.utcOff * 60) % 1440 + 1440) % 1440;
   const sorted = L.slice().sort((a, b) => lm(a) - lm(b)), first = sorted[0], last = sorted.at(-1), warn = [];
-  if (last && r && r.closeInitial != null && lm(last) > r.closeInitial && !r.mainExt) warn.push(`${esc(last.cs || last.reg)} ${last.sens === 'A' ? 'arrivé' : 'parti'} à ${F(lm(last))} LT, après la fermeture prévue (${F(r.closeInitial)}) : extension à saisir ?`);
+  if (last && r && r.closeInitial != null && lm(last) > r.closeInitial && !r.mainExt && !(r.closeFinal != null && (r.medOrdered || []).length && lm(last) <= r.closeFinal)) warn.push(`${esc(last.cs || last.reg)} ${last.sens === 'A' ? 'arrivé' : 'parti'} à ${F(lm(last))} LT, après la fermeture prévue (${F(r.closeInitial)}) : extension à saisir ?`);
   if (first && r && r.tdsStart != null && lm(first) < r.tdsStart && !r.mainOuv) warn.push(`${esc(first.cs || first.reg)} ${first.sens === 'A' ? 'arrivé' : 'parti'} à ${F(lm(first))} LT, avant l'ouverture prévue (${F(r.tdsStart)}) : ouverture anticipée à saisir ?`);
   return `<div class="pvvols${warn.length ? ' warn' : ''}"><a href="#vols" data-vgo="${dt}">✈ <b>${L.filter(v => v.sens === 'A').length}</b> arrivée(s) · <b>${L.filter(v => v.sens === 'D').length}</b> départ(s)${last ? ` · dernier mouvement ${F(lm(last))} LT` : ''}${P ? ` · <span class="hc-todo">${P} encore prévu(s)</span>` : ''}</a>${warn.map(w => `<div class="pvvw">⚠ ${w} <button type="button" data-a="newext">Saisir</button></div>`).join('')}</div>`;
 }
@@ -953,3 +953,16 @@ function vShipQ(on) { for (const [inp, k, lab] of [['vf_x', 'd', 'départ'], ['v
   q.hidden = !show; q.querySelectorAll('input').forEach(r => { r.checked = r.value === hv.value; }); } }
 // n° de vol rempli tout seul avec l'immatriculation : un clic dans la case le sélectionne en entier, pour pouvoir taper le vrai numéro directement
 document.addEventListener('click', e => { const i = e.target; if (i.id !== 'vf_c') return; const r = document.getElementById('vf_r'); if (r && i.value && i.value.replace(/[^A-Z0-9]/gi, '').toUpperCase() === r.value.replace(/[^A-Z0-9]/gi, '').toUpperCase()) i.select(); });
+
+// ---------- MEDEVAC : écart entre l'heure de décollage (TOT) de la fiche et le départ EVA/EVAH de la liste des vols
+// renvoie null si tout colle ou si les vols ne disent rien ; sinon { vol: 'HH:MM' (départ dans les vols), ldg: vrai si l'heure de la fiche est celle d'une arrivée }
+function medVolGap(dLoc, tot) {
+  const t = vMin(tot); if (t == null || typeof volsOfDay !== 'function') return null;
+  const lm = v => ((vMin(vKey(v)) + SITE.utcOff * 60) % 1440 + 1440) % 1440;
+  const L = volsOfDay(dLoc).filter(v => !v.prev && vKey(v) && /^EVA/i.test(v.cs || ''));
+  const near = (arr) => arr.map(lm).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
+  const dep = near(L.filter(v => v.sens === 'D')); if (dep == null || Math.abs(dep - t) <= 5) return null;
+  const arr = near(L.filter(v => v.sens === 'A'));
+  return { vol: F(dep), ldg: arr != null && Math.abs(arr - t) <= 2 };
+}
+const medGapTxt = (tot, g) => `TOT ${tot} sur le PV, départ ${g.vol} dans la liste des vols${g.ldg ? ` (${tot} y est l'heure d'atterrissage)` : ''} : à vérifier`;

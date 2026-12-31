@@ -452,3 +452,8 @@ body.nd:has(#ov) .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}
 .pvx{display:flex;flex-direction:column;gap:10px}.pvx section{background:var(--soft);border-radius:20px;padding:14px 18px}.pvx section.off{background:none;padding:4px 18px}.pvxh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.pvxh b{min-width:84px}.pvxh em{margin-left:auto;font-style:normal;font-size:13px;color:var(--mut)}
 .pvx ul{list-style:none;margin:10px 0 0;padding:0}.pvx li{padding:3px 0;font-size:14px;overflow-wrap:anywhere}.nd .dlg .pvx label{display:flex;gap:12px;align-items:flex-start;font-size:14px;font-weight:500;color:var(--ink);margin:0;cursor:pointer}.pvx label input{flex:none;margin:0}.pvx label span{padding-top:2px}.pvx small{display:block;color:light-dark(#8a4b00,#ffc266);font-size:12.5px}
 .pvx details{margin-top:8px;font-size:13px;color:var(--mut)}.pvx summary{cursor:pointer}
+.pvx li small.pvwarn{color:var(--warn,#b45309);font-weight:600}
+.pvalert{display:flex;gap:16px;align-items:flex-start;background:light-dark(#fdecea,#3a1714);border:2px solid #d93025;border-radius:22px;padding:16px 20px;margin:0 0 16px;color:light-dark(#5c120d,#ffd9d4)}
+.pvalert .pva-i{flex:none;width:40px;height:40px;border-radius:50%;background:#d93025;color:#fff;font:800 24px/40px system-ui;text-align:center}
+.pvalert b{font-size:17px}.pvalert p{margin:4px 0 10px;font-size:15px;line-height:1.4}.pvalert p b{font-size:15px}
+.pvalert .pva-b{display:flex;gap:8px;flex-wrap:wrap}.pvalert .pva-b button.pri{background:#d93025;color:#fff;border-color:#d93025}

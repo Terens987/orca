@@ -288,7 +288,11 @@ function viewPV() {
     if ((x.kind === 'med' || x.kind === 'medfin') && !nightShown) { nightShown = true; pre = `<div class="tlnight">Hors horaires ATS · nuit du ${shortDate(date)} au ${shortDate(E.addDays(date, 1))}</div>`; }
     return pre + rowHTML(x, d, r);
   }).join('');
-  return head + sinceBox() + hero + warns + vols + `<div class="pvcols"><div class="box pvj"><h2>Journal</h2><div class="tl">${items}</div></div><div class="pvc2">${acts}${team}</div></div>`;
+  const medAl = ((S.days[date] || {}).med || []).map(m => ({ m, g: m.tot && typeof medVolGap === 'function' ? medVolGap(date, m.tot) : null })).filter(o => o.g)
+    .map(({ m, g }) => `<div class="pvalert" role="alert"><div class="pva-i" aria-hidden="true">!</div><div class="pva-c"><b>Attention : heure de décollage à vérifier</b>
+      <p>MEDEVAC ${esc(m.ind || '')} : TOT <b>${esc(m.tot)}</b> sur le PV, mais départ <b>${g.vol}</b> dans la liste des vols${g.ldg ? ` (${esc(m.tot)} y est l'heure d'atterrissage)` : ''}. La fermeture ATS et les heures dépendent de cette heure.</p>
+      <div class="pva-b"><button type="button" class="pri" data-medtot="${m.id}|${g.vol}">Prendre ${g.vol}</button><button type="button" data-emed="${m.id}">Ouvrir la fiche</button></div></div></div>`).join('');
+  return head + medAl + sinceBox() + hero + warns + vols + `<div class="pvcols"><div class="box pvj"><h2>Journal</h2><div class="tl">${items}</div></div><div class="pvc2">${acts}${team}</div></div>`;
 }
 
 function srcTds() {
@@ -369,6 +373,7 @@ function rowHTML(x, d, r) {
     if (x.pending && x.step === 'info') det = `<div class="det todo">À compléter : heure des infos transmises${x.med.sslia ? '' : ', niveau SSLIA'}${x.med.lastInsp ? '' : ', dernière inspection de piste'} · toucher pour renseigner</div>`;
     if (x.pending && x.step === 'tot') det = `<div class="det todo">À compléter : heure du décollage (TOT) · la fermeture ATS finale sera calculée à TOT + 15 min</div>`;
     if (!x.pending && x.step === 'info' && (!x.med.sslia || !x.med.lastInsp)) det = `<div class="det todo">À compléter :${x.med.sslia ? '' : ' niveau SSLIA'}${!x.med.sslia && !x.med.lastInsp ? ',' : ''}${x.med.lastInsp ? '' : ' dernière inspection de piste'}</div>`;
+    if (!x.pending && x.step === 'tot' && x.med.tot && typeof medVolGap === 'function') { const g = medVolGap(date, x.med.tot); if (g) det = `<div class="det todo">⚠ ${esc(medGapTxt(x.med.tot, g))} <button type="button" class="qk" data-medtot="${x.med.id}|${g.vol}">Prendre ${g.vol}</button></div>`; }
     if (x.step === 'fin') det = `<div class="det">TOT ${F(x.med.totMin)} + 15 min · travail supplémentaire <b>${D(x.med.extra)}</b></div>`;
   }
   const todo = (x.kind === 'insp' && !x.insp.time) || !!x.pending, dot = x.kind === 'rel' ? `style="background:${color(x.rel.to)}"` : '';
@@ -518,7 +523,7 @@ async function pvImportFiles(files) {
     plan.push(Object.assign({ r, skip }, skip ? { ops: [], kept: [] } : pvOps(x, r.day, r.iso)));
   }
   const todo = plan.filter(p => p.ops.length), nb = todo.reduce((n, p) => n + p.ops.length, 0);
-  const line = (p, i, o, k) => `<li><label><input type="checkbox" data-pvop="${i}|${k}" ${o.sim ? '' : 'checked'}><span>${esc(o.txt)}${o.sim ? `<small>Ressemble à une ligne déjà dans ORCA : « ${esc(o.sim)} »</small>` : ''}</span></label></li>`;
+  const line = (p, i, o, k) => `<li><label><input type="checkbox" data-pvop="${i}|${k}" ${o.sim || o.off ? '' : 'checked'}><span>${esc(o.txt)}${o.sim ? `<small>Ressemble à une ligne déjà dans ORCA : « ${esc(o.sim)} »</small>` : ''}${o.warn ? `<small class="pvwarn">⚠ ${esc(o.warn)}</small>` : ''}</span></label></li>`;
   modal('Intégrer le PV Excel', `<div class="pvx">${plan.map((p, i) => `<section class="${p.ops.length ? '' : 'off'}"><div class="pvxh"><b>${DJ[dow(p.r.iso)]} ${shortDate(p.r.iso)}</b><span>${p.r.ctrls.map(t => triTag(t)).join(' ')}</span><em>${p.skip || (p.ops.length ? p.ops.length + (p.ops.length > 1 ? ' ajouts' : ' ajout') : 'rien à ajouter')}</em></div>
       ${p.ops.length ? `<ul>${p.ops.map((o, k) => line(p, i, o, k)).join('')}</ul>` : ''}${p.kept.length ? `<details><summary>${p.kept.length > 1 ? p.kept.length + ' différences' : '1 différence'} avec l'Excel, ORCA est gardé</summary><ul>${p.kept.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}</section>`).join('')}</div>
     <p class="note">${nb ? 'Décoche ce que tu ne veux pas reprendre. Ce qui est déjà saisi dans ORCA n\'est jamais modifié.' : 'Tout est déjà dans ORCA : rien à intégrer.'}</p>`, nb ? () => {
@@ -532,7 +537,7 @@ async function pvImportFiles(files) {
 }
 // ce que le PV Excel apporterait à une journée, ligne par ligne : ce qui est saisi dans ORCA prime, le PV Excel complète
 function pvOps(x, d, iso) {
-  const ops = [], kept = [], add = (txt, run, sim) => ops.push({ txt, run, sim }), INSP = { im: 'Inspection du matin', ia: 'Inspection de l\'après-midi' };
+  const ops = [], kept = [], add = (txt, run, sim, warn) => ops.push({ txt, run, sim, warn }), INSP = { im: 'Inspection du matin', ia: 'Inspection de l\'après-midi' };
   const tm = v => { const m = /^(\d\d):(\d\d)$/.exec(v || ''); return m ? +m[1] * 60 + +m[2] : null; }, gap = (a, b) => { a = tm(a); b = tm(b); return a == null || b == null ? null : Math.abs(a - b); };
   const norm = t => (t || '').trim().toLowerCase().replace(/\s+/g, ' '), court = t => { t = (t || '').replace(/\s+/g, ' ').trim(); return t.length > 90 ? t.slice(0, 88) + '…' : t; };
   // le TdS du PV Excel ne remplace jamais le TdS officiel d'ORCA (sinon l'ISO, l'extension et le MEDEVAC sont faussés)
@@ -547,7 +552,25 @@ function pvOps(x, d, iso) {
   // « RCC 6/6/6 » (anciens imports) = RWYCC 6/6/6
   const rwOf = e => { if (e.rwycc) return e.rwycc; const m = /^\s*(?:RCC|RWYCC)\b\s*:?\s*(\d)(?:\s*\/\s*(\d)\s*\/\s*(\d))?/i.exec(e.text || ''); return m ? (m[2] ? [m[1], m[2], m[3]] : [m[1], m[1], m[1]]).join('/') : ''; };
   const rw = [...E0.map(e => ({ v: rwOf(e), t: e.time })), ...Object.values(x.insp || {}).filter(Boolean).map(i => ({ v: i.rwycc, t: i.time }))].filter(r => r.v);
+  // MEDEVAC écrit en lignes libres dans le PV Excel (« Appel du BRIA pour RHL15 », « Infos à RHL15 : niveau 1 SSLIA… », « TOT RHL15 ») → fiche MEDEVAC
+  const medUsed = new Set();
+  for (const b of (d.events || []).filter(e => e.time && /appel\s+du\s+bria\b/i.test(e.text || ''))) {
+    const ind = ((/bria\s+(?:pour|:)?\s*([A-Z]{2,4}\s?\d{1,4})/i.exec(b.text) || [])[1] || '').replace(/\s/g, '').toUpperCase(); if (!ind) continue;
+    if ((x.med || []).some(m => String(m.ind || '').toUpperCase() === ind && (m.bria === b.time || !m.bria))) continue;
+    const mine = (d.events || []).filter(e => e !== b && e.time && new RegExp('\\b' + ind + '\\b', 'i').test(e.text || '') && (tm(e.time) - tm(b.time) + 1440) % 1440 < 360);
+    const inf = mine.find(e => /^\s*infos?\b/i.test(e.text)), tot = mine.find(e => /^\s*(TOT|d[ée]collage)\b/i.test(e.text));
+    const ctrl = ((/contr[ôo]leur\s+rappel[ée]\s*:?\s*([A-Z]{3})\b/i.exec(b.text) || [])[1] || '').toUpperCase();
+    const sslia = ((/niveau\s*(\d{1,2})\s*SSLIA|SSLIA\s*(?:niveau)?\s*:?\s*(\d{1,2})/i.exec((inf || {}).text || '') || []).slice(1).find(Boolean)) || '';
+    const insp = Object.values(Object.assign({}, x.insp, d.insp)).map(i => i && i.time).filter(t => t && t <= b.time).sort().at(-1) || '';
+    const m = { id: uid(), ind, ctrl, bria: b.time, info: inf ? inf.time : '', sslia, lastInsp: insp, tot: tot ? tot.time : '', stayed: '' };
+    [b, inf, tot].filter(Boolean).forEach(e => medUsed.add(e));
+    const g = m.tot && typeof medVolGap === 'function' ? medVolGap(iso, m.tot) : null;
+    add(`Fiche MEDEVAC ${ind} : appel du BRIA ${m.bria}${m.info ? ', infos ' + m.info : ''}${sslia ? ', SSLIA ' + sslia : ''}${m.tot ? ', TOT ' + m.tot : ''}${ctrl ? ', ' + ctrl + ' rappelé' : ' · contrôleur rappelé à renseigner'}`,
+      y => { (y.med ||= []).push(m); log(y, 'med:' + m.id, 'Création', '', `${ind} ${ctrl} BRIA ${m.bria} (PV Excel)`); }, '', g ? medGapTxt(m.tot, g) : '');
+    if (g) ops.push({ txt: `Prendre plutôt le départ des vols comme TOT : ${g.vol}`, run: y => { const f = (y.med || []).find(v => v.id === m.id); if (f) f.tot = g.vol; }, off: 1 });
+  }
   for (const e of d.events || []) {
+    if (medUsed.has(e)) continue;
     if (have.has(norm(e.text))) continue;
     if ((x.med || []).some(m => m.ind && e.text.toUpperCase().includes(String(m.ind).toUpperCase()) && [m.bria, m.info, m.tot, m.ldg, m.alert].includes(e.time))) continue;
     if (e.rwycc && rw.some(r => { const g = gap(r.t, e.time); return r.v === e.rwycc && (e.notime || g == null || g <= 60); })) continue;
@@ -1117,6 +1140,10 @@ document.addEventListener('click', e => {
   const d = day(), m = d.med.find(x => x.id === b.dataset.delMed); log(d, 'pv', 'MEDEVAC supprimé', m.ind + ' BRIA ' + m.bria, ''); d.med = d.med.filter(x => x !== m); save(); close(); render();
 });
 
+// prendre l'heure de départ de la liste des vols comme TOT (choix du contrôleur, jamais automatique)
+document.addEventListener('click', e => { const b = e.target.closest('[data-medtot]'); if (!b) return; e.stopPropagation();
+  const [id, t] = b.dataset.medtot.split('|'), d = day(), m = (d.med || []).find(x => x.id === id); if (!m || !/^\d\d:\d\d$/.test(t)) return;
+  log(d, 'med:' + id, 'tot', m.tot, t + ' (liste des vols)'); m.tot = t; save(); render(); toast('TOT ' + m.ind + ' : ' + t); });
 // =====================================================================
 // RÉGLAGES
 // =====================================================================
@@ -3875,7 +3902,7 @@ function volsPvHint(dt, r) {
   if (!L.length && !P) return '';
   const lm = v => ((vMin(vKey(v)) + SITE.utcOff * 60) % 1440 + 1440) % 1440;
   const sorted = L.slice().sort((a, b) => lm(a) - lm(b)), first = sorted[0], last = sorted.at(-1), warn = [];
-  if (last && r && r.closeInitial != null && lm(last) > r.closeInitial && !r.mainExt) warn.push(`${esc(last.cs || last.reg)} ${last.sens === 'A' ? 'arrivé' : 'parti'} à ${F(lm(last))} LT, après la fermeture prévue (${F(r.closeInitial)}) : extension à saisir ?`);
+  if (last && r && r.closeInitial != null && lm(last) > r.closeInitial && !r.mainExt && !(r.closeFinal != null && (r.medOrdered || []).length && lm(last) <= r.closeFinal)) warn.push(`${esc(last.cs || last.reg)} ${last.sens === 'A' ? 'arrivé' : 'parti'} à ${F(lm(last))} LT, après la fermeture prévue (${F(r.closeInitial)}) : extension à saisir ?`);
   if (first && r && r.tdsStart != null && lm(first) < r.tdsStart && !r.mainOuv) warn.push(`${esc(first.cs || first.reg)} ${first.sens === 'A' ? 'arrivé' : 'parti'} à ${F(lm(first))} LT, avant l'ouverture prévue (${F(r.tdsStart)}) : ouverture anticipée à saisir ?`);
   return `<div class="pvvols${warn.length ? ' warn' : ''}"><a href="#vols" data-vgo="${dt}">✈ <b>${L.filter(v => v.sens === 'A').length}</b> arrivée(s) · <b>${L.filter(v => v.sens === 'D').length}</b> départ(s)${last ? ` · dernier mouvement ${F(lm(last))} LT` : ''}${P ? ` · <span class="hc-todo">${P} encore prévu(s)</span>` : ''}</a>${warn.map(w => `<div class="pvvw">⚠ ${w} <button type="button" data-a="newext">Saisir</button></div>`).join('')}</div>`;
 }
@@ -4042,6 +4069,19 @@ function vShipQ(on) { for (const [inp, k, lab] of [['vf_x', 'd', 'départ'], ['v
   q.hidden = !show; q.querySelectorAll('input').forEach(r => { r.checked = r.value === hv.value; }); } }
 // n° de vol rempli tout seul avec l'immatriculation : un clic dans la case le sélectionne en entier, pour pouvoir taper le vrai numéro directement
 document.addEventListener('click', e => { const i = e.target; if (i.id !== 'vf_c') return; const r = document.getElementById('vf_r'); if (r && i.value && i.value.replace(/[^A-Z0-9]/gi, '').toUpperCase() === r.value.replace(/[^A-Z0-9]/gi, '').toUpperCase()) i.select(); });
+
+// ---------- MEDEVAC : écart entre l'heure de décollage (TOT) de la fiche et le départ EVA/EVAH de la liste des vols
+// renvoie null si tout colle ou si les vols ne disent rien ; sinon { vol: 'HH:MM' (départ dans les vols), ldg: vrai si l'heure de la fiche est celle d'une arrivée }
+function medVolGap(dLoc, tot) {
+  const t = vMin(tot); if (t == null || typeof volsOfDay !== 'function') return null;
+  const lm = v => ((vMin(vKey(v)) + SITE.utcOff * 60) % 1440 + 1440) % 1440;
+  const L = volsOfDay(dLoc).filter(v => !v.prev && vKey(v) && /^EVA/i.test(v.cs || ''));
+  const near = (arr) => arr.map(lm).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
+  const dep = near(L.filter(v => v.sens === 'D')); if (dep == null || Math.abs(dep - t) <= 5) return null;
+  const arr = near(L.filter(v => v.sens === 'A'));
+  return { vol: F(dep), ldg: arr != null && Math.abs(arr - t) <= 2 };
+}
+const medGapTxt = (tot, g) => `TOT ${tot} sur le PV, départ ${g.vol} dans la liste des vols${g.ldg ? ` (${tot} y est l'heure d'atterrissage)` : ''} : à vérifier`;
 // =====================================================================
 // ENVOIS AUX SUBDIVISIONS : PV de la semaine (envoyé le lundi suivant)
 // =====================================================================

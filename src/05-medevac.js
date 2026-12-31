@@ -52,3 +52,7 @@ document.addEventListener('click', e => {
   const d = day(), m = d.med.find(x => x.id === b.dataset.delMed); log(d, 'pv', 'MEDEVAC supprimé', m.ind + ' BRIA ' + m.bria, ''); d.med = d.med.filter(x => x !== m); save(); close(); render();
 });
 
+// prendre l'heure de départ de la liste des vols comme TOT (choix du contrôleur, jamais automatique)
+document.addEventListener('click', e => { const b = e.target.closest('[data-medtot]'); if (!b) return; e.stopPropagation();
+  const [id, t] = b.dataset.medtot.split('|'), d = day(), m = (d.med || []).find(x => x.id === id); if (!m || !/^\d\d:\d\d$/.test(t)) return;
+  log(d, 'med:' + id, 'tot', m.tot, t + ' (liste des vols)'); m.tot = t; save(); render(); toast('TOT ' + m.ind + ' : ' + t); });
