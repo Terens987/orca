@@ -457,3 +457,7 @@ body.nd:has(#ov) .toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}
 .pvalert .pva-i{flex:none;width:40px;height:40px;border-radius:50%;background:#d93025;color:#fff;font:800 24px/40px system-ui;text-align:center}
 .pvalert b{font-size:17px}.pvalert p{margin:4px 0 10px;font-size:15px;line-height:1.4}.pvalert p b{font-size:15px}
 .pvalert .pva-b{display:flex;gap:8px;flex-wrap:wrap}.pvalert .pva-b button.pri{background:#d93025;color:#fff;border-color:#d93025}
+/* menu de gauche : mêmes hauteurs ouvert et fermé, pour que les icônes ne bougent pas quand le menu s'ouvre ou se ferme */
+body.nd .side a,body.nd.nav-mini .side a{height:42px;min-height:42px;white-space:nowrap!important;overflow:hidden;box-sizing:border-box}
+body.nd .side a .nl,body.nd.nav-mini .side a .nl{white-space:nowrap!important}
+body.nd .side .brand,body.nd.nav-mini .side .brand,body.nd.nav-mini:not(.nav-pinned) .side:not(:hover) .brand{height:77px;box-sizing:border-box;overflow:hidden}
