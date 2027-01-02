@@ -54,7 +54,7 @@ function viewPV() {
   const warns = r.warn.concat(over10, medMiss, prevMiss, eve).map(w => `<div class="warn">${esc(w)}</div>`).join('');
   const QUICK = ['Panne : ', 'Visite : '];
  // les essais sont dans la liste du lundi
-  const vols = typeof volsPvHint === 'function' ? volsPvHint(date, r) : '', acts = `<div class="box pvadd"><h2>Ajouter</h2><div class="pvacts"><button class="pri i-ev" data-a="addev">Événement</button><button class="i-rwy" data-a="rwycc">RWYCC${rwyNow() ? ' <b>' + esc(rwyNow().v) + '</b>' : ''}</button><button class="i-ats" data-a="newext" title="Extension ou ouverture anticipée">Horaires ATS</button><button class="i-med" data-a="newmed">MEDEVAC</button><button class="i-sup" data-a="newsup">Remplacement</button>${isISP(S.user) || isChef() ? '<button class="i-ins" data-a="newins">Instruction</button>' : ''}</div>${(day().instr || []).length ? `<div class="suplist">${day().instr.map(x => `<button type="button" class="supi ins" data-ins="${x.id}">🎓 ${triTag(x.ins)} → ${triTag(x.elv)} ${(x.segs || []).map(g => esc(g.s) + '–' + esc(g.e)).join(', ')}</button>`).join('')}</div>` : ''}${(day().sup || []).length ? `<div class="suplist">${day().sup.map(x => `<button type="button" class="supi" data-sup="${x.id}">${triTag(x.tri)} ${esc(x.s)}–${esc(x.e)}${x.repl ? ` · remplace ${triTag(x.repl)}` : ' · renfort'}${x.why ? ` · <i>${esc(x.why)}</i>` : ''}</button>`).join('')}</div>` : ''}
+  const vols = typeof volsPvHint === 'function' ? volsPvHint(date, r) : '', acts = `<div class="box pvadd"><h2>Ajouter</h2><div class="pvacts"><button class="pri i-ev" data-a="addev">Événement</button><button class="i-rwy" data-a="rwycc">RWYCC${rwyNow() ? ' <b>' + esc(rwyNow().v) + '</b>' : ''}</button><button class="i-ats" data-a="newext" title="Extension ou ouverture anticipée">Horaires ATS</button><button class="i-med" data-a="newmed">MEDEVAC</button><button class="i-para" data-a="newpara">Parapente</button><button class="i-sup" data-a="newsup">Remplacement</button>${isISP(S.user) || isChef() ? '<button class="i-ins" data-a="newins">Instruction</button>' : ''}</div>${(day().instr || []).length ? `<div class="suplist">${day().instr.map(x => `<button type="button" class="supi ins" data-ins="${x.id}">🎓 ${triTag(x.ins)} → ${triTag(x.elv)} ${(x.segs || []).map(g => esc(g.s) + '–' + esc(g.e)).join(', ')}</button>`).join('')}</div>` : ''}${(day().sup || []).length ? `<div class="suplist">${day().sup.map(x => `<button type="button" class="supi" data-sup="${x.id}">${triTag(x.tri)} ${esc(x.s)}–${esc(x.e)}${x.repl ? ` · remplace ${triTag(x.repl)}` : ' · renfort'}${x.why ? ` · <i>${esc(x.why)}</i>` : ''}</button>`).join('')}</div>` : ''}
     <div class="quick"><span class="note">Ajout rapide :</span>${myQuick().map(q => `<button type="button" class="qk" data-quick="${esc(q)}">${esc(q.replace(/ : $/, ''))}</button>`).join('')}<span class="note" style="margin-left:4px">${myQuick().length ? '' : 'vide · '}ajoute les tiens avec ☆ dans « + Événement »</span></div></div>`;
   let nightShown = false;
   const lunF = (keep) => !r.monday ? '' : S.lundi.map((l, i) => !keep(l) ? '' : (() => { const x = (d.lundiDone || {})[l] || {}; const ge = x.ge || d.lundiGE || 'GE1', isGE = /GE1/.test(l), lab = isGE ? l.replace('GE1', ge) : l; return x.time
@@ -77,7 +77,7 @@ function viewPV() {
     .map(({ m, g }) => `<div class="pvalert" role="alert"><div class="pva-i" aria-hidden="true">!</div><div class="pva-c"><b>Attention : heure de décollage à vérifier</b>
       <p>MEDEVAC ${esc(m.ind || '')} : TOT <b>${esc(m.tot)}</b> sur le PV, mais départ <b>${g.vol}</b> dans la liste des vols${g.ldg ? ` (${esc(m.tot)} y est l'heure d'atterrissage)` : ''}. La fermeture ATS et les heures dépendent de cette heure.</p>
       <div class="pva-b"><button type="button" class="pri" data-medtot="${m.id}|${g.vol}">Prendre ${g.vol}</button><button type="button" data-emed="${m.id}">Ouvrir la fiche</button></div></div></div>`).join('');
-  return head + medAl + sinceBox() + hero + warns + vols + `<div class="pvcols"><div class="box pvj"><h2>Journal</h2><div class="tl">${items}</div></div><div class="pvc2">${acts}${team}</div></div>`;
+  return head + medAl + (typeof paraAlert === 'function' ? paraAlert() : '') + sinceBox() + hero + warns + vols + `<div class="pvcols"><div class="box pvj"><h2>Journal</h2><div class="tl">${items}</div></div><div class="pvc2">${acts}${team}</div></div>`;
 }
 
 function srcTds() {
@@ -141,6 +141,9 @@ function rowHTML(x, d, r) {
       (i.comps || []).forEach(c => parts.push('<b>' + esc(c) + '</b>'));
       det = `<div class="det">${parts.join(' · ')}${i.comment ? '<br>' + esc(i.comment) : ''}</div>`;
     } else det = `<div class="det todo">À faire</div><span class="rens">Renseigner</span>`;
+  } else if (x.kind === 'para') {
+    const a = x.para; lb = `Parapente · ${esc((a.who || []).map(w => w.nom).join(', '))}`; cls = 'para';
+    det = `<div class="det${a.fin ? '' : ' todo'}">${esc(a.voiles || '?')} voile${+a.voiles > 1 ? 's' : ''} · ${esc(a.deb || '?')} – ${a.fin ? esc(a.fin) : 'en cours'}${(a.who || []).some(w => w.tel) ? ' · ' + (a.who || []).filter(w => w.tel).map(w => `${esc(w.nom)} <a href="tel:${esc(String(w.tel).split(' ou ')[0].replace(/\s/g, ''))}">${esc(w.tel)}</a>`).join(' · ') : ''}</div>`;
   } else if (x.kind === 'ev') {
     det = ''; lb = esc(x.ev.text);
   } else if (x.kind === 'fin') {
@@ -244,6 +247,7 @@ document.addEventListener('click', e => {
   if (k.startsWith('rel:')) return editRel(k.slice(4));
   if (k.startsWith('insp:')) return editInsp(k.slice(5));
   if (k.startsWith('ev:')) return editEvent(k.slice(3));
+  if (k.startsWith('para:')) { if (e.target.closest('a[href^="tel:"]')) return; return editPara(k.slice(5)); }
   if (k.startsWith('med:')) return editMED(k.split(':')[1], k.split(':')[2]);
 });
 

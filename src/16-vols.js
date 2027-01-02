@@ -18,8 +18,8 @@ const vLoc = (d, t) => { if (!t) return ''; let m = vMin(t) + SITE.utcOff * 60; 
 const vKey = v => v.sens === 'A' || v.sens === 'R' ? v.ha || v.hd : v.hd || v.ha;   // heure qui compte pour le terrain
 // journée locale → mouvements dont l'heure UTC tombe dans cette journée (ex. UTC−10 : 10:00 UTC → 10:00 UTC le lendemain)
 function volsOfDay(dLoc) {
-  const off = -SITE.utcOff * 60, d1 = E.addDays(dLoc, 1), out = [];
-  for (const d of [dLoc, d1]) for (const v of S.vols[d] || []) { const m = vMin(vKey(v)); const ok = m == null ? (v.jour ? v.jour === dLoc : d === dLoc) : (d === dLoc ? m >= off : m < off); if (ok) out.push(v); }
+  const d1 = E.addDays(dLoc, 1), out = [];
+  for (const d of [dLoc, d1]) for (const v of S.vols[d] || []) { const m = vMin(vKey(v)); const ok = m == null ? (v.jour ? v.jour === dLoc : d === dLoc) : vJour(v) === dLoc; if (ok) out.push(v); }
   return out.sort((a, b) => ((a.d + (vKey(a) || '')) > (b.d + (vKey(b) || '')) ? 1 : -1));
 }
 // tous les mouvements d'un mois (UTC), archives comprises
@@ -64,7 +64,11 @@ const vSpec = s => ({
   H: { x: 'Départ · lieu', xs: 1, y: 'Arrivée · lieu', ys: 1, h: 'Heure de départ', h2: 'Heure d\'arrivée' } })[s] || { x: 'Destination', h: 'Heure de départ' };
 // journée locale d'un mouvement : avant 10:00 UTC (minuit local), il appartient à la journée de la veille
 const vCut = () => F(((-SITE.utcOff * 60) % 1440 + 1440) % 1440);
-const vJour = v => { const t = vKey(v); return t && t < vCut() ? E.addDays(v.d, -1) : v.d; };
+// jour ATS d'un mouvement : jour local ; mais un mouvement juste après minuit pendant un MEDEVAC commencé la veille (TOT après minuit) reste sur la veille
+const vJour = v => { const t = vKey(v); if (!t) return v.d; const j = t < vCut() ? E.addDays(v.d, -1) : v.d;
+  const x = ((vMin(t) + SITE.utcOff * 60) % 1440 + 1440) % 1440; if (x > 360) return j;
+  const pv = E.addDays(j, -1), meds = ((S.days || {})[pv] || {}).med || [];
+  return meds.some(m => { const b = vMin(m.bria), e = vMin(m.tot); return b != null && e != null && e < b && x <= e + 30; }) ? pv : j; };
 const vUTCDate = (jour, t) => t && t < vCut() ? E.addDays(jour, 1) : jour;
 const vResume = (comp, fr, com, tag) => [S.usagers[comp] || comp, { I: 'IFR', V: 'VFR' }[fr] || fr, +com ? 'commercial' : 'non commercial', +tag ? tag + ' tour(s) de piste' : ''].filter(Boolean).join(', ');
 // libellé du bouton d'enregistrement selon le type de vol
@@ -815,7 +819,8 @@ function volsPvHint(dt, r) {
   if (dt > todayISO()) return '';
   const L = volsOfDay(dt).filter(v => !v.prev && (v.sens === 'A' || v.sens === 'D') && vKey(v)), P = volsOfDay(dt).filter(v => v.prev).length;
   if (!L.length && !P) return '';
-  const lm = v => ((vMin(vKey(v)) + SITE.utcOff * 60) % 1440 + 1440) % 1440;
+  // minute locale ; un mouvement du lendemain après minuit (MEDEVAC de nuit) compte après 24:00
+  const lm = v => { const t = Date.parse(v.d + 'T' + vKey(v) + ':00Z') + SITE.utcOff * 3600000, z = new Date(t).toISOString(); return vMin(z.slice(11, 16)) + (z.slice(0, 10) > dt ? 1440 : 0); };
   const sorted = L.slice().sort((a, b) => lm(a) - lm(b)), first = sorted[0], last = sorted.at(-1), warn = [];
   if (last && r && r.closeInitial != null && lm(last) > r.closeInitial && !r.mainExt && !(r.closeFinal != null && (r.medOrdered || []).length && lm(last) <= r.closeFinal)) warn.push(`${esc(last.cs || last.reg)} ${last.sens === 'A' ? 'arrivé' : 'parti'} à ${F(lm(last))} LT, après la fermeture prévue (${F(r.closeInitial)}) : extension à saisir ?`);
   if (first && r && r.tdsStart != null && lm(first) < r.tdsStart && !r.mainOuv) warn.push(`${esc(first.cs || first.reg)} ${first.sens === 'A' ? 'arrivé' : 'parti'} à ${F(lm(first))} LT, avant l'ouverture prévue (${F(r.tdsStart)}) : ouverture anticipée à saisir ?`);

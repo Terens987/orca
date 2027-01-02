@@ -85,7 +85,7 @@ function viewTDS() {
   let body = '';
   if (tdsMode === 'ast') {
     const doc = t ? t.doc : null;
-    const docTabs = `<div class="tabs doctabs" role="tablist">${TD.docs.map(dc => `<button role="tab" class="${docCls(dc)}" aria-selected="${doc === dc}" data-doc="${esc(dc.from)}">${esc(dc.ref)} · <b>${esc(dc.version.split(' ')[0])}</b>${docMods(dc) ? ` <span class="tag">+${docMods(dc)} modif.</span>` : ''}<span class="note"> · ${shortDate(dc.from)} → ${shortDate(E.addDays(dc.from, dc.weeks.length * 7 - 1))}</span></button>`).join('')}</div>`;
+    const docTabs = `<div class="tabs doctabs" role="tablist">${tdsTabDocs(doc).map(dc => `<button role="tab" class="${docCls(dc)}" aria-selected="${doc === dc}" data-doc="${esc(dc.from)}">${esc(dc.ref)} · <b>${esc(dc.version.split(' ')[0])}</b>${docMods(dc) ? ` <span class="tag">+${docMods(dc)} modif.</span>` : ''}<span class="note"> · ${shortDate(dc.from)} → ${shortDate(E.addDays(dc.from, dc.weeks.length * 7 - 1))}</span></button>`).join('')}${tdsArchBtn()}</div>`;
     if (doc) {
       const cnt = {};
       const grid = doc.weeks.map((w, wi) => `<div class="pgrid wkb">${weekCol(E.addDays(doc.from, wi * 7), w)}${w.days.map((p, di) => {
@@ -122,7 +122,7 @@ function viewTDS() {
     <div class="wkgrid"><div><div class="pgrid wkban">${weekBanners(mon)}</div><div class="gantt">${head}${rows}</div></div>${side}</div>`;
   } else {
     const doc = t ? t.doc : null;
-    const docTabs = `<div class="tabs doctabs" role="tablist">${TD.docs.map(dc => `<button role="tab" class="${docCls(dc)}" aria-selected="${doc === dc}" data-doc="${esc(dc.from)}">${esc(dc.ref)} · <b>${esc(dc.version.split(' ')[0])}</b>${docMods(dc) ? ` <span class="tag">+${docMods(dc)} modif.</span>` : ''}<span class="note"> · ${shortDate(dc.from)} → ${shortDate(E.addDays(dc.from, dc.weeks.length * 7 - 1))}</span></button>`).join('')}</div>`;
+    const docTabs = `<div class="tabs doctabs" role="tablist">${tdsTabDocs(doc).map(dc => `<button role="tab" class="${docCls(dc)}" aria-selected="${doc === dc}" data-doc="${esc(dc.from)}">${esc(dc.ref)} · <b>${esc(dc.version.split(' ')[0])}</b>${docMods(dc) ? ` <span class="tag">+${docMods(dc)} modif.</span>` : ''}<span class="note"> · ${shortDate(dc.from)} → ${shortDate(E.addDays(dc.from, dc.weeks.length * 7 - 1))}</span></button>`).join('')}${tdsArchBtn()}</div>`;
     if (doc) {
       body = docTabs + `<div class="note" style="margin:-4px 0 10px">${esc(doc.version)} · MAJ ${esc(doc.maj)}</div><div class="pgrid phead withsum"><div class="pcol"></div>${WDL.map(x => `<div class="phd">${x}</div>`).join('')}<div class="phd wsh">Heures</div></div>${doc.weeks.map((w, wi) => `<div class="pgrid wkb withsum">${weekCol(E.addDays(doc.from, wi * 7), w)}${weekSum(E.addDays(doc.from, wi * 7))}${w.days.map((p, di) => {
         const dt = E.addDays(doc.from, wi * 7 + di), ov = S.days[dt] && S.days[dt].tds, et2 = effTds(dt);
@@ -275,3 +275,11 @@ VIEWS.tdslist = () => {
     ${sec('En cours', cur)}${sec('À venir', fut)}${sec('Passés', past)}${docs.length ? '' : '<p class="vempty">Aucun tableau de service enregistré.</p>'}`;
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-tdlgo]'); if (!b) return; date = b.dataset.tdlgo; location.hash = '#tds'; });
+
+// TdS terminés : rangés dans « Archives » (rien n'est effacé ; un TdS archivé reste consultable)
+let tdsShowArch = false;
+const tdsEnd = dc => E.addDays(dc.from, dc.weeks.length * 7 - 1);
+const tdsArchived = () => TD.docs.filter(dc => tdsEnd(dc) < todayISO());
+function tdsTabDocs(cur) { return TD.docs.filter(dc => tdsShowArch || dc === cur || tdsEnd(dc) >= todayISO()); }
+function tdsArchBtn() { const n = tdsArchived().length; return n ? `<button class="tdsarch" data-tdsarch="1" aria-pressed="${tdsShowArch}">${tdsShowArch ? 'Masquer les archives' : 'Archives · ' + n}</button>` : ''; }
+document.addEventListener('click', e => { if (!e.target.closest('[data-tdsarch]')) return; tdsShowArch = !tdsShowArch; if (typeof render === 'function') render(); });

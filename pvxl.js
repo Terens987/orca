@@ -41,6 +41,11 @@
         else if (v) val = +v.textContent;
         if (val !== null && val !== '') cells[c.getAttribute('r')] = val;
       }
+      // cellule d'heure fusionnée sur plusieurs lignes (ex. « 2130-2200 » pour 3 feux d'artifice) : chaque ligne reprend l'heure
+      for (const mc of xml(f[path]).getElementsByTagName('mergeCell')) {
+        const g = (mc.getAttribute('ref') || '').match(/^A(\d+):A(\d+)$/); if (!g || cells['A' + g[1]] == null) continue;
+        for (let r = +g[1] + 1; r <= +g[2]; r++) if (cells['A' + r] == null) cells['A' + r] = cells['A' + g[1]];
+      }
       sheets[s.getAttribute('name')] = cells;
     }
     return sheets;
@@ -80,12 +85,14 @@
         continue;
       }
       if (low.startsWith('inspection de piste')) { const com = after(); if (t || com) day.insp[inspN === 0 ? 'im' : 'ia'] = { time: t || '', comment: com, by: 'import' }; inspN++; continue; }
-      if (low.startsWith('fin de service')) { fin = t; afterFin = true; const m = b.match(/iso\s*(\d{1,2}):?(\d{2})/i); isoEnd = m ? pad(+m[1]) + ':' + m[2] : null; continue; }
+      if (low.startsWith('fin de service')) { fin = t; afterFin = true; lastT = t || lastT; const m = b.match(/iso\s*(\d{1,2}):?(\d{2})/i); isoEnd = m ? pad(+m[1]) + ':' + m[2] : null; continue; }
       if (/^pv s-?\d*/.test(low)) { day.pvSent = { time: '', by: '', file: '(import)' }; continue; }
       if (low.startsWith('essais icom')) { (day.lundiDone ||= {})['Essais ICOM, VHF secours, HF'] = { time: '', res: after() || b.replace(/^essais\s*/i, ''), by: '' }; continue; }
       if (low.startsWith('essai si')) { const ge = b.match(/GE\s*(\d)/i); (day.lundiDone ||= {})['Essai SI 30 min, GE1 pour la semaine'] = { time: '', res: /RAS/.test(b) ? 'RAS' : b, by: '', ge: ge ? 'GE' + ge[1] : 'GE1' }; continue; }
       if (/^(test|essai) pcl/.test(low)) { (day.lundiDone ||= {})['Essai PCL'] = { time: '', res: b.replace(/^(test|essai) pcl\s*/i, '') || 'RAS', by: '' }; continue; }
-      if (afterFin && a == null && b) {
+      // après la fin de service, une ligne sans heure est une extension seulement si elle parle d'un vol (indicatif, Dég, ETOT…) ; sinon c'est un événement (feux d'artifice, info…)
+      const vol = /^Dég\b|\bCHTR\b|\bET[AO]T?\b|\b[A-Z]{2,4}\d{1,4}[A-Z]{0,2}\b|\bF-?O[A-Z]{3}\b|\bN\d{1,5}[A-Z]{0,2}\b/.test(b) || !/[a-zà-ÿ]{3,}/.test(b);
+      if (afterFin && a == null && b && vol && !/artifice/i.test(b)) {
         const m = b.match(/^(?:Dég\s+)?([A-Z0-9]+(?:\s+AIR\s+ARCHIPEL)?)/), mv = b.match(/Dég\s*:\s*[A-Z]{4}\s*(\d{2}):?(\d{2})/) || b.match(/ETOT\s*(\d{2}):?(\d{2})/) || b.match(/\b(?:NT|NC|NW|PH|PK)[A-Z]{2}\s+(\d{2}):?(\d{2})/);   // code OACI du terrain (NTTB, …)
         day.ats.push({ id: pre + 'e', type: 'ext', vol: m ? m[1] : b, mvt: mv ? mv[1] + ':' + mv[2] : fin, fact: /Dég/.test(b) ? 'deg' : 'dec', by: 'import', prev: '', imported: 1, vfy: 0 });
         continue;

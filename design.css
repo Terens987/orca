@@ -487,3 +487,20 @@ body.nd .side .brand,body.nd.nav-mini .side .brand,body.nd.nav-mini:not(.nav-pin
 .vpg{display:block!important;padding:0!important}.vpga{display:block!important}
 .vpk{display:flex!important;flex-wrap:wrap;gap:6px}.vpk .vchip{flex:0 0 auto!important;width:auto!important}
 @media (max-width:640px){.vpgh{display:grid!important;grid-template-columns:auto 1fr auto;grid-template-areas:"c n k" "t t t"}.vpgc{grid-area:c}.vpgn{grid-area:n}.vpgk{grid-area:k;font-size:18px}.vpgv{display:none}.vpgt{grid-row:2;justify-self:start}.vpgt+.vpgt{grid-column:2}.vpgl{grid-template-columns:1fr 1fr}}
+/* activité parapente */
+.i-para,.k-para{--ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 9c2-4 16-4 18 0'/%3E%3Cpath d='M3 9l8 8M21 9l-8 8M8 8.2l3.3 8.8M16 8.2l-3.3 8.8'/%3E%3Ccircle cx='12' cy='19.5' r='1.5'/%3E%3C/svg%3E")}
+.nd .pvacts .i-para:before{background-color:light-dark(#e6f2dc,#1f3318)}.nd .pvacts .i-para:after{background:light-dark(#2e6b12,#9be07a)}
+.nd .ti.k-para .td{background:light-dark(#e6f2dc,#1f3318)!important}.nd .ti.k-para .td:after{background:light-dark(#2e6b12,#9be07a)}
+.ti.k-para .det a{color:inherit;font-weight:600}
+.pa-box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-radius:14px;box-shadow:0 0 0 1px var(--bord) inset;padding:6px 8px;min-height:46px}
+.pa-box input{flex:1;min-width:120px;border:0!important;box-shadow:none!important;background:none!important;padding:6px!important}
+.pa-chip{display:inline-flex;align-items:center;gap:6px;background:#e3f0f5;color:#174f63;border-radius:10px;padding:4px 4px 4px 10px;font-weight:600}.pa-chip small{font-weight:400}
+.pa-chip button{min-height:28px!important;min-width:28px;padding:0!important;border-radius:8px!important;background:none!important;box-shadow:none!important;color:inherit;font-size:16px}
+.pa-sug{display:flex;flex-direction:column;margin-top:4px;border-radius:14px;overflow:hidden}.pa-sug:empty{display:none}.pa-sug{box-shadow:0 0 0 1px var(--bord)}
+.pa-sug>button{display:flex!important;justify-content:space-between;align-items:center;gap:10px;background:none!important;box-shadow:none!important;border:0!important;border-top:1px solid var(--bord)!important;border-radius:0!important;padding:10px 12px!important;text-align:left;min-height:44px;font:inherit;color:inherit}
+.pa-sug>button:first-child{border-top:0!important}.pa-sug>button:hover,.pa-sug>button:focus{background:light-dark(#f3f7fb,#1c232b)!important}.pa-sug small{color:var(--mut,#666)}
+.pa-new{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--bord)}.pa-new input{flex:1;min-width:140px}
+.pvalert.para{background:light-dark(#fff1cc,#3a3010);border-color:#e0a800;color:light-dark(#5c4300,#ffe3a0)}.pvalert.para .pva-i{background:#e0a800}.pvalert.para .pva-b button.pri{background:#101418;border-color:#101418}
+
+.doctabs .tdsarch{border:1px dashed var(--line,#c9c9c9);background:transparent;border-radius:999px;padding:6px 14px;font:inherit;font-size:.85em;color:var(--mut,#666);cursor:pointer;white-space:nowrap}
+.doctabs .tdsarch[aria-pressed=true]{border-style:solid}

@@ -232,6 +232,10 @@
       const t = P(e.time);
       rows.push({ key: 'ev:' + e.id, min: t == null ? 0 : after(t, nightLimit), ord: 1, kind: 'ev', label: e.text, ev: e });
     }
+    for (const a of day.para || []) {                                   // activité parapente
+      const t = P(a.deb);
+      rows.push({ key: 'para:' + a.id, min: t == null ? 0 : after(t, nightLimit), ord: 1, kind: 'para', label: 'Activité parapente', para: a });
+    }
     rows.push({ key: 'fin', min: closeInitial, ord: 2, kind: 'fin', label: 'Fin de service', ext: mainExt, planned: tdsEnd });
     for (const m of meds) {
       if (m.briaMin == null) continue;

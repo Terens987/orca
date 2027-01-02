@@ -269,7 +269,7 @@ function viewPV() {
   const warns = r.warn.concat(over10, medMiss, prevMiss, eve).map(w => `<div class="warn">${esc(w)}</div>`).join('');
   const QUICK = ['Panne : ', 'Visite : '];
  // les essais sont dans la liste du lundi
-  const vols = typeof volsPvHint === 'function' ? volsPvHint(date, r) : '', acts = `<div class="box pvadd"><h2>Ajouter</h2><div class="pvacts"><button class="pri i-ev" data-a="addev">Événement</button><button class="i-rwy" data-a="rwycc">RWYCC${rwyNow() ? ' <b>' + esc(rwyNow().v) + '</b>' : ''}</button><button class="i-ats" data-a="newext" title="Extension ou ouverture anticipée">Horaires ATS</button><button class="i-med" data-a="newmed">MEDEVAC</button><button class="i-sup" data-a="newsup">Remplacement</button>${isISP(S.user) || isChef() ? '<button class="i-ins" data-a="newins">Instruction</button>' : ''}</div>${(day().instr || []).length ? `<div class="suplist">${day().instr.map(x => `<button type="button" class="supi ins" data-ins="${x.id}">🎓 ${triTag(x.ins)} → ${triTag(x.elv)} ${(x.segs || []).map(g => esc(g.s) + '–' + esc(g.e)).join(', ')}</button>`).join('')}</div>` : ''}${(day().sup || []).length ? `<div class="suplist">${day().sup.map(x => `<button type="button" class="supi" data-sup="${x.id}">${triTag(x.tri)} ${esc(x.s)}–${esc(x.e)}${x.repl ? ` · remplace ${triTag(x.repl)}` : ' · renfort'}${x.why ? ` · <i>${esc(x.why)}</i>` : ''}</button>`).join('')}</div>` : ''}
+  const vols = typeof volsPvHint === 'function' ? volsPvHint(date, r) : '', acts = `<div class="box pvadd"><h2>Ajouter</h2><div class="pvacts"><button class="pri i-ev" data-a="addev">Événement</button><button class="i-rwy" data-a="rwycc">RWYCC${rwyNow() ? ' <b>' + esc(rwyNow().v) + '</b>' : ''}</button><button class="i-ats" data-a="newext" title="Extension ou ouverture anticipée">Horaires ATS</button><button class="i-med" data-a="newmed">MEDEVAC</button><button class="i-para" data-a="newpara">Parapente</button><button class="i-sup" data-a="newsup">Remplacement</button>${isISP(S.user) || isChef() ? '<button class="i-ins" data-a="newins">Instruction</button>' : ''}</div>${(day().instr || []).length ? `<div class="suplist">${day().instr.map(x => `<button type="button" class="supi ins" data-ins="${x.id}">🎓 ${triTag(x.ins)} → ${triTag(x.elv)} ${(x.segs || []).map(g => esc(g.s) + '–' + esc(g.e)).join(', ')}</button>`).join('')}</div>` : ''}${(day().sup || []).length ? `<div class="suplist">${day().sup.map(x => `<button type="button" class="supi" data-sup="${x.id}">${triTag(x.tri)} ${esc(x.s)}–${esc(x.e)}${x.repl ? ` · remplace ${triTag(x.repl)}` : ' · renfort'}${x.why ? ` · <i>${esc(x.why)}</i>` : ''}</button>`).join('')}</div>` : ''}
     <div class="quick"><span class="note">Ajout rapide :</span>${myQuick().map(q => `<button type="button" class="qk" data-quick="${esc(q)}">${esc(q.replace(/ : $/, ''))}</button>`).join('')}<span class="note" style="margin-left:4px">${myQuick().length ? '' : 'vide · '}ajoute les tiens avec ☆ dans « + Événement »</span></div></div>`;
   let nightShown = false;
   const lunF = (keep) => !r.monday ? '' : S.lundi.map((l, i) => !keep(l) ? '' : (() => { const x = (d.lundiDone || {})[l] || {}; const ge = x.ge || d.lundiGE || 'GE1', isGE = /GE1/.test(l), lab = isGE ? l.replace('GE1', ge) : l; return x.time
@@ -292,7 +292,7 @@ function viewPV() {
     .map(({ m, g }) => `<div class="pvalert" role="alert"><div class="pva-i" aria-hidden="true">!</div><div class="pva-c"><b>Attention : heure de décollage à vérifier</b>
       <p>MEDEVAC ${esc(m.ind || '')} : TOT <b>${esc(m.tot)}</b> sur le PV, mais départ <b>${g.vol}</b> dans la liste des vols${g.ldg ? ` (${esc(m.tot)} y est l'heure d'atterrissage)` : ''}. La fermeture ATS et les heures dépendent de cette heure.</p>
       <div class="pva-b"><button type="button" class="pri" data-medtot="${m.id}|${g.vol}">Prendre ${g.vol}</button><button type="button" data-emed="${m.id}">Ouvrir la fiche</button></div></div></div>`).join('');
-  return head + medAl + sinceBox() + hero + warns + vols + `<div class="pvcols"><div class="box pvj"><h2>Journal</h2><div class="tl">${items}</div></div><div class="pvc2">${acts}${team}</div></div>`;
+  return head + medAl + (typeof paraAlert === 'function' ? paraAlert() : '') + sinceBox() + hero + warns + vols + `<div class="pvcols"><div class="box pvj"><h2>Journal</h2><div class="tl">${items}</div></div><div class="pvc2">${acts}${team}</div></div>`;
 }
 
 function srcTds() {
@@ -356,6 +356,9 @@ function rowHTML(x, d, r) {
       (i.comps || []).forEach(c => parts.push('<b>' + esc(c) + '</b>'));
       det = `<div class="det">${parts.join(' · ')}${i.comment ? '<br>' + esc(i.comment) : ''}</div>`;
     } else det = `<div class="det todo">À faire</div><span class="rens">Renseigner</span>`;
+  } else if (x.kind === 'para') {
+    const a = x.para; lb = `Parapente · ${esc((a.who || []).map(w => w.nom).join(', '))}`; cls = 'para';
+    det = `<div class="det${a.fin ? '' : ' todo'}">${esc(a.voiles || '?')} voile${+a.voiles > 1 ? 's' : ''} · ${esc(a.deb || '?')} – ${a.fin ? esc(a.fin) : 'en cours'}${(a.who || []).some(w => w.tel) ? ' · ' + (a.who || []).filter(w => w.tel).map(w => `${esc(w.nom)} <a href="tel:${esc(String(w.tel).split(' ou ')[0].replace(/\s/g, ''))}">${esc(w.tel)}</a>`).join(' · ') : ''}</div>`;
   } else if (x.kind === 'ev') {
     det = ''; lb = esc(x.ev.text);
   } else if (x.kind === 'fin') {
@@ -459,6 +462,7 @@ document.addEventListener('click', e => {
   if (k.startsWith('rel:')) return editRel(k.slice(4));
   if (k.startsWith('insp:')) return editInsp(k.slice(5));
   if (k.startsWith('ev:')) return editEvent(k.slice(3));
+  if (k.startsWith('para:')) { if (e.target.closest('a[href^="tel:"]')) return; return editPara(k.slice(5)); }
   if (k.startsWith('med:')) return editMED(k.split(':')[1], k.split(':')[2]);
 });
 
@@ -759,7 +763,7 @@ function viewTDS() {
   let body = '';
   if (tdsMode === 'ast') {
     const doc = t ? t.doc : null;
-    const docTabs = `<div class="tabs doctabs" role="tablist">${TD.docs.map(dc => `<button role="tab" class="${docCls(dc)}" aria-selected="${doc === dc}" data-doc="${esc(dc.from)}">${esc(dc.ref)} · <b>${esc(dc.version.split(' ')[0])}</b>${docMods(dc) ? ` <span class="tag">+${docMods(dc)} modif.</span>` : ''}<span class="note"> · ${shortDate(dc.from)} → ${shortDate(E.addDays(dc.from, dc.weeks.length * 7 - 1))}</span></button>`).join('')}</div>`;
+    const docTabs = `<div class="tabs doctabs" role="tablist">${tdsTabDocs(doc).map(dc => `<button role="tab" class="${docCls(dc)}" aria-selected="${doc === dc}" data-doc="${esc(dc.from)}">${esc(dc.ref)} · <b>${esc(dc.version.split(' ')[0])}</b>${docMods(dc) ? ` <span class="tag">+${docMods(dc)} modif.</span>` : ''}<span class="note"> · ${shortDate(dc.from)} → ${shortDate(E.addDays(dc.from, dc.weeks.length * 7 - 1))}</span></button>`).join('')}${tdsArchBtn()}</div>`;
     if (doc) {
       const cnt = {};
       const grid = doc.weeks.map((w, wi) => `<div class="pgrid wkb">${weekCol(E.addDays(doc.from, wi * 7), w)}${w.days.map((p, di) => {
@@ -796,7 +800,7 @@ function viewTDS() {
     <div class="wkgrid"><div><div class="pgrid wkban">${weekBanners(mon)}</div><div class="gantt">${head}${rows}</div></div>${side}</div>`;
   } else {
     const doc = t ? t.doc : null;
-    const docTabs = `<div class="tabs doctabs" role="tablist">${TD.docs.map(dc => `<button role="tab" class="${docCls(dc)}" aria-selected="${doc === dc}" data-doc="${esc(dc.from)}">${esc(dc.ref)} · <b>${esc(dc.version.split(' ')[0])}</b>${docMods(dc) ? ` <span class="tag">+${docMods(dc)} modif.</span>` : ''}<span class="note"> · ${shortDate(dc.from)} → ${shortDate(E.addDays(dc.from, dc.weeks.length * 7 - 1))}</span></button>`).join('')}</div>`;
+    const docTabs = `<div class="tabs doctabs" role="tablist">${tdsTabDocs(doc).map(dc => `<button role="tab" class="${docCls(dc)}" aria-selected="${doc === dc}" data-doc="${esc(dc.from)}">${esc(dc.ref)} · <b>${esc(dc.version.split(' ')[0])}</b>${docMods(dc) ? ` <span class="tag">+${docMods(dc)} modif.</span>` : ''}<span class="note"> · ${shortDate(dc.from)} → ${shortDate(E.addDays(dc.from, dc.weeks.length * 7 - 1))}</span></button>`).join('')}${tdsArchBtn()}</div>`;
     if (doc) {
       body = docTabs + `<div class="note" style="margin:-4px 0 10px">${esc(doc.version)} · MAJ ${esc(doc.maj)}</div><div class="pgrid phead withsum"><div class="pcol"></div>${WDL.map(x => `<div class="phd">${x}</div>`).join('')}<div class="phd wsh">Heures</div></div>${doc.weeks.map((w, wi) => `<div class="pgrid wkb withsum">${weekCol(E.addDays(doc.from, wi * 7), w)}${weekSum(E.addDays(doc.from, wi * 7))}${w.days.map((p, di) => {
         const dt = E.addDays(doc.from, wi * 7 + di), ov = S.days[dt] && S.days[dt].tds, et2 = effTds(dt);
@@ -949,6 +953,14 @@ VIEWS.tdslist = () => {
     ${sec('En cours', cur)}${sec('À venir', fut)}${sec('Passés', past)}${docs.length ? '' : '<p class="vempty">Aucun tableau de service enregistré.</p>'}`;
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-tdlgo]'); if (!b) return; date = b.dataset.tdlgo; location.hash = '#tds'; });
+
+// TdS terminés : rangés dans « Archives » (rien n'est effacé ; un TdS archivé reste consultable)
+let tdsShowArch = false;
+const tdsEnd = dc => E.addDays(dc.from, dc.weeks.length * 7 - 1);
+const tdsArchived = () => TD.docs.filter(dc => tdsEnd(dc) < todayISO());
+function tdsTabDocs(cur) { return TD.docs.filter(dc => tdsShowArch || dc === cur || tdsEnd(dc) >= todayISO()); }
+function tdsArchBtn() { const n = tdsArchived().length; return n ? `<button class="tdsarch" data-tdsarch="1" aria-pressed="${tdsShowArch}">${tdsShowArch ? 'Masquer les archives' : 'Archives · ' + n}</button>` : ''; }
+document.addEventListener('click', e => { if (!e.target.closest('[data-tdsarch]')) return; tdsShowArch = !tdsShowArch; if (typeof render === 'function') render(); });
 // =====================================================================
 // HORAIRES ATS (extensions + ouvertures anticipées)
 // =====================================================================
@@ -3147,8 +3159,8 @@ const vLoc = (d, t) => { if (!t) return ''; let m = vMin(t) + SITE.utcOff * 60; 
 const vKey = v => v.sens === 'A' || v.sens === 'R' ? v.ha || v.hd : v.hd || v.ha;   // heure qui compte pour le terrain
 // journée locale → mouvements dont l'heure UTC tombe dans cette journée (ex. UTC−10 : 10:00 UTC → 10:00 UTC le lendemain)
 function volsOfDay(dLoc) {
-  const off = -SITE.utcOff * 60, d1 = E.addDays(dLoc, 1), out = [];
-  for (const d of [dLoc, d1]) for (const v of S.vols[d] || []) { const m = vMin(vKey(v)); const ok = m == null ? (v.jour ? v.jour === dLoc : d === dLoc) : (d === dLoc ? m >= off : m < off); if (ok) out.push(v); }
+  const d1 = E.addDays(dLoc, 1), out = [];
+  for (const d of [dLoc, d1]) for (const v of S.vols[d] || []) { const m = vMin(vKey(v)); const ok = m == null ? (v.jour ? v.jour === dLoc : d === dLoc) : vJour(v) === dLoc; if (ok) out.push(v); }
   return out.sort((a, b) => ((a.d + (vKey(a) || '')) > (b.d + (vKey(b) || '')) ? 1 : -1));
 }
 // tous les mouvements d'un mois (UTC), archives comprises
@@ -3193,7 +3205,11 @@ const vSpec = s => ({
   H: { x: 'Départ · lieu', xs: 1, y: 'Arrivée · lieu', ys: 1, h: 'Heure de départ', h2: 'Heure d\'arrivée' } })[s] || { x: 'Destination', h: 'Heure de départ' };
 // journée locale d'un mouvement : avant 10:00 UTC (minuit local), il appartient à la journée de la veille
 const vCut = () => F(((-SITE.utcOff * 60) % 1440 + 1440) % 1440);
-const vJour = v => { const t = vKey(v); return t && t < vCut() ? E.addDays(v.d, -1) : v.d; };
+// jour ATS d'un mouvement : jour local ; mais un mouvement juste après minuit pendant un MEDEVAC commencé la veille (TOT après minuit) reste sur la veille
+const vJour = v => { const t = vKey(v); if (!t) return v.d; const j = t < vCut() ? E.addDays(v.d, -1) : v.d;
+  const x = ((vMin(t) + SITE.utcOff * 60) % 1440 + 1440) % 1440; if (x > 360) return j;
+  const pv = E.addDays(j, -1), meds = ((S.days || {})[pv] || {}).med || [];
+  return meds.some(m => { const b = vMin(m.bria), e = vMin(m.tot); return b != null && e != null && e < b && x <= e + 30; }) ? pv : j; };
 const vUTCDate = (jour, t) => t && t < vCut() ? E.addDays(jour, 1) : jour;
 const vResume = (comp, fr, com, tag) => [S.usagers[comp] || comp, { I: 'IFR', V: 'VFR' }[fr] || fr, +com ? 'commercial' : 'non commercial', +tag ? tag + ' tour(s) de piste' : ''].filter(Boolean).join(', ');
 // libellé du bouton d'enregistrement selon le type de vol
@@ -3944,7 +3960,8 @@ function volsPvHint(dt, r) {
   if (dt > todayISO()) return '';
   const L = volsOfDay(dt).filter(v => !v.prev && (v.sens === 'A' || v.sens === 'D') && vKey(v)), P = volsOfDay(dt).filter(v => v.prev).length;
   if (!L.length && !P) return '';
-  const lm = v => ((vMin(vKey(v)) + SITE.utcOff * 60) % 1440 + 1440) % 1440;
+  // minute locale ; un mouvement du lendemain après minuit (MEDEVAC de nuit) compte après 24:00
+  const lm = v => { const t = Date.parse(v.d + 'T' + vKey(v) + ':00Z') + SITE.utcOff * 3600000, z = new Date(t).toISOString(); return vMin(z.slice(11, 16)) + (z.slice(0, 10) > dt ? 1440 : 0); };
   const sorted = L.slice().sort((a, b) => lm(a) - lm(b)), first = sorted[0], last = sorted.at(-1), warn = [];
   if (last && r && r.closeInitial != null && lm(last) > r.closeInitial && !r.mainExt && !(r.closeFinal != null && (r.medOrdered || []).length && lm(last) <= r.closeFinal)) warn.push(`${esc(last.cs || last.reg)} ${last.sens === 'A' ? 'arrivé' : 'parti'} à ${F(lm(last))} LT, après la fermeture prévue (${F(r.closeInitial)}) : extension à saisir ?`);
   if (first && r && r.tdsStart != null && lm(first) < r.tdsStart && !r.mainOuv) warn.push(`${esc(first.cs || first.reg)} ${first.sens === 'A' ? 'arrivé' : 'parti'} à ${F(lm(first))} LT, avant l'ouverture prévue (${F(r.tdsStart)}) : ouverture anticipée à saisir ?`);
@@ -4880,4 +4897,73 @@ function exportWeekPdf(anyDate) {
   w.document.close(); return name + '.pdf';
 }
 window.exportWeekPdf = exportWeekPdf;
+// =====================================================================
+// ACTIVITÉ PARAPENTE (PV du jour) : parapentistes (liste partagée S.para, modifiable par tous, le chef est averti des ajouts),
+// nombre de voiles, début, fin ; numéros visibles sur la ligne du PV ; alerte 30 min avant le coucher du soleil si une activité est encore en cours
+// Les noms et numéros sont dans la base (S.para, day().para), jamais dans le code.
+// =====================================================================
+S.para ||= [];
+const paraNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const paraTel = p => (p.tels || []).join(' ou ');
+// coucher du soleil (minute locale) à l'aérodrome, calcul astronomique standard
+function sunsetMin(iso) {
+  const lat = SITE.lat != null ? SITE.lat : -16.4444, lon = SITE.lon != null ? SITE.lon : -151.7514, d = new Date(iso + 'T12:00:00Z');
+  const n = Math.round((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5) + 1, g = 2 * Math.PI / 365 * (n - 1), r = Math.PI / 180;
+  const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const ha = Math.acos(Math.cos(90.833 * r) / (Math.cos(lat * r) * Math.cos(dec)) - Math.tan(lat * r) * Math.tan(dec)) / r;
+  return Math.round(((720 - 4 * (lon - ha) - eq + SITE.utcOff * 60) % 1440 + 1440) % 1440);
+}
+const paraWho = a => (a.who || []).map(w => `${w.nom}${w.tel ? ' ' + w.tel : ''}`).join(', ');
+const paraLabel = a => `${(a.who || []).map(w => w.nom).join(', ') || 'Parapente'} · ${a.voiles || '?'} voile${+a.voiles > 1 ? 's' : ''} · ${a.deb || '?'} – ${a.fin || 'en cours'}`;
+// alerte : activité sans heure de fin, aujourd'hui, à partir de 30 min avant le coucher du soleil
+function paraAlert() {
+  if (date !== todayISO()) return '';
+  const open = (day().para || []).filter(a => !a.fin); if (!open.length) return '';
+  const cs = sunsetMin(date), now = P(nowHM()); if (now == null || now < cs - 30) return '';
+  const fja = cs + 30;
+  return open.map(a => `<div class="pvalert para" role="alert"><div class="pva-i" aria-hidden="true">!</div><div class="pva-c"><b>Parapente toujours en cours</b>
+    <p>Coucher du soleil ${F(cs)}, fin du jour aéronautique ${F(fja)}${now < fja ? ` (dans ${fja - now} min)` : ' : dépassée'}. ${esc(paraWho(a))}</p>
+    <div class="pva-b"><button type="button" class="pri" data-paraend="${a.id}">Noter la fin</button><button type="button" data-para="${a.id}">Ouvrir</button></div></div></div>`).join('');
+}
+function editPara(id) {
+  if (locked()) return;
+  const d = day(), a = id ? (d.para || []).find(x => x.id === id) : null;
+  let sel = a ? (a.who || []).map(w => Object.assign({}, w)) : [];
+  modal(a ? 'Modifier l\'activité parapente' : 'Activité parapente', `
+    <div><label for="pa_q">Parapentistes</label><div class="pa-box"><span id="pa_sel"></span><input id="pa_q" autocomplete="off" placeholder="Tape un nom…" aria-describedby="pa_hint"></div>
+    <div id="pa_sug" class="pa-sug" role="listbox"></div><div class="note" id="pa_hint">Tape les premières lettres : ORCA propose les parapentistes avec leur numéro.</div></div>
+    <div class="fg"><div><label for="pa_v">Nombre de voiles</label><input id="pa_v" name="voiles" type="number" min="1" max="99" inputmode="numeric" value="${esc(a ? a.voiles : '1')}" required></div>
+    ${timeField('deb', 'Début LT', a ? a.deb : nowHM(), true)}${timeField('fin', 'Fin LT', a ? a.fin : '', false)}</div>
+    <p class="note">La fin peut se remplir plus tard. Zone de vol : celle de l'AIP, rien à saisir.</p>`, f => {
+      if (!sel.length) { toast('Choisis au moins un parapentiste'); return false; }
+      const o = { id: a ? a.id : uid(), who: sel, voiles: String(f.voiles || '1'), deb: f.deb || '', fin: f.fin || '', by: a ? a.by : S.user };
+      (d.para ||= []); const i = d.para.findIndex(x => x.id === o.id); const before = i >= 0 ? paraLabel(d.para[i]) : '';
+      if (i >= 0) d.para[i] = o; else d.para.push(o);
+      log(d, 'para:' + o.id, a ? 'Modification' : 'Activité parapente', before, paraLabel(o)); save(); render();
+    }, a ? `<button type="button" class="danger" data-paradel="${a.id}">Supprimer</button>` : '');
+  const box = document.getElementById('pa_sel'), q = document.getElementById('pa_q'), sug = document.getElementById('pa_sug');
+  const drawSel = () => { box.innerHTML = sel.map((w, k) => `<span class="pa-chip">${esc(w.nom)}${w.tel ? ` <small>${esc(w.tel)}</small>` : ''}<button type="button" aria-label="Retirer ${esc(w.nom)}" data-pax="${k}">×</button></span>`).join(''); };
+  const drawSug = () => { const t = paraNorm(q.value); if (!t) { sug.innerHTML = ''; return; }
+    const L = S.para.filter(p => paraNorm(p.nom).includes(t) && !sel.some(w => paraNorm(w.nom) === paraNorm(p.nom))).sort((x, y) => paraNorm(x.nom).indexOf(t) - paraNorm(y.nom).indexOf(t) || x.nom.localeCompare(y.nom)).slice(0, 6);
+    const exact = S.para.some(p => paraNorm(p.nom) === t);
+    sug.innerHTML = L.map(p => `<button type="button" role="option" data-pap="${esc(p.id)}"><b>${esc(p.nom)}</b><small>${esc(paraTel(p))}</small></button>`).join('')
+      + (exact || (L.length && t.length < 4) ? '' : `<div class="pa-new"><span>Nouveau : <b>${esc(q.value.trim())}</b></span><input id="pa_tel" type="tel" inputmode="tel" placeholder="Numéro (facultatif)"><button type="button" data-panew>Ajouter à la liste</button></div>`); };
+  drawSel(); q.addEventListener('input', drawSug);
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = sug.querySelector('[data-pap]'); if (b) b.click(); } });
+  document.getElementById('ov').addEventListener('click', e => {
+    const p = e.target.closest('[data-pap]'); if (p) { const x = S.para.find(y => y.id === p.dataset.pap); if (x) sel.push({ nom: x.nom, tel: paraTel(x) }); q.value = ''; drawSel(); drawSug(); q.focus(); return; }
+    const rm = e.target.closest('[data-pax]'); if (rm) { sel.splice(+rm.dataset.pax, 1); drawSel(); drawSug(); return; }
+    if (e.target.closest('[data-panew]')) { const nom = q.value.trim().replace(/\s+/g, ' ').slice(0, 40), tel = ((document.getElementById('pa_tel') || {}).value || '').trim().slice(0, 40);
+      if (!nom) return; const np = { id: uid(), nom, tels: tel ? [tel] : [], by: S.user, at: stamp() }; S.para.push(np);
+      if (!isChef() && typeof notify === 'function') notify('chef', `${S.user} a ajouté un parapentiste : ${nom}${tel ? ' (' + tel + ')' : ''}`, 'pv');
+      sel.push({ nom, tel }); q.value = ''; save(); drawSel(); drawSug(); q.focus(); }
+  });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a="newpara"]'); if (b) return editPara();
+  const o = e.target.closest('[data-para]'); if (o) return editPara(o.dataset.para);
+  const en = e.target.closest('[data-paraend]'); if (en) { const d = day(), a = (d.para || []).find(x => x.id === en.dataset.paraend); if (!a) return; const before = paraLabel(a); a.fin = nowHM(); log(d, 'para:' + a.id, 'Fin', before, paraLabel(a)); save(); render(); toast('Fin notée à ' + a.fin); return; }
+  const del = e.target.closest('[data-paradel]'); if (del) return ask('Supprimer cette activité parapente ?', 'Elle disparaît du PV du jour.', 'Supprimer', () => { const d = day(), a = (d.para || []).find(x => x.id === del.dataset.paradel); d.para = (d.para || []).filter(x => x.id !== del.dataset.paradel); if (a) log(d, 'para:' + a.id, 'Suppression', paraLabel(a), ''); close(); save(); render(); });
+});
 }
